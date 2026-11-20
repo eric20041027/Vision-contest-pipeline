@@ -24,6 +24,8 @@ def test_every_source_file_parses_on_the_floor():
     assert broken == []
 
 
+# ast.parse(feature_version=...) cannot see PEP 701 quote reuse inside f-strings, and ruff does
+# not look inside string constants. tests/unit/train/test_env.py really runs the probe (3.11 in CI).
 def test_the_env_probe_parses_on_3_11():
     assert ast.parse(env.PROBE, feature_version=FLOOR).body
 

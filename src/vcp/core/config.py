@@ -4,12 +4,15 @@ option shares. Every YAML boundary goes through here."""
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TypeVar
 
 import yaml
 from pydantic import BaseModel, ValidationError
 
 from vcp.core.atomic import replace_text
 from vcp.core.errors import ValidationFailed
+
+_ModelT = TypeVar("_ModelT", bound=BaseModel)
 
 # What counts as "yes" in a `--opt k=v` value or a CSV flag column. One tuple, one reading,
 # everywhere: importers, exporters, converters, ingest and the submission writers all take
@@ -27,7 +30,7 @@ def is_true(value: str | None) -> bool:
     return value is not None and value.lower() in TRUE_VALUES
 
 
-def load_yaml_model[T: BaseModel](path: Path, model_cls: type[T]) -> T:
+def load_yaml_model(path: Path, model_cls: type[_ModelT]) -> _ModelT:
     try:
         with path.open("r", encoding="utf-8") as f:
             data = yaml.safe_load(f)

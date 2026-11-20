@@ -189,8 +189,12 @@ def _md_cell(value: str) -> str:
     return " ".join(value.split()).replace("|", "\\|")
 
 
+def _inline_code(value: str) -> str:
+    return value.replace("`", "'")
+
+
 def _markdown(view: GraphView, diagram: str, meta: DocumentMeta) -> str:
-    facts = " · ".join(f"{key} `{value.replace('`', "'")}`" for key, value in _facts(view, meta))
+    facts = " · ".join(f"{key} `{_inline_code(value)}`" for key, value in _facts(view, meta))
     lines = [
         f"<!-- {MARKER}; regenerate it with the same command instead of editing it -->",
         "",

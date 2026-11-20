@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
+from typing import TypeVar
 
 from pydantic import BaseModel, ValidationError
 
@@ -11,6 +12,8 @@ from vcp.core.atomic import append_whole_line
 from vcp.core.errors import ValidationFailed
 from vcp.core.hashing import sha256_text
 from vcp.measure.schema import Reading
+
+_ModelT = TypeVar("_ModelT", bound=BaseModel)
 
 # The three append-only ledgers of `measure/<dataset>/`, named once (3-6). Every module that
 # opens one imports the name from here: five modules used to declare their own copy and two
@@ -26,10 +29,10 @@ def append_row(path: Path, model: BaseModel) -> None:
     append_whole_line(path, model.model_dump_json() + "\n")
 
 
-def read_rows[T: BaseModel](path: Path, model_cls: type[T]) -> list[T]:
+def read_rows(path: Path, model_cls: type[_ModelT]) -> list[_ModelT]:
     if not path.is_file():
         return []
-    rows: list[T] = []
+    rows: list[_ModelT] = []
     with path.open("r", encoding="utf-8") as f:
         for lineno, line in enumerate(f, start=1):
             if not line.strip():

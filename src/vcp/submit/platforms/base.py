@@ -6,11 +6,13 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Protocol
+from typing import Literal, Protocol, TypeVar
 
 from vcp.core.errors import RegistryError, VcpError
 from vcp.core.proc import Runner, default_runner, redact
 from vcp.submit.schema import PlatformProfile, Staged
+
+_ErrorT = TypeVar("_ErrorT", bound=VcpError)
 
 __all__ = [
     "PLATFORMS",
@@ -84,7 +86,7 @@ def merge_warnings(*groups: Iterable[str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(line for group in groups for line in group))
 
 
-def with_cli_warnings[E: VcpError](e: E, *groups: Iterable[str]) -> E:
+def with_cli_warnings(e: _ErrorT, *groups: Iterable[str]) -> _ErrorT:
     """``e`` with the lines of every group merged into its ``cli_warnings`` (each once, in the
     order first seen) and the count in ``fields["cli_warnings"]`` -- unless the failure already
     says one itself (spec 2026-11-01 §4.1). Returns ``e`` so the caller can ``raise`` it.

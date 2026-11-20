@@ -10,7 +10,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 import yaml
 from pydantic import BaseModel, ValidationError
@@ -37,6 +37,8 @@ from vcp.submit.ledger import SubmissionLedger
 from vcp.submit.schema import Staged
 from vcp.train.checkpoints import newest_per_path
 from vcp.train.schema import TrainRecord
+
+_ModelT = TypeVar("_ModelT", bound=BaseModel)
 
 SKIP_KEYS = frozenset({"downloaded_at"})
 # `reason=` priority. manifest_incomplete leads (spec 2026-10-04 §4.2): its remedy is a new
@@ -86,7 +88,7 @@ class VerifyResult:
         return not self.problems
 
 
-def _load_json_model[T: BaseModel](path: Path, model_cls: type[T]) -> T:
+def _load_json_model(path: Path, model_cls: type[_ModelT]) -> _ModelT:
     try:
         return model_cls.model_validate_json(path.read_text(encoding="utf-8"))
     except (ValidationError, ValueError) as e:

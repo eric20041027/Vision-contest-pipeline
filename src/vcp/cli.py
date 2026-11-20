@@ -24,6 +24,7 @@ from vcp.cli_common import (
 from vcp.cli_eval import eval_app
 from vcp.cli_fuse import fuse_app
 from vcp.cli_gc import gc_app
+from vcp.cli_next import next_cmd
 from vcp.cli_provenance import provenance_app
 from vcp.cli_submit import submit_app
 from vcp.cli_train import train_app
@@ -68,6 +69,9 @@ app.add_typer(train_app, name="train")
 @app.callback()
 def _root() -> None:
     """vcp: vision contest pipeline."""
+
+
+app.command("next")(next_cmd)
 
 
 @app.command("version")

@@ -32,6 +32,8 @@ jobs:
     name: Tests (${{ matrix.os }}, py${{ matrix.python }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    env:
+      UV_PYTHON: ${{ matrix.python }}
     strategy:
       fail-fast: false
       matrix:
@@ -56,10 +58,10 @@ jobs:
         with:
           version: "0.12.6"
           enable-cache: true
-      - run: uv sync --frozen --python ${{ matrix.python }}
+      - run: uv sync --frozen
       # Integration tests need a real data root and skip without one; unit tests
       # never touch VCP_DATA_ROOT. Coverage is gated at 80% by pyproject.
-      - run: uv run --python ${{ matrix.python }} pytest --cov=vcp
+      - run: uv run pytest --cov=vcp
       # The README's headline example must keep working; it uses a temporary root.
       - name: Quickstart example
-        run: uv run --python ${{ matrix.python }} python examples/quickstart.py
+        run: uv run python examples/quickstart.py

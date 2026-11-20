@@ -1,0 +1,201 @@
+"""Read a contest's records into one snapshot, touching nothing (no directory, no file, no lock).
+
+Every read checks that the file or directory exists first: an absent thing is an empty one.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from vcp.backup.ledger import BackupLedger
+from vcp.core.config import load_yaml_model
+from vcp.core.errors import ValidationFailed
+from vcp.core.paths import DatasetPaths
+from vcp.data.schema import DatasetCard
+from vcp.data.split import SplitPlan, load_plan
+from vcp.gates.model import TestSide
+from vcp.measure.anchors import load_anchors
+from vcp.measure.ledger import READINGS_LEDGER, ReadingsLedger
+from vcp.measure.metrics import effective_params, get_metric, params_key
+from vcp.measure.plugins import load_plugins
+from vcp.measure.prereg import list_preregs, load_prereg, prereg_time
+from vcp.measure.report import runs_for
+from vcp.measure.schema import Anchor, Judgement, PreRegistration, RunCard
+from vcp.submit.gate import latest_judgements
+from vcp.submit.location import read_only
+from vcp.submit.profile import load_profile
+from vcp.submit.schema import PlatformProfile
+
+NOT_ADOPTED = "not_adopted:"
+
+
+@dataclass(frozen=True)
+class GateInputs:
+    dataset: str
+    has_audit: bool
+    has_audit_groups: bool
+    plan: SplitPlan | None
+    runs: tuple[RunCard, ...]  # this dataset, plan P, sorted
+    unreadable_runs: int
+    readings: ReadingsLedger  # the whole dataset ledger
+    anchors: Mapping[str, Anchor]
+    preregs: tuple[PreRegistration, ...]
+    prereg_params: Mapping[str, str]  # prereg_id -> params key
+    judgements: Mapping[str, Judgement]
+    test: TestSide | None
+    unreadable_profiles: int
+    plugins: tuple[str, ...]
+
+
+def _scan_profiles(paths: DatasetPaths) -> tuple[dict[str, PlatformProfile], int]:
+    """Every readable submit.yaml whose eval_dataset is this dataset, and the unreadable count."""
+    found: dict[str, PlatformProfile] = {}
+    unreadable = 0
+    datasets_dir = paths.configs_root / "datasets"
+    if not datasets_dir.is_dir():
+        return found, 0
+    for yaml_path in sorted(datasets_dir.glob("*/submit.yaml")):
+        name = yaml_path.parent.name
+        try:
+            profile, _ = load_profile(DatasetPaths(name, paths.data_root, paths.configs_root))
+        except (ValidationFailed, OSError, UnicodeDecodeError):
+            unreadable += 1
+            continue
+        if profile.eval_dataset == paths.name:
+            found[name] = profile
+    return found, unreadable
+
+
+def _pick_test(
+    paths: DatasetPaths, test: str | None, candidates: Mapping[str, PlatformProfile]
+) -> tuple[str, PlatformProfile] | None:
+    if test is not None:
+        profile, _ = load_profile(DatasetPaths(test, paths.data_root, paths.configs_root))
+        if profile.eval_dataset != paths.name:
+            raise ValidationFailed(
+                f"mismatch: test dataset {test!r} evaluates on {profile.eval_dataset!r}, "
+                f"not {paths.name!r}"
+            )
+        return test, profile
+    if len(candidates) > 1:
+        raise ValidationFailed(
+            f"ambiguous_test: {sorted(candidates)} all evaluate on {paths.name!r}; pass --test"
+        )
+    return next(iter(candidates.items())) if candidates else None
+
+
+def _pick_plan(
+    paths: DatasetPaths, plan_id: str | None, test_profile: PlatformProfile | None
+) -> SplitPlan | None:
+    if plan_id is not None:
+        if not paths.plan_json(plan_id).is_file():
+            raise ValidationFailed(
+                f"not_found: split plan {plan_id!r} ({paths.plan_json(plan_id)})"
+            )
+        chosen: str | None = plan_id
+    else:
+        names = (
+            sorted(p.stem for p in paths.splits_dir.glob("*.json") if ".unseal" not in p.name)
+            if paths.splits_dir.is_dir()
+            else []
+        )
+        if len(names) > 1 and test_profile is None:
+            raise ValidationFailed(
+                f"ambiguous_plan: {names} are all split plans of {paths.name!r}; pass --plan"
+            )
+        if len(names) > 1 and test_profile is not None:
+            chosen = test_profile.plan_id
+        else:
+            chosen = names[0] if names else None
+    if chosen is None:
+        return None
+    if test_profile is not None and chosen != test_profile.plan_id:
+        raise ValidationFailed(
+            f"mismatch: plan {chosen!r} is not the test profile's plan {test_profile.plan_id!r}"
+        )
+    return load_plan(paths, chosen)
+
+
+def _test_side(paths: DatasetPaths, name: str, profile: PlatformProfile) -> TestSide:
+    paths_t = DatasetPaths(name, paths.data_root, paths.configs_root)
+    try:
+        ledger = read_only(paths_t, profile)
+        adopt_needed = False
+    except ValidationFailed as e:
+        if not str(e).startswith(NOT_ADOPTED):
+            raise
+        ledger, adopt_needed = None, True
+    return TestSide(
+        name=name,
+        profile=profile,
+        ledger=ledger,
+        adopt_needed=adopt_needed,
+        backup=BackupLedger(paths_t.backup_log),
+    )
+
+
+def _has_groups(path: Path) -> bool:
+    if not path.is_file():
+        return False
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and len(data) > 0
+
+
+def _sorted_preregs(paths: DatasetPaths) -> tuple[PreRegistration, ...]:
+    keyed = [
+        (prereg_time(paths, pid) is None, prereg_time(paths, pid) or "", pid)
+        for pid in list_preregs(paths)
+    ]
+    return tuple(load_prereg(paths, pid) for _, _, pid in sorted(keyed))
+
+
+def load_inputs(
+    paths: DatasetPaths,
+    *,
+    plan_id: str | None,
+    test: str | None,
+    plugins: Sequence[str] = (),
+) -> GateInputs:
+    """Everything the gate rules read, in one pass. Raises ``ValidationFailed`` for a missing
+    card, an ambiguous or mismatched plan or test dataset, and an unknown metric in a claim."""
+    if not paths.card_yaml.is_file():
+        raise ValidationFailed(f"dataset card not found: {paths.card_yaml}")
+    load_yaml_model(paths.card_yaml, DatasetCard)
+    candidates, unreadable_profiles = _scan_profiles(paths)
+    picked = _pick_test(paths, test, candidates)
+    plan = _pick_plan(paths, plan_id, picked[1] if picked else None)
+    cards, bad_runs = runs_for(paths)
+    runs = tuple(
+        sorted(
+            (c for c in cards if plan is not None and c.plan_id == plan.plan_id),
+            key=lambda c: (c.created_at, c.run_id),
+        )
+    )
+    loaded = tuple(load_plugins(list(plugins)))
+    preregs = _sorted_preregs(paths)
+    audit_dir = paths.cache_dir / "audit"
+    return GateInputs(
+        dataset=paths.name,
+        has_audit=(audit_dir / "summary.json").is_file(),
+        has_audit_groups=_has_groups(audit_dir / "groups.json"),
+        plan=plan,
+        runs=runs,
+        unreadable_runs=len(bad_runs),
+        readings=ReadingsLedger(paths.measure_dir / READINGS_LEDGER),
+        anchors=load_anchors(paths),
+        preregs=preregs,
+        prereg_params={
+            pr.prereg_id: params_key(effective_params(get_metric(pr.metric), pr.params))
+            for pr in preregs
+        },
+        judgements=latest_judgements(paths),
+        test=_test_side(paths, *picked) if picked else None,
+        unreadable_profiles=unreadable_profiles,
+        plugins=loaded,
+    )

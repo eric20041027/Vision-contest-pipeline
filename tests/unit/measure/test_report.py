@@ -289,7 +289,7 @@ def test_status_survives_a_fused_run_whose_member_cannot_be_read(roots, tmp_path
     """A fused run's provenance is computed from its members (spec 7.2's `_fused`), so a member
     that later goes missing makes `provenance()` raise -- correctly, since measure / judge /
     stage must still FAIL on a broken fusion. But `status` is a read-only view over every run,
-    the same way `_runs_for` already survives an unreadable run card: one broken fused run must
+    the same way `runs_for` already survives an unreadable run card: one broken fused run must
     not abort the whole answer, only be named as unavailable."""
     ds, plan, paths = det_with_runs(roots, tmp_path, n=40)
     save_run(

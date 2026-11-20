@@ -19,6 +19,7 @@ from vcp.data.dataset import Dataset
 from vcp.data.split import build_plan, parse_subsets, save_plan
 from vcp.gates.inputs import GateInputs, load_inputs
 from vcp.measure.ledger import JUDGEMENTS_LEDGER, READINGS_LEDGER
+from vcp.measure.metrics import params_key
 from vcp.measure.runs import save_run
 from vcp.measure.schema import (
     Judgement,
@@ -98,7 +99,7 @@ def write_reading(
 ) -> Reading:
     """One reading appended to the dataset's readings ledger."""
     reading = Reading(
-        reading_id=f"{run_id}-{plan_id}-{subset}-{metric}-{len(params or {})}",
+        reading_id=f"{run_id}-{plan_id}-{subset}-{metric}-{params_key(params or {})}",
         ts=ts,
         run_id=run_id,
         dataset=paths.name,
@@ -113,7 +114,7 @@ def write_reading(
         n_samples=10,
         prediction_sha="a" * 64,
     )
-    _append(paths.measure_dir / READINGS_LEDGER, reading.model_dump_json(exclude_none=True))
+    _append(paths.measure_dir / READINGS_LEDGER, reading.model_dump_json())
     return reading
 
 
@@ -164,7 +165,7 @@ def write_judgement(paths: DatasetPaths, prereg_id: str, verdict: str) -> Judgem
         reading_ids=[],
         bootstrap={},
     )
-    _append(paths.measure_dir / JUDGEMENTS_LEDGER, j.model_dump_json(exclude_none=True))
+    _append(paths.measure_dir / JUDGEMENTS_LEDGER, j.model_dump_json())
     return j
 
 

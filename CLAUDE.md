@@ -29,6 +29,7 @@
 
 ## 常用命令
 - `uv sync` / `uv run vcp --help` / `uv run pytest --cov=vcp` / `uv run ruff check .`
+- `uv run vcp next --dataset D [--test T] [--plan P] [--plugin M]`（唯讀：七道關卡的狀態與下一個合法指令；不知道下一步時先跑它）
 - `uv run vcp data export --name X --plan P --subset S --format coco|yolo --out DIR` / `uv run vcp data audit --name X [--against TEST]`
 - `uv run vcp data materialize --name X --mode npy|png [--resize L] [--stack-seq]`
 - `uv run vcp eval measure --run R`（護欄 → 讀數；`--unseal --reason` 才動 sealed 子集）/ `uv run vcp eval judge --dataset D --prereg ID [--strict]`

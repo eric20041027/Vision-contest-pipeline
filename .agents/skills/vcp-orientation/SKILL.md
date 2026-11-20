@@ -36,12 +36,14 @@ vcp 管**流程、身分、證據與治理**：資料 → 切分 → 訓練 → 
 - **換寫留痕**：`run.yaml`、預測檔（`--replace` 舊 sha 進 `history.jsonl`）、`anchors.json`（先寫 `anchors.log.jsonl`）。
 
 ## 怎麼證明「做了」
-文件與 RUNBOOK 是主張，不是證據。證據 = 該命令的 VERDICT + 磁碟上的產物 + 台帳列 + sha。例：「baseline 量過 valA/valB」要在 `vcp eval report --dataset D` 看到該 run × valA、valB 的讀數列（或 `measure/D/readings.jsonl` 有列），不是 RUNBOOK 寫了就算。核對用唯讀命令：`eval status/report`、`train status`、`submit status/report`、`backup status`、`artifact status`、`provenance status`、`code verify/diff`。「這個 run 跑的是哪些程式碼」同樣看 VERDICT 的 `code=` 與 `artifacts/code_snapshot/`，不是 RUNBOOK 寫的 commit。
+文件與 RUNBOOK 是主張，不是證據。證據 = 該命令的 VERDICT + 磁碟上的產物 + 台帳列 + sha。例：「baseline 量過 valA/valB」要在 `vcp eval report --dataset D` 看到該 run × valA、valB 的讀數列（或 `measure/D/readings.jsonl` 有列），不是 RUNBOOK 寫了就算。核對用唯讀命令：`next`、`eval status/report`、`train status`、`submit status/report`、`backup status`、`artifact status`、`provenance status`、`code verify/diff`。「這個 run 跑的是哪些程式碼」同樣看 VERDICT 的 `code=` 與 `artifacts/code_snapshot/`，不是 RUNBOOK 寫的 commit。
 
 ## 哪裡找答案（由權威到背景）
 `uv run vcp <group> <cmd> --help` → `docs/reference/cli.md` → `docs/guides/*` → `docs/superpowers/specs/*-design.md` → 對應 plan 的 `*-followups.md`（裁決與待辦）→ `docs/handover/HANDOVER.md`。比賽現況只看 `projects/<contest>/RUNBOOK.md` 與台帳。細節地圖在 [map.md](map.md)。
 
 ## 接下來讀哪個 skill
+不確定現在該做什麼時，先跑 `vcp next --dataset D`。
+
 | 情境 | skill |
 |---|---|
 | 跑或接手一場比賽 | `vcp-running-contests` |

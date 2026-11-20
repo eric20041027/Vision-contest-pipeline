@@ -166,6 +166,7 @@ Each group covers one part of a contest. You can adopt one group without the res
 
 | Group | What it owns | Key commands |
 |---|---|---|
+| `vcp next` | Reads every record of a contest and prints the next legal command. Writes nothing. | `next` |
 | `vcp data` | Dataset cards, canonical rows, split plans, entry audit, decode cache, dataset diffs | `import`, `validate`, `split`, `audit`, `export`, `materialize`, `diff` |
 | `vcp eval` | Readings, guardrails, pre-registration, verdicts | `ingest`, `measure`, `anchor`, `sigma`, `preregister`, `judge`, `status`, `report` |
 | `vcp fuse` | Ensemble recipes and member admission | `recipe`, `build`, `ablate` |

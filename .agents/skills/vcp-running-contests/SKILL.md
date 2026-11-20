@@ -34,11 +34,12 @@ description: Use when starting, resuming, operating, auditing, handing off, or e
 
 每個命令都做同一個閉環：
 
-1. 說明此步要驗證的假設及預期產物。
-2. 執行命令並讀最後的 `VERDICT`；需要機器處理時加 `--json`，stdout 只解析 JSON，stderr 讀 VERDICT。
-3. `OK/WARN` exit 0、`FAIL` exit 1、`ABORT` exit 2。WARN 要讀欄位後裁決；FAIL 修資料或不合格行為；ABORT 修環境、計畫或程式。
-4. `eval judge status=OK` 只代表判決完成，準入看 `verdict=PASS|FAIL|INVALID`；自動閘門用 `--strict`。
-5. 核對產物及其 sha/台帳列，將真實結果、決定、下一步與待續條件寫進比賽 RUNBOOK。
+1. 每一步之前先跑 `vcp next --dataset D`，照它的 `next:` 走；`also:` 是可以並行的事。
+2. 說明此步要驗證的假設及預期產物。
+3. 執行命令並讀最後的 `VERDICT`；需要機器處理時加 `--json`，stdout 只解析 JSON，stderr 讀 VERDICT。
+4. `OK/WARN` exit 0、`FAIL` exit 1、`ABORT` exit 2。WARN 要讀欄位後裁決；FAIL 修資料或不合格行為；ABORT 修環境、計畫或程式。
+5. `eval judge status=OK` 只代表判決完成，準入看 `verdict=PASS|FAIL|INVALID`；自動閘門用 `--strict`。
+6. 核對產物及其 sha/台帳列，將真實結果、決定、下一步與待續條件寫進比賽 RUNBOOK。
 
 ## 絕不跨越的界線
 

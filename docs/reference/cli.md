@@ -5,6 +5,58 @@
 - 新手請先讀 [視覺導覽](../guides/VCP_VISUAL_GUIDE.md)。
 - 每個命令的權威說明是 `uv run vcp <group> <command> --help`；本文與它不一致時以 `--help` 與程式碼為準。
 
+## 下一步 `vcp next`
+
+讀完一場比賽的所有紀錄（dataset card、split plan、run 卡、讀數、anchors、預登記、判決、提交台帳、備份台帳），說明七道關卡各自的狀態與下一個合法的指令。不知道下一步時先跑它。
+
+| 命令 | 作用 | 主要選項 |
+|---|---|---|
+| `vcp next` | 唯讀：七道關卡的狀態、下一個合法指令（`next:`）與最多 5 個可以並行的（`also:`） | `--dataset`、`--test`、`--plan`、`--plugin`、`--json` |
+
+- `--dataset` 是評估資料集 D（必填）；dataset card 不存在 → FAIL。
+- `--test` 是測試資料集 T。沒給就掃 `configs/datasets/*/submit.yaml`，收 `eval_dataset` 是 D 的：沒有就是沒有 T，一個就用它，兩個以上 → FAIL `ambiguous_test:`；給的 T 的 `eval_dataset` 不是 D → FAIL `mismatch:`。
+- `--plan` 是 split plan。沒給：D 只有一個 plan 就用它；沒有就是沒有 plan；兩個以上時，有 T 就用 T 的 `submit.yaml` 的 `plan_id`，否則 FAIL `ambiguous_plan:`。
+- `--plugin M` 可重複，先 import 比賽自己的模組以登記 metric；它也會附加到建議的 `eval measure`、`eval anchor`、`eval preregister`、`eval judge`、`eval ingest` 指令後面。
+
+### 七道關卡與步驟
+
+每道關卡的狀態：有待辦是 `pending`；沒有待辦而且前提成立是 `ok`；前提不成立是 `not_yet`。所有待辦依關卡順序排，同一關卡內依各檢查產生的順序；`next:` 是第一個，`also:` 是接下來最多 5 個。沒有任何待辦時 `gate=done`、`step=done`。
+
+| 關卡 | 名稱 | 步驟 | 前提（不成立時是 `not_yet`） |
+|---|---|---|---|
+| 1 | `data` | `audit`、`split` | 無 |
+| 2 | `baseline` | `baseline` | 有 split plan |
+| 3 | `claim` | `claim` | 有 baseline 讀數 |
+| 4 | `admission` | `judge`、`stage` | 至少一份預登記 |
+| 5 | `upload` | `upload` | 提交台帳裡至少一筆 `staged` |
+| 6 | `final` | `final` | 至少一筆 `uploaded` |
+| 7 | `backup` | `backup` | 台帳裡有 `final` |
+
+第 4 關裡 `judge` 的待辦排在 `stage` 之前。建議的指令裡 `<…>` 是 `next` 不可能知道、要你填的值。
+
+### VERDICT 與輸出
+
+VERDICT 欄位依序：`dataset`、`plan`（有才寫）、`test`（有才寫）、`gate`（1 到 7，或 `done`）、`step`、`pending`（待辦數）、`unreadable_runs`（> 0 才寫）、`unreadable_profiles`（> 0 才寫）。有任一個 unreadable（讀不動的 run 卡或 `submit.yaml`）時 `status=WARN`，否則 `OK`；exit 0，FAIL 時 exit 1。人看的第一行用 ASCII 的 `|` 分隔，繁體中文 Windows 的主控台（cp950）也印得出來。有 `then:` 時在 `why:` 下面多一行。`--json` 時 result 是 `{"dataset", "plan", "test", "gates", "next", "also", "pending"}`，stdout 只有 JSON、VERDICT 在 stderr。
+
+```
+dataset demo | plan fixed-v1 | test none
+gate 1 data       ok
+gate 2 baseline   ok
+gate 3 claim      pending
+gate 4 admission  pending
+gate 5 upload     not_yet
+gate 6 final      not_yet
+gate 7 backup     not_yet
+next: vcp eval preregister --dataset demo --id <claim-id> --claim "<what the candidate improves>" --component "<what changed>" --class <model|tuning> --baseline-run baseline --candidate-run trained --metric accuracy --subsets valA,valB
+      why: Write the claim before measuring this run; a claim written after the reading is refused.
+also: vcp submit init --dataset <test-dataset> --eval-dataset demo --plan fixed-v1 --sealed <sealed-subset> --platform <manual|kaggle> --metric accuracy
+VERDICT cmd=next status=OK dataset=demo plan=fixed-v1 gate=3 step=claim pending=2
+```
+
+### 唯讀的保證
+
+`next` 不改任何紀錄、不上鎖、不呼叫平台 CLI 或 rclone、不開 provenance 索引、不建立任何目錄；唯一的寫入是每個命令都會附加的 `<data_root>/logs/` 命令紀錄。它看的是台帳與卡片上記下來的事，不驗檔案內容（例如 `submit verify` 不留台帳事件，所以 `next` 只知道「已 stage」，不知道「驗過了沒」）。
+
 ## 資料層命令
 
 | 命令 | 作用 | 主要選項 |

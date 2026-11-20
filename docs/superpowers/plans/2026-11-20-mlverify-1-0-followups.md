@@ -51,3 +51,24 @@
 - 3.11 的環境解出 numpy 2.4.6、scipy 1.17.1，3.12 以上是 2.5.2、1.18.1。兩邊算出的讀數是否逐位元相同沒有量過；只確認過 quickstart 在四個版本上的雜湊、讀數 id 與快照 id 相同。
 - `data materialize --workers N` 在 Linux 的 3.14 上會用 forkserver 當預設啟動方式，沒有跑過。
 - README 寫「需要 Python 3.11 以上」，但 `uv sync` 會依 `.python-version` 使用 3.12。留到重寫 README 的工作流處理。
+
+## W3 next 指令
+
+### 判斷規則的來源
+
+關卡、步驟、輸入的讀法與每道關卡產生哪些待辦，見 `docs/superpowers/plans/2026-11-20-mlverify-1-0-w3-next-command.md` 的「判斷規則」一節。
+
+### 執行期的裁決
+
+- 模組做成套件 `src/vcp/gates/`，不是 spec 寫的單一檔案 `src/vcp/gates.py`：讀取、各道關卡與報告分開，才不會變成一個超大的檔案。
+- 加了 `--plugin`（spec 沒有）：比賽自己的 metric 要先登記，`next` 才讀得懂預登記，建議的指令也要帶同一個 `--plugin`。
+- 第 4 關裡 `judge` 的待辦排在 `stage` 之前：先有判決才有東西可以 stage。
+- 人看的第一行用 ASCII 的 ` | ` 分隔，不用 `·`：繁體中文 Windows 的主控台（cp950）印不出 U+00B7。
+
+### 開放待辦
+
+- 關卡 5 只能回報「已 stage」，`verify` 不留台帳事件，所以 `next` 分不出「驗過了沒」。
+- 「比賽快結束」`next` 不知道：只要有上傳、沒有 final，就會建議 `submit final`；`deadline` 欄位目前沒有用到。
+- 備份只在 `final` 之後建議；沒有測試資料集的比賽永遠到不了關卡 7。
+- `board_rule: best` 的比賽，`final` 什麼都沒選（`chosen` 是空的）時 `next` 不給選取建議，雖然 `vcp submit select --none` 存在。
+- 關卡 6 的前提只看已 stage 的 id 的上傳；對不是 stage 出來的上傳（例如 `foreign:`）它看不到。

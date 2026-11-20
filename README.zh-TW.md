@@ -5,7 +5,7 @@
 [![CI](https://github.com/eric20041027/Vision-contest-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/eric20041027/Vision-contest-pipeline/actions/workflows/ci.yml)
 [![Version 0.18.0](https://img.shields.io/badge/version-0.18.0-informational.svg)](CHANGELOG.md)
 [![Tests 3784](https://img.shields.io/badge/tests-3784%20passed-success.svg)](CONTRIBUTING.md)
-[![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 [English](README.md) · **繁體中文**
@@ -45,7 +45,7 @@ vcp 是一個命令列工具，給在 Kaggle、AIdea 這類平台打影像辨識
 
 ## 60 秒試用
 
-需要 Python 3.12 和 [uv](https://docs.astral.sh/uv/)。
+需要 Python 3.11 以上和 [uv](https://docs.astral.sh/uv/)。
 
 ```bash
 git clone https://github.com/eric20041027/Vision-contest-pipeline && cd Vision-contest-pipeline

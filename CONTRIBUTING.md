@@ -4,7 +4,7 @@ Thanks for taking the time. This project is small and opinionated, so this docum
 
 ## Development setup
 
-Python 3.12 and [uv](https://docs.astral.sh/uv/) are the only prerequisites.
+Python 3.11 or newer and [uv](https://docs.astral.sh/uv/) are the only prerequisites. Development uses 3.12 (see .python-version).
 
 ```bash
 git clone https://github.com/eric20041027/Vision-contest-pipeline

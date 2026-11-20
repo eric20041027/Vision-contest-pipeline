@@ -98,31 +98,23 @@ def key_within(key: str, base: str) -> bool:
     return key == base or key.startswith(base if base.endswith(os.sep) else base + os.sep)
 
 
-def junction_by_reparse_tag(path: str | os.PathLike[str]) -> bool:
-    """``path`` is a Windows junction, read from its reparse tag (the route for Python 3.11, where
-    ``os.DirEntry`` has no ``is_junction``). A path that is gone is not one; an entry that cannot
-    be read counts as a link, so a walker never goes into it."""
-    if sys.platform != "win32":
-        return False
-    try:
-        info = os.lstat(path)
-    except FileNotFoundError:
-        return False
-    except OSError:
-        return True
-    return getattr(info, "st_reparse_tag", 0) == stat.IO_REPARSE_TAG_MOUNT_POINT
+# Python 3.11's os.DirEntry has no is_junction(); 3.12 added it.
+_ENTRY_HAS_IS_JUNCTION = hasattr(os.DirEntry, "is_junction")
 
 
 def is_junction(entry: os.DirEntry[str]) -> bool:
-    """The one way the directory walkers ask whether an entry is a Windows junction."""
-    if sys.version_info >= (3, 12):
+    """The one way the directory walkers ask whether an entry is a Windows junction.
+
+    Where ``DirEntry.is_junction`` exists (3.12+) it answers. Otherwise (3.11) the answer is read
+    from ``entry.stat(follow_symlinks=False)``: on Windows that is served from the same cached
+    directory-listing data ``is_junction`` reads, makes no system call and cannot fail for an
+    entry removed after the listing, so both routes give the same answer. Nothing is caught here,
+    just as the native method catches nothing."""
+    if _ENTRY_HAS_IS_JUNCTION:
         return entry.is_junction()
-    try:
-        if not entry.is_dir(follow_symlinks=False):
-            return False
-    except OSError:
-        return True
-    return junction_by_reparse_tag(entry.path)
+    if sys.platform != "win32":
+        return False
+    return entry.stat(follow_symlinks=False).st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT
 
 
 def is_under(path: Path, directory: Path) -> bool:

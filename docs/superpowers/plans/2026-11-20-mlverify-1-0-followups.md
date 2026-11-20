@@ -24,6 +24,8 @@
 | 3.13（`--isolated`） | 3833 | 97 | 0 | 18 分 43 秒 |
 | 3.14（`--isolated`） | 3833 | 97 | 0 | 20 分 04 秒 |
 
+最終審查的修正之後（commit `63e8600`）再跑一次：四個版本都是 3834 passed、98 skipped、0 failed（多出的一個 skip 是只在非 Windows 跑的 junction 測試）。
+
 都在 Windows 上跑。Linux 上的結果要等 2026-12-07 之後 push、CI 跑過才有。
 
 ### 相依套件的標記

@@ -29,23 +29,37 @@ jobs:
       - run: uv run ruff format --check .
 
   test:
-    name: Tests (${{ matrix.os }})
+    name: Tests (${{ matrix.os }}, py${{ matrix.python }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        include:
+          - os: ubuntu-latest
+            python: "3.11"
+          - os: ubuntu-latest
+            python: "3.12"
+          - os: ubuntu-latest
+            python: "3.13"
+          - os: ubuntu-latest
+            python: "3.14"
+          - os: windows-latest
+            python: "3.11"
+          - os: windows-latest
+            python: "3.12"
+          - os: windows-latest
+            python: "3.14"
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.12.6"
           enable-cache: true
-      - run: uv sync --frozen
+      - run: uv sync --frozen --python ${{ matrix.python }}
       # Integration tests need a real data root and skip without one; unit tests
       # never touch VCP_DATA_ROOT. Coverage is gated at 80% by pyproject.
-      - run: uv run pytest --cov=vcp
+      - run: uv run --python ${{ matrix.python }} pytest --cov=vcp
       # The README's headline example must keep working; it uses a temporary root.
       - name: Quickstart example
-        run: uv run python examples/quickstart.py
+        run: uv run --python ${{ matrix.python }} python examples/quickstart.py

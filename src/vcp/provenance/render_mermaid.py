@@ -386,7 +386,9 @@ def prepare_output(out: Path, data_root: Path) -> tuple[Path, str]:
         raise ValidationFailed(
             f"unsupported_format: {Path(out).suffix or '(none)'}; use .html, .md or .mmd"
         )
-    target = Path(out).resolve()
+    # Resolve the object as given: on Python 3.11 copying a Path rebuilds it from its parts and
+    # turns a drive-relative ``\?\C:...`` typo into a cwd-relative path that passes the check.
+    target = (out if isinstance(out, Path) else Path(out)).resolve()
     if not target.is_absolute():  # e.g. a mistyped extended-length prefix on Windows
         raise ValidationFailed(f"out_not_absolute: {out} resolves to {target}")
     if _inside(target, Path(data_root).resolve()):

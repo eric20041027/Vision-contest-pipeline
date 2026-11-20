@@ -28,7 +28,7 @@ def _item_json(item: Item) -> dict[str, object]:
 
 def _human(report: Report) -> list[str]:
     lines = [
-        f"dataset {report.dataset} · plan {report.plan or 'none'} · test {report.test or 'none'}"
+        f"dataset {report.dataset} | plan {report.plan or 'none'} | test {report.test or 'none'}"
     ]
     for g in report.gates:
         lines.append(f"gate {g.gate} {g.name:<{GATE_WIDTH}}  {g.state}")

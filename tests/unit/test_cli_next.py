@@ -105,7 +105,16 @@ def test_next_on_a_fresh_dataset_points_at_the_audit(roots):
     assert "gate 1 data" in r.stdout
     assert "      why: " in r.stdout
     assert "also: vcp data split --name demo --plan-id <plan-id>" in r.stdout
-    assert r.stdout.splitlines()[0] == "dataset demo · plan none · test none"
+    assert r.stdout.splitlines()[0] == "dataset demo | plan none | test none"
+
+
+def test_the_human_output_is_ascii_only(roots):
+    """A cp950 console cannot show a middle dot or any other non-ASCII character."""
+    _bare_dataset(roots)
+    r = _next(roots, "--dataset", "demo")
+    assert r.exit_code == 0, r.output
+    for line in r.stdout.splitlines():
+        assert line.isascii(), line
 
 
 def test_next_json_puts_the_result_on_stdout(roots):

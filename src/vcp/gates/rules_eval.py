@@ -5,6 +5,7 @@ Every rule is a pure function of ``GateInputs``: nothing is read from disk here.
 
 from __future__ import annotations
 
+import re
 import shlex
 
 from vcp.data.split import SplitPlan
@@ -16,11 +17,12 @@ from vcp.measure.prereg import measured_subsets
 from vcp.measure.schema import PreRegistration, Reading
 
 PLACEHOLDER_CANDIDATE = "<candidate-run>"
+_PLACEHOLDER = re.compile(r"<[A-Za-z0-9_|./-]+>")
 
 
 def quote(value: str) -> str:
     """A value taken from a record, safe to paste into a shell; <placeholders> stay as they are."""
-    if value.startswith("<") and value.endswith(">"):
+    if _PLACEHOLDER.fullmatch(value):
         return value
     return shlex.quote(value)
 
@@ -213,7 +215,7 @@ def _judge_item(inputs: GateInputs, pr: PreRegistration) -> Item:
             "judge",
             pr.prereg_id,
             _ingest_command(inputs, candidate),
-            f"The run the claim names ({candidate}) does not exist yet.",
+            f"The claim's run ({candidate}) has no run card on this plan and no readings yet.",
         )
     done = measured_subsets(inputs.readings, pr, inputs.prereg_params[pr.prereg_id])
     missing = [s for s in pr.subsets if s not in done]

@@ -1,0 +1,149 @@
+"""Gate 4 of `vcp next`: judge, then stage."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+from vcp.gates.rules_eval import _ingest_command, judge_items
+from vcp.gates.rules_submit import stage_items
+
+from .builders import (
+    inputs_for,
+    write_dataset,
+    write_judgement,
+    write_ledger_row,
+    write_prereg,
+    write_profile,
+    write_reading,
+    write_run,
+)
+
+
+def _claim(roots, candidate="candidate"):
+    paths = write_dataset(roots)
+    write_run(roots, "baseline")
+    pr = write_prereg(paths, "p1", baseline="baseline", candidate=candidate)
+    return paths, pr
+
+
+def _passed(roots, **profile):
+    paths, _ = _claim(roots)
+    write_run(roots, "candidate")
+    write_judgement(paths, "p1", "PASS")
+    paths_t = write_profile(roots, "demo-test", eval_dataset="demo", **profile)
+    return paths, paths_t
+
+
+def test_a_claim_on_a_run_that_does_not_exist_asks_for_it(roots):
+    _claim(roots)
+    (item,) = judge_items(inputs_for(roots))
+    assert item.step == "judge"
+    assert item.subject == "p1"
+    assert item.command.startswith("vcp eval ingest --run candidate")
+
+
+def test_an_unmeasured_candidate_is_measured_next(roots):
+    _claim(roots)
+    write_run(roots, "candidate")
+    (item,) = judge_items(inputs_for(roots))
+    assert item.command == "vcp eval measure --run candidate --metrics accuracy"
+    assert "valA" in item.why and "valB" in item.why
+
+
+def test_a_half_measured_candidate_names_the_missing_subset(roots):
+    paths, _ = _claim(roots)
+    write_run(roots, "candidate")
+    write_reading(paths, "candidate", "valA")
+    (item,) = judge_items(inputs_for(roots))
+    assert "valB" in item.why
+    assert "valA" not in item.why
+
+
+def test_a_fully_measured_candidate_is_judged_next(roots):
+    paths, _ = _claim(roots)
+    write_run(roots, "candidate")
+    write_reading(paths, "candidate", "valA")
+    write_reading(paths, "candidate", "valB")
+    (item,) = judge_items(inputs_for(roots))
+    assert item.command == "vcp eval judge --dataset demo --prereg p1"
+
+
+def test_a_judged_claim_needs_no_judging(roots):
+    paths, _ = _claim(roots)
+    write_judgement(paths, "p1", "FAIL")
+    assert judge_items(inputs_for(roots)) == []
+
+
+def test_a_pass_without_a_test_dataset_asks_for_submit_init(roots):
+    paths, _ = _claim(roots)
+    write_run(roots, "candidate")
+    write_judgement(paths, "p1", "PASS")
+    (item,) = stage_items(inputs_for(roots))
+    assert item.step == "stage"
+    assert item.command.startswith(
+        "vcp submit init --dataset <test-dataset> --eval-dataset demo --plan fixed-v1 "
+        "--sealed holdout"
+    )
+
+
+def test_two_passes_without_a_test_dataset_ask_once(roots):
+    paths, _ = _claim(roots)
+    write_run(roots, "candidate")
+    write_prereg(paths, "p2", baseline="baseline", candidate="other")
+    write_judgement(paths, "p1", "PASS")
+    write_judgement(paths, "p2", "PASS")
+    assert len(stage_items(inputs_for(roots))) == 1
+
+
+def test_an_unadopted_shared_ledger_asks_for_adopt(roots):
+    _passed(roots, ledger="shared")
+    (item,) = stage_items(inputs_for(roots))
+    assert item.command == "vcp submit ledger adopt --dataset demo-test"
+
+
+def test_a_passed_candidate_is_staged_next(roots):
+    _passed(roots)
+    (item,) = stage_items(inputs_for(roots))
+    assert item.subject == "candidate"
+    assert item.command == (
+        "vcp submit stage --dataset demo-test --id <submission-id> "
+        "--eval-run candidate --test-run <test-run>"
+    )
+
+
+def test_a_staged_candidate_needs_no_staging(roots):
+    paths, paths_t = _passed(roots)
+    inputs = inputs_for(roots)
+    write_ledger_row(paths_t, inputs.test.profile, "staged", "s1", eval_run="candidate")
+    assert stage_items(inputs_for(roots)) == []
+
+
+def test_kernel_submissions_ask_for_the_kernel(roots):
+    _passed(roots, kind="kernel", platform="kaggle")
+    (item,) = stage_items(inputs_for(roots))
+    assert item.command.endswith(" --kernel <user/notebook>")
+
+
+def test_fail_and_invalid_are_never_staged(roots):
+    paths, _ = _claim(roots)
+    write_prereg(paths, "p2", baseline="baseline", candidate="other")
+    write_judgement(paths, "p1", "FAIL")
+    write_judgement(paths, "p2", "INVALID")
+    write_profile(roots, "demo-test", eval_dataset="demo")
+    assert stage_items(inputs_for(roots)) == []
+
+
+def test_a_plan_without_a_train_subset_uses_a_placeholder(roots):
+    write_dataset(roots)
+    inputs = inputs_for(roots)
+    kept = [x for x in inputs.plan.subsets if x.role != "train"]
+    plan = inputs.plan.model_copy(update={"subsets": kept})
+    command = _ingest_command(replace(inputs, plan=plan), "r")
+    assert command.endswith("--trained-on <train-subsets>")
+
+
+def test_ids_from_records_are_shell_quoted(roots):
+    write_dataset(roots)
+    command = _ingest_command(inputs_for(roots), "my run;x")
+    assert "--run 'my run;x' " in command
+    assert _ingest_command(inputs_for(roots), "<run>").startswith("vcp eval ingest --run <run> ")

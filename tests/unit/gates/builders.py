@@ -217,7 +217,7 @@ def write_ledger_row(
     """One submissions-ledger row, with the fields its event requires filled in sensibly."""
     base: dict[str, Any] = {"event": event, "ts": TS, "submission_id": submission_id}
     if event == "staged":
-        base.update(kind="candidate", eval_run="e", gate="PASS", profile_sha256="p")
+        base.update(kind="candidate", eval_run="e", gate={"admission": "PASS"}, profile_sha256="p")
     elif event == "uploaded":
         base.update(at=TS, source="manual", confirmed=True, profile_sha256="p")
     elif event == "scored":

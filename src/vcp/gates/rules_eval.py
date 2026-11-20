@@ -1,18 +1,28 @@
-"""The rules of `vcp next` for the evaluation side: the data, baseline and claim gates (1 to 3).
+"""The rules of `vcp next` for the evaluation side: the data, baseline, claim and judge steps.
 
 Every rule is a pure function of ``GateInputs``: nothing is read from disk here.
 """
 
 from __future__ import annotations
 
+import shlex
+
 from vcp.data.split import SplitPlan
 from vcp.gates.inputs import GateInputs
 from vcp.gates.model import Item
 from vcp.measure.anchors import anchor_key
 from vcp.measure.metrics import params_key
-from vcp.measure.schema import Reading
+from vcp.measure.prereg import measured_subsets
+from vcp.measure.schema import PreRegistration, Reading
 
 PLACEHOLDER_CANDIDATE = "<candidate-run>"
+
+
+def quote(value: str) -> str:
+    """A value taken from a record, safe to paste into a shell; <placeholders> stay as they are."""
+    if value.startswith("<") and value.endswith(">"):
+        return value
+    return shlex.quote(value)
 
 
 def eval_subsets(plan: SplitPlan, role: str) -> list[str]:
@@ -85,10 +95,11 @@ def _ingest_command(inputs: GateInputs, run: str) -> str:
     assert plan is not None
     evals = eval_subsets(plan, "eval")
     first = evals[0] if evals else "<eval-subset>"
-    trained = ",".join(eval_subsets(plan, "train"))
+    trained = ",".join(quote(t) for t in eval_subsets(plan, "train")) or "<train-subsets>"
     command = (
-        f"vcp eval ingest --run {run} --dataset {inputs.dataset} --plan {plan.plan_id} "
-        f"--subset {first} --format <format> --src <predictions> --trained-on {trained}"
+        f"vcp eval ingest --run {quote(run)} --dataset {quote(inputs.dataset)} "
+        f"--plan {quote(plan.plan_id)} --subset {quote(first)} --format <format> "
+        f"--src <predictions> --trained-on {trained}"
     )
     return with_plugins(command, inputs)
 
@@ -102,9 +113,10 @@ def _anchor_item(inputs: GateInputs, readings: list[Reading]) -> Item | None:
             return None
     first = readings[0]
     command = (
-        f"vcp eval anchor --run {first.run_id} --subset {first.subset} --metric {first.metric}"
+        f"vcp eval anchor --run {quote(first.run_id)} --subset {quote(first.subset)} "
+        f"--metric {quote(first.metric)}"
     )
-    command += "".join(f" --params {k}={v}" for k, v in first.params.items())
+    command += "".join(f" --params {quote(f'{k}={v}')}" for k, v in first.params.items())
     return Item(
         "baseline",
         first.run_id,
@@ -128,7 +140,7 @@ def baseline_items(inputs: GateInputs) -> list[Item]:
             Item(
                 "baseline",
                 run,
-                with_plugins(f"vcp eval measure --run {run}", inputs),
+                with_plugins(f"vcp eval measure --run {quote(run)}", inputs),
                 "The first run that gets measured becomes the baseline every claim is compared to.",
             )
         ]
@@ -149,10 +161,11 @@ def preregister_command(inputs: GateInputs, baseline: str, metric: str, candidat
     plan = inputs.plan
     assert plan is not None
     command = (
-        f"vcp eval preregister --dataset {inputs.dataset} --id <claim-id> "
+        f"vcp eval preregister --dataset {quote(inputs.dataset)} --id <claim-id> "
         '--claim "<what the candidate improves>" --component "<what changed>" '
-        f"--class <model|tuning> --baseline-run {baseline} --candidate-run {candidate} "
-        f"--metric {metric} --subsets {','.join(eval_subsets(plan, 'eval'))}"
+        f"--class <model|tuning> --baseline-run {quote(baseline)} "
+        f"--candidate-run {quote(candidate)} --metric {quote(metric)} "
+        f"--subsets {','.join(quote(e) for e in eval_subsets(plan, 'eval'))}"
     )
     return with_plugins(command, inputs)
 
@@ -189,4 +202,45 @@ def claim_items(inputs: GateInputs) -> list[Item]:
             preregister_command(inputs, baseline, metric, PLACEHOLDER_CANDIDATE),
             "Write the next claim first, then train or measure the candidate.",
         )
+    ]
+
+
+def _judge_item(inputs: GateInputs, pr: PreRegistration) -> Item:
+    candidate = pr.candidate_run
+    known = {c.run_id for c in inputs.runs} | {r.run_id for r in inputs.readings.rows}
+    if candidate not in known:
+        return Item(
+            "judge",
+            pr.prereg_id,
+            _ingest_command(inputs, candidate),
+            f"The run the claim names ({candidate}) does not exist yet.",
+        )
+    done = measured_subsets(inputs.readings, pr, inputs.prereg_params[pr.prereg_id])
+    missing = [s for s in pr.subsets if s not in done]
+    if missing:
+        return Item(
+            "judge",
+            pr.prereg_id,
+            with_plugins(
+                f"vcp eval measure --run {quote(candidate)} --metrics {quote(pr.metric)}", inputs
+            ),
+            f"Measure the candidate on the claimed subsets still missing: {', '.join(missing)}.",
+        )
+    return Item(
+        "judge",
+        pr.prereg_id,
+        with_plugins(
+            f"vcp eval judge --dataset {quote(inputs.dataset)} --prereg {quote(pr.prereg_id)}",
+            inputs,
+        ),
+        "The candidate has a reading on every claimed subset.",
+    )
+
+
+def judge_items(inputs: GateInputs) -> list[Item]:
+    """Gate 4, first half: one step per claim that has no judgement yet."""
+    if inputs.plan is None:
+        return []
+    return [
+        _judge_item(inputs, pr) for pr in inputs.preregs if pr.prereg_id not in inputs.judgements
     ]

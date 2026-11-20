@@ -1004,7 +1004,11 @@ def test_every_runtime_environment_key_is_accepted_by_the_row_model(tmp_path):
         "emitted_but_undeclared": sorted((set(emitted) | set(postgres_keys)) - declared),
         "declared_but_never_emitted": sorted(declared - set(emitted) - set(postgres_keys)),
     }
-    evaluation._Environment.model_validate({**emitted, **postgres_keys})
+    # The row model pins published evidence to the 3.12 calibration interpreter (see the 3.12.10
+    # fixture above); this test is about the key set, so it must not depend on the running Python.
+    evaluation._Environment.model_validate(
+        {**emitted, **postgres_keys, "python_version": "3.12.10"}
+    )
 
 
 def publish_v1_and_v2(tmp_path, band="relative"):

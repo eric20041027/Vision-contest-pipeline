@@ -24,7 +24,7 @@ from typing import Literal
 from vcp.code import rules
 from vcp.code.schema import RootKind
 from vcp.core.hashing import sha256_file
-from vcp.core.paths import is_under, key_within, path_key
+from vcp.core.paths import is_junction, is_under, key_within, path_key
 from vcp.core.proc import git_environment
 
 __all__ = [
@@ -379,7 +379,7 @@ def _walk_candidates(root: Path, selector: _Selector) -> list[tuple[str, bool]]:
                 key = key_prefix + os.path.normcase(entry.name)
                 if selector.in_skip_dir(key):
                     continue
-                linked = entry.is_symlink() or entry.is_junction()
+                linked = entry.is_symlink() or is_junction(entry)
                 is_dir = not linked and entry.is_dir(follow_symlinks=False)
                 if is_dir and os.path.exists(os.path.join(entry.path, "pyvenv.cfg")):
                     continue

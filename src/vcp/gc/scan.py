@@ -28,7 +28,7 @@ from typing import Any, Literal
 from vcp.artifact.store import MANIFEST, SPEC
 from vcp.core.errors import ValidationFailed
 from vcp.core.hashing import sha256_file
-from vcp.core.paths import store_path
+from vcp.core.paths import is_junction, store_path
 from vcp.core.time import stamp
 from vcp.gc.layout import CLASSES, Where, classify, unit_of
 from vcp.gc.references import References, collect_references, path_key
@@ -393,7 +393,7 @@ class _Scanner:
     def _entry(
         self, w: _Walk, frame: _Frame, entry: os.DirEntry[str], *, files_elsewhere: bool
     ) -> None:
-        if entry.is_symlink() or entry.is_junction():
+        if entry.is_symlink() or is_junction(entry):
             # not followed; a record may name a path through it, so its directory is no item
             self._block(w, frame)
             return

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import stat
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -95,6 +96,33 @@ def key_within(key: str, base: str) -> bool:
     """``key`` is ``base`` or lies below it; both are ``path_key`` strings (or built from one), so
     nothing here touches the disk."""
     return key == base or key.startswith(base if base.endswith(os.sep) else base + os.sep)
+
+
+def junction_by_reparse_tag(path: str | os.PathLike[str]) -> bool:
+    """``path`` is a Windows junction, read from its reparse tag (the route for Python 3.11, where
+    ``os.DirEntry`` has no ``is_junction``). A path that is gone is not one; an entry that cannot
+    be read counts as a link, so a walker never goes into it."""
+    if sys.platform != "win32":
+        return False
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+    return getattr(info, "st_reparse_tag", 0) == stat.IO_REPARSE_TAG_MOUNT_POINT
+
+
+def is_junction(entry: os.DirEntry[str]) -> bool:
+    """The one way the directory walkers ask whether an entry is a Windows junction."""
+    if sys.version_info >= (3, 12):
+        return entry.is_junction()
+    try:
+        if not entry.is_dir(follow_symlinks=False):
+            return False
+    except OSError:
+        return True
+    return junction_by_reparse_tag(entry.path)
 
 
 def is_under(path: Path, directory: Path) -> bool:

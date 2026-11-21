@@ -135,23 +135,89 @@ def test_a_manifest_is_pushed_then_verified(roots):
     assert "--manifest m1 --dest <dest>" in item.command
     write_backup_row(paths_t, "push", "m1", dest="remote:x")
     (item,) = backup_items(_inputs(roots))
-    assert item.command.endswith("--dest remote:x")
-    assert "vcp backup verify" in item.command
-    write_backup_row(paths_t, "verify", "m1", dest="remote:x")
+    assert item.command == (
+        "vcp backup verify --dataset demo-test --manifest m1 --dest remote:x --tier 1"
+    )
+    write_backup_row(paths_t, "verify", "m1", dest="remote:x", tier=1)
     assert backup_items(_inputs(roots)) == []
 
 
-@pytest.mark.xfail(strict=True, reason="a verify row has no `failed`; the next commit reads it")
-def test_a_failed_verify_asks_to_verify_again(roots):
+def _pushed(roots, **push):
     _, paths_t = _side(roots)
     _stage(roots, paths_t)
     _upload(roots, paths_t)
     _final(roots, paths_t)
     write_backup_row(paths_t, "manifest", "m1")
-    write_backup_row(paths_t, "push", "m1", dest="remote:x")
+    write_backup_row(paths_t, "push", "m1", dest="remote:x", **push)
+    return paths_t
+
+
+@pytest.mark.parametrize(
+    "verify",
+    [
+        {"drift": 1},
+        {"bad_stamps": 2, "first_bad": "x:3"},
+        {"incomplete": 1},
+        {"copies": {"ok": 0, "missing": 1, "mismatch": 0, "absent": 0}},
+        {"copies": {"ok": 0, "missing": 0, "mismatch": 1, "absent": 0}},
+        {"copies": None, "error": "rclone: timeout"},
+        {"dest": None},
+        {"dest": "elsewhere:y"},
+        {"tier": 1},
+    ],
+    ids=[
+        "drift",
+        "bad-stamps",
+        "incomplete",
+        "missing-copy",
+        "mismatched-copy",
+        "error",
+        "no-dest",
+        "other-dest",
+        "lower-tier",
+    ],
+)
+def test_a_verify_that_found_something_is_not_a_good_verify(roots, verify):
+    paths_t = _pushed(roots, tier=2)
+    write_backup_row(paths_t, "verify", "m1", **{"dest": "remote:x", **verify})
+    (item,) = backup_items(_inputs(roots))
+    assert item.command == (
+        "vcp backup verify --dataset demo-test --manifest m1 --dest remote:x --tier 2"
+    )
+
+
+def test_a_clean_verify_at_the_push_tier_closes_gate_7(roots):
+    paths_t = _pushed(roots, tier=2)
+    write_backup_row(paths_t, "verify", "m1", dest="remote:x", tier=2)
+    assert backup_items(_inputs(roots)) == []
+
+
+def test_a_failed_verify_asks_to_verify_again(roots):
+    paths_t = _pushed(roots)
     write_backup_row(paths_t, "verify", "m1", dest="remote:x", drift=1)
     (item,) = backup_items(_inputs(roots))
     assert "vcp backup verify" in item.command
+
+
+def test_a_push_that_failed_is_pushed_again(roots):
+    _pushed(roots, tier=3, failed=["data/a"], verified=0)
+    (item,) = backup_items(_inputs(roots))
+    assert item.command == (
+        "vcp backup push --dataset demo-test --manifest m1 --dest remote:x --tier 3"
+    )
+
+
+def test_a_manifest_older_than_the_final_asks_for_a_new_one(roots):
+    _, paths_t = _side(roots)
+    _stage(roots, paths_t)
+    _upload(roots, paths_t)
+    write_backup_row(paths_t, "manifest", "m0", ts="2026-10-31T00:00:00.000Z")
+    write_backup_row(paths_t, "push", "m0", ts="2026-10-31T00:00:00.000Z")
+    write_backup_row(paths_t, "verify", "m0", ts="2026-10-31T00:00:00.000Z")
+    _final(roots, paths_t)
+    (item,) = backup_items(_inputs(roots))
+    assert item.command == "vcp backup manifest --dataset demo-test --conclusion all"
+    assert "before the final" in item.why
 
 
 def test_nothing_after_stage_without_a_test_dataset(roots):

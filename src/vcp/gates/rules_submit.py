@@ -6,6 +6,9 @@ Every rule is a pure function of ``GateInputs``: nothing is read from disk here.
 
 from __future__ import annotations
 
+from vcp.backup.schema import BackupRow
+from vcp.backup.status import local_ok
+from vcp.core.time import parse_stamp
 from vcp.gates.inputs import GateInputs
 from vcp.gates.model import Item, TestSide
 from vcp.gates.rules_eval import eval_subsets, quote, with_plugins
@@ -194,29 +197,52 @@ def final_items(inputs: GateInputs) -> list[Item]:
     return []
 
 
-def _good_verify(test: TestSide, manifest: str) -> bool:
-    return any(not r.failed for r in test.backup.of("verify", manifest))
+def _after(ts: str, than: str) -> bool:
+    return parse_stamp(ts) > parse_stamp(than)
+
+
+def _good_verify(row: BackupRow, pushes: list[BackupRow]) -> bool:
+    """A verify row that found nothing wrong at a destination, over at least the tiers the
+    latest push there sent. ``local_ok`` (``vcp.backup.status``) is the drift / stamps /
+    completeness half; the copies half is read from ``copies`` the way ``backup verify`` counts
+    them. Unlike ``backup status``'s ``passed`` it does not ask for tier 3: a tier-1 push
+    verified at tier 1 is a finished backup of what was pushed."""
+    if row.dest is None or row.error or row.copies is None or not local_ok(row):
+        return False
+    if row.copies.get("missing", 0) or row.copies.get("mismatch", 0):
+        return False
+    there = [p for p in pushes if p.dest == row.dest]
+    return bool(there) and (row.tier or 0) >= (there[-1].tier or 0)
+
+
+def _manifest_item(test: TestSide, older: bool) -> Item:
+    why = "The final pick is locked; list the evidence behind it."
+    if older:
+        why = (
+            "Every manifest was written before the final pick, so none covers it; list the "
+            "evidence again."
+        )
+    return Item(
+        "backup",
+        test.name,
+        f"vcp backup manifest --dataset {quote(test.name)} --conclusion all",
+        why,
+    )
 
 
 def backup_items(inputs: GateInputs) -> list[Item]:
-    """Gate 7: manifest, push, verify, once the final pick is locked."""
+    """Gate 7: manifest, push, verify, once the final pick is locked. Only a manifest written
+    after the latest ``final`` covers it."""
     test = _ready(inputs)
-    if test is None or test.ledger is None or test.ledger.latest_final() is None:
+    final = test.ledger.latest_final() if test is not None and test.ledger is not None else None
+    if test is None or final is None:
         return []
     name = quote(test.name)
-    manifests = test.backup.of("manifest")
+    every = [m for m in test.backup.of("manifest") if m.manifest_id]
+    manifests = [m for m in every if _after(m.ts, final.ts)]
     if not manifests:
-        return [
-            Item(
-                "backup",
-                test.name,
-                f"vcp backup manifest --dataset {name} --conclusion all",
-                "The final pick is locked; list the evidence behind it.",
-            )
-        ]
-    manifest = manifests[-1].manifest_id
-    if manifest is None:
-        return []
+        return [_manifest_item(test, older=bool(every))]
+    manifest = str(manifests[-1].manifest_id)
     mid = quote(manifest)
     pushes = test.backup.of("push", manifest)
     if not pushes:
@@ -228,14 +254,24 @@ def backup_items(inputs: GateInputs) -> list[Item]:
                 "Copy the evidence somewhere else.",
             )
         ]
-    if _good_verify(test, manifest):
+    if any(_good_verify(v, pushes) for v in test.backup.of("verify", manifest)):
         return []
-    dest = pushes[-1].dest or "<dest>"
+    last = pushes[-1]
+    where = f"--dest {quote(last.dest or '<dest>')} --tier {last.tier or 1}"
+    if last.failed:
+        return [
+            Item(
+                "backup",
+                manifest,
+                f"vcp backup push --dataset {name} --manifest {mid} {where}",
+                f"The last push did not verify {len(last.failed)} file(s); push again.",
+            )
+        ]
     return [
         Item(
             "backup",
             manifest,
-            f"vcp backup verify --dataset {name} --manifest {mid} --dest {quote(dest)}",
-            "Check the copy file by file.",
+            f"vcp backup verify --dataset {name} --manifest {mid} {where}",
+            "Check the copy file by file, over the tiers the push sent.",
         )
     ]

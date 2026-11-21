@@ -56,7 +56,7 @@
 - Create: `tests/unit/test_compat_v0180.py`
 
 **Interfaces:**
-- Produces（Task 2、5、6 會 import）：`tests/compat_v0180.py` 裡的字面值常數，名字逐字如下：`ARTIFACT_MANIFEST_0180`、`ARTIFACT_SPEC_0180`、`BACKUP_MANIFEST_0180`、`ACCESS_RECEIPT_0180`、`FUSE_RECORD_0180`、`FUSED_RUN_YAML_0180`、`CODE_TRACE_0180`、`SOURCE_AUDIT_0180`、`ENV_SNAPSHOT_0180`、`STAGED_ROW_0180`、`UPLOADED_ROW_0180`、`AUTHORIZATION_0180`（都是 `str`，內容是檔案或 JSONL 一列的原文）。另有 `VERSIONED_0180: dict[str, tuple[type[BaseModel], str]]`，把九個帶 `vcp_version` 的常數對到它的 model：`ArtifactManifest`、`SpecRecord`（`vcp.artifact.schema`）、`Manifest`（`vcp.backup.schema`）、`AccessReceipt`（`vcp.data.access.schema`）、`FuseRecord`（`vcp.fuse.schema`）、`TraceDoc`（`vcp.code.schema`）、`SourceAudit`（`vcp.data.source_audit`）、`EnvSnapshot`（`vcp.train.schema`）、`Staged`（`vcp.submit.schema`）。
+- Produces（Task 2、5、6 會 import）：`tests/compat_v0180.py` 裡的字面值常數，名字逐字如下：`ARTIFACT_MANIFEST_0180`、`ARTIFACT_SPEC_0180`、`BACKUP_MANIFEST_0180`、`ACCESS_RECEIPT_0180`、`FUSE_RECORD_0180`、`FUSED_RUN_YAML_0180`、`CODE_TRACE_0180`、`SOURCE_AUDIT_0180`、`ENV_SNAPSHOT_0180`、`STAGE_JSON_0180`（`stage.json`；計畫原稿寫成台帳列 `STAGED_ROW_0180`，但 `Staged` 是 `stage.json` 的 model，台帳的 `staged` 列沒有版本欄位）、`UPLOADED_ROW_0180`、`AUTHORIZATION_0180`（都是 `str`，內容是檔案或 JSONL 一列的原文，位元組與 0.18.0 寫出的相同）。另有 `VERSIONED_0180: dict[str, tuple[type[BaseModel], str]]`，把九個帶 `vcp_version` 的常數對到它的 model：`ArtifactManifest`、`SpecRecord`（`vcp.artifact.schema`）、`Manifest`（`vcp.backup.schema`）、`AccessReceipt`（`vcp.data.access.schema`）、`FuseRecord`（`vcp.fuse.schema`）、`TraceDoc`（`vcp.code.schema`）、`SourceAudit`（`vcp.data.source_audit`）、`EnvSnapshot`（`vcp.train.schema`）、`Staged`（`vcp.submit.schema`）。
 
 - [ ] **Step 1: 用 0.18.0 的程式碼產生紀錄**
 

@@ -12,12 +12,11 @@ what it wrote (``ArtifactWriter`` for ``spec.json`` / ``manifest.json``, ``autho
 ``authorization.json``, ``append_ledger_row`` for the ledger row, ``write_once_text`` with the
 ``vcp.backup.manifest`` dump for the backup manifest, ``dump_yaml_text`` for the run card); where it
 has none (receipt, trace, source audit, ``env.<n>.json``, ``fuse.json``, ``stage.json``) the record
-is the 0.18.0 model dumped the way its module dumps it. Values are synthetic but valid. The
-generator
-is not kept in the repository.
+is the 0.18.0 model dumped with the call its writer uses (indent and trailing newline included).
+Values are synthetic but valid. The generator is not kept in the repository.
 
-``STAGED_ROW_0180`` is the ``Staged`` document (``stage.json``) on one line: it is the one staging
-record that carries ``vcp_version``. Tests that write one of these to disk write bytes
+``STAGE_JSON_0180`` is ``stage.json`` (the ``Staged`` document); the ``staged`` ledger row has no
+version field, so it has no constant. Tests that write one of these to disk write bytes
 (``write_bytes``), never ``write_text``: on Windows ``write_text`` would turn every newline into
 CRLF.
 """
@@ -465,10 +464,59 @@ ENV_SNAPSHOT_0180 = """\
 }
 """
 
-# stage.json (Staged) of a kernel candidate, on one line
-STAGED_ROW_0180 = """\
-{"submission_id": "K1", "dataset": "beach-test", "kind": "candidate", "eval_run": "good", "test_run": null, "pairing": {"mode": "kernel", "members": [], "checks": ["notebook=declared", "weights:good=770e607624d6"]}, "artifact": {"kind": "kernel", "path": null, "bytes": null, "sha256": null, "md5": null, "writer": null, "writer_version": null, "writer_opts": {}, "rows": null, "samples": null, "missing": null, "kernel": "u/nb", "version": 3, "output": "submission.csv", "weights": [{"run": "good", "sha256": "7777777777777777777777777777777777777777777777777777777777777777"}], "code_snapshot": "code-0123456789abcdef"}, "gate": {"admission": "PASS", "judgements": ["p-good"], "reason": ""}, "profile_sha256": "5555555555555555555555555555555555555555555555555555555555555555", "staged_at": "2026-11-09T08:00:00.000Z", "vcp_version": "0.18.0+g7be1fd9d5d7dbaedc5db454c2e307849ae155857", "provenance": "declared", "code": "snapshot"}
-"""  # noqa: E501
+# stage.json (Staged) of a kernel candidate
+STAGE_JSON_0180 = """\
+{
+  "submission_id": "K1",
+  "dataset": "beach-test",
+  "kind": "candidate",
+  "eval_run": "good",
+  "test_run": null,
+  "pairing": {
+    "mode": "kernel",
+    "members": [],
+    "checks": [
+      "notebook=declared",
+      "weights:good=770e607624d6"
+    ]
+  },
+  "artifact": {
+    "kind": "kernel",
+    "path": null,
+    "bytes": null,
+    "sha256": null,
+    "md5": null,
+    "writer": null,
+    "writer_version": null,
+    "writer_opts": {},
+    "rows": null,
+    "samples": null,
+    "missing": null,
+    "kernel": "u/nb",
+    "version": 3,
+    "output": "submission.csv",
+    "weights": [
+      {
+        "run": "good",
+        "sha256": "7777777777777777777777777777777777777777777777777777777777777777"
+      }
+    ],
+    "code_snapshot": "code-0123456789abcdef"
+  },
+  "gate": {
+    "admission": "PASS",
+    "judgements": [
+      "p-good"
+    ],
+    "reason": ""
+  },
+  "profile_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+  "staged_at": "2026-11-09T08:00:00.000Z",
+  "vcp_version": "0.18.0+g7be1fd9d5d7dbaedc5db454c2e307849ae155857",
+  "provenance": "declared",
+  "code": "snapshot"
+}
+"""
 
 # one submissions.jsonl row, event uploaded, source vcp
 UPLOADED_ROW_0180 = """\
@@ -509,5 +557,5 @@ VERSIONED_0180: dict[str, tuple[type[BaseModel], str]] = {
     "CODE_TRACE_0180": (TraceDoc, CODE_TRACE_0180),
     "SOURCE_AUDIT_0180": (SourceAudit, SOURCE_AUDIT_0180),
     "ENV_SNAPSHOT_0180": (EnvSnapshot, ENV_SNAPSHOT_0180),
-    "STAGED_ROW_0180": (Staged, STAGED_ROW_0180),
+    "STAGE_JSON_0180": (Staged, STAGE_JSON_0180),
 }

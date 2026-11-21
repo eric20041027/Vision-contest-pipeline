@@ -44,6 +44,7 @@ from vcp.code.snapshot import (
 from vcp.core import atomic
 from vcp.core.errors import IntegrityError, ValidationFailed, VcpError
 from vcp.core.hashing import sha256_file
+from vcp.core.legacy import CODE_EXPORT_DIRS
 from vcp.core.paths import artifact_dir, is_under
 
 __all__ = ["VCP_CODE_DIR", "ExportResult", "VerifyDirResult", "export", "verify_dir"]
@@ -51,8 +52,6 @@ __all__ = ["VCP_CODE_DIR", "ExportResult", "VerifyDirResult", "export", "verify_
 VCP_CODE_DIR = ".vcp-code"
 SHOWN_PATHS = 5  # names an error message gives; its counts stay exact
 _CHUNK = 1 << 20
-_INDEX_PATH = f"{VCP_CODE_DIR}/{INDEX_FILE}"
-_SNAPSHOT_PATH = f"{VCP_CODE_DIR}/{SNAPSHOT_FILE}"
 
 
 @dataclass(frozen=True)
@@ -189,16 +188,33 @@ def _behind_a_link(directory: Path, relative: str, known: dict[str, bool]) -> bo
     return False
 
 
-def _read_own(directory: Path, name: str, known: dict[str, bool]) -> bytes | None:
-    """The bytes of ``.vcp-code/<name>``; None when it is a link, is not a readable file or is
-    gone."""
-    relative = f"{VCP_CODE_DIR}/{name}"
+def _read_own(directory: Path, own: str, name: str, known: dict[str, bool]) -> bytes | None:
+    """The bytes of ``<own>/<name>`` (``own`` is the export directory that was found); None when
+    it is a link, is not a readable file or is gone."""
+    relative = f"{own}/{name}"
     if _behind_a_link(directory, relative, known):
         return None
     try:
-        return (directory / VCP_CODE_DIR / name).read_bytes()
+        return (directory / own / name).read_bytes()
     except OSError:  # gone, a directory, or not ours to read
         return None
+
+
+def _find_own_dir(directory: Path) -> str:
+    """The name (old or new) of the export directory holding ``index.jsonl``: ``not_found:`` when
+    neither does, ``invalid:`` when both do (it would be a guess which one to believe)."""
+    found = [name for name in CODE_EXPORT_DIRS if os.path.lexists(directory / name / INDEX_FILE)]
+    if not found:
+        names = " or ".join(f"{name}/{INDEX_FILE}" for name in CODE_EXPORT_DIRS)
+        raise ValidationFailed(
+            f"not_found: {directory} has no {names}: it is not a directory `vcp code export` wrote"
+        )
+    if len(found) > 1:
+        raise ValidationFailed(
+            f"invalid: {directory} has both {' and '.join(found)}; keep the one that belongs "
+            "to the export and remove the other"
+        )
+    return found[0]
 
 
 def verify_dir(directory: Path) -> VerifyDirResult:
@@ -213,21 +229,17 @@ def verify_dir(directory: Path) -> VerifyDirResult:
     ``.vcp-code/snapshot.json`` is what it makes of it, ``snapshot_id`` is the snapshot the
     directory is (``code-<identity[:16]>``); otherwise it is None."""
     directory = Path(directory)
-    if not os.path.lexists(directory / VCP_CODE_DIR / INDEX_FILE):
-        raise ValidationFailed(
-            f"not_found: {directory} has no {VCP_CODE_DIR}/{INDEX_FILE}: it is not a directory "
-            "`vcp code export` wrote"
-        )
+    own = _find_own_dir(directory)
     links: dict[str, bool] = {}
-    raw = _read_own(directory, INDEX_FILE, links)
+    raw = _read_own(directory, own, INDEX_FILE, links)
     try:
         if raw is None:
             raise ValueError("cannot be read")
         index = parse_index(raw)
     except ValueError:
-        return VerifyDirResult(0, 0, [_INDEX_PATH], [], [], [])
-    own_ok = _read_own(directory, SNAPSHOT_FILE, links) == snapshot_json_bytes(index)
-    mismatch = [] if own_ok else [_SNAPSHOT_PATH]
+        return VerifyDirResult(0, 0, [f"{own}/{INDEX_FILE}"], [], [], [])
+    own_ok = _read_own(directory, own, SNAPSHOT_FILE, links) == snapshot_json_bytes(index)
+    mismatch = [] if own_ok else [f"{own}/{SNAPSHOT_FILE}"]
     missing: list[str] = []
     not_kept: list[str] = []
     for entry in index:

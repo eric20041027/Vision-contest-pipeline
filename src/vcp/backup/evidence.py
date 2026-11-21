@@ -26,6 +26,7 @@ from vcp.core.build import build_string
 from vcp.core.config import load_yaml_model
 from vcp.core.errors import IntegrityError, InvariantError, ValidationFailed
 from vcp.core.hashing import sha256_file, sha256_prefix
+from vcp.core.legacy import COMMAND_LOG_GLOBS
 from vcp.core.paths import (
     DatasetPaths,
     artifact_dir,
@@ -448,8 +449,13 @@ class Collector:
             self.attempt(f"dataset:{name}", self._own_files, dpaths, own)
         else:
             self._own_files(dpaths, own)
-            for p in sorted(logs_dir(self.data_root).glob("vcp-*.jsonl")):
-                self.add(p, "logs", own)
+            logs = {
+                p.name: p
+                for pattern in COMMAND_LOG_GLOBS
+                for p in logs_dir(self.data_root).glob(pattern)
+            }
+            for name in sorted(logs):
+                self.add(logs[name], "logs", own)
 
     def _own_files(self, dpaths: DatasetPaths, own: str) -> None:
         """The dataset's own files: card, plans, unseal logs, measure ledgers, samples and the

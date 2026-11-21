@@ -134,3 +134,18 @@ def test_build_manifest_writes_file_and_ledger_row(world):
         )
     with pytest.raises(ValidationFailed, match="not_found"):
         build_manifest("nope", "all", data_root=world.roots.data, configs_root=world.roots.configs)
+
+
+def test_backup_collects_command_logs_under_both_names(world):
+    logs = logs_dir(world.roots.data)
+    logs.mkdir(parents=True, exist_ok=True)
+    for name in ("mlverify-2026-11-21.jsonl", "vcp-2026-11-20.jsonl"):
+        (logs / name).write_text('{"ts": "2026-11-20T00:00:00.000Z"}\n', encoding="utf-8")
+    col = Collector(world.roots.data, world.roots.configs)
+
+    col.walk_all(_paths(world, EVAL))
+
+    assert _roles(col.files_of())["logs"] == [
+        "logs/mlverify-2026-11-21.jsonl",
+        "logs/vcp-2026-11-20.jsonl",
+    ]

@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from typing import Any
 
 from vcp.core.errors import IntegrityError
+from vcp.core.legacy import PG_SCHEMA_RENAMED
 
 POSTGRES_SCHEMA_VERSION = 1
 SCHEMA_NAME = "vcp_provenance"
@@ -263,8 +264,22 @@ def _schema_marker(connection: Any) -> Any:
     return _scalar(row)
 
 
+def _refuse_old_schema(connection: Any) -> None:
+    """After the rename: a database that still holds the old schema is not ours to extend, and a
+    second index beside it would be silent. Inert while ``SCHEMA_NAME`` has no old name."""
+    old = PG_SCHEMA_RENAMED.get(SCHEMA_NAME)
+    if old is None:
+        return
+    if _scalar(connection.execute(_SCHEMA_EXISTS_QUERY, (old,)).fetchone()) is not None:
+        raise IntegrityError(
+            f"mismatch: this database holds the old PostgreSQL provenance schema {old}; "
+            f"point at a clean database and rebuild ({SCHEMA_NAME} is not created beside it)"
+        )
+
+
 def _require_matching_schema_marker(connection: Any) -> None:
     if _schema_marker(connection) != _SCHEMA_VERSION_COMMENT:
+        _refuse_old_schema(connection)
         raise IntegrityError("mismatch: PostgreSQL provenance schema version")
 
 
@@ -277,6 +292,7 @@ def install_schema(connection: Any) -> None:
 
 def install_schema_in_transaction(connection: Any) -> None:
     """Install within the caller's transaction, which must already hold the writer lock."""
+    _refuse_old_schema(connection)
     existing_schema = _scalar(connection.execute(_SCHEMA_EXISTS_QUERY, (SCHEMA_NAME,)).fetchone())
     if existing_schema is not None:
         _require_matching_schema_marker(connection)

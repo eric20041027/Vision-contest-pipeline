@@ -4,6 +4,7 @@ from contextlib import contextmanager
 import pytest
 
 from vcp.core.errors import IntegrityError
+from vcp.provenance import postgres_schema
 from vcp.provenance.postgres_schema import (
     POSTGRES_DDL,
     POSTGRES_SCHEMA_VERSION,
@@ -276,3 +277,67 @@ def test_validate_schema_is_absence_safe_and_uses_to_regnamespace():
     assert connection.statements == [
         ("SELECT obj_description(to_regnamespace(%s), 'pg_namespace')", (SCHEMA_NAME,))
     ]
+
+
+class _Catalog(_Connection):
+    """A fake whose ``to_regnamespace`` answers by the name asked about."""
+
+    def __init__(self, *, schemas=(), version=None):
+        super().__init__(version=version)
+        self.schemas = set(schemas)
+
+    def execute(self, statement, params=None):
+        if "to_regnamespace" in statement and "obj_description" not in statement:
+            self.statements.append((statement, params))
+            return _Result((params[0] if params[0] in self.schemas else None,))
+        return super().execute(statement, params)
+
+
+def _after_the_rename(monkeypatch):
+    monkeypatch.setattr(postgres_schema, "SCHEMA_NAME", "mlverify_provenance")
+
+
+def test_install_refuses_a_database_with_the_old_schema(monkeypatch):
+    _after_the_rename(monkeypatch)
+    connection = _Catalog(schemas={"vcp_provenance"})
+
+    with pytest.raises(IntegrityError, match=r"^mismatch: .*vcp_provenance") as caught:
+        install_schema(connection)
+
+    assert "clean database" in str(caught.value) and "rebuild" in str(caught.value)
+    assert not any("CREATE" in statement for statement, _p in connection.statements)
+
+
+def test_install_without_the_old_schema_proceeds(monkeypatch):
+    _after_the_rename(monkeypatch)
+    connection = _Catalog()
+
+    install_schema(connection)
+
+    assert any(statement.startswith("CREATE SCHEMA") for statement, _p in connection.statements)
+
+
+def test_install_before_the_rename_does_not_look_for_an_old_schema():
+    connection = _Catalog()
+
+    install_schema(connection)
+
+    asked = [
+        params for statement, params in connection.statements if "to_regnamespace" in statement
+    ]
+    assert asked == [(SCHEMA_NAME,)]
+
+
+def test_validate_points_at_a_rebuild_when_only_the_old_schema_exists(monkeypatch):
+    _after_the_rename(monkeypatch)
+    connection = _Catalog(schemas={"vcp_provenance"})
+
+    with pytest.raises(IntegrityError, match=r"^mismatch: .*vcp_provenance"):
+        validate_schema(connection)
+
+
+def test_validate_with_neither_schema_keeps_the_plain_mismatch(monkeypatch):
+    _after_the_rename(monkeypatch)
+
+    with pytest.raises(IntegrityError, match="^mismatch: PostgreSQL provenance schema version$"):
+        validate_schema(_Catalog())

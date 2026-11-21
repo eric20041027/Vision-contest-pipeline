@@ -482,3 +482,36 @@ def test_what_the_link_check_calls_a_link_is_never_hashed(roots, tmp_path, monke
     seen = _read_log(monkeypatch)
     assert verify_dir(out) == _clean(sid, mismatch=["a.py"])
     assert seen and not any(path.endswith("/a.py") for path in seen)
+
+
+# -- the export directory under either name -------------------------------------------------------
+
+
+def test_verify_dir_reads_an_export_under_the_new_name(roots, tmp_path):
+    sid, out = _exported(roots, tmp_path)
+    before = verify_dir(out)
+    (out / ".vcp-code").rename(out / ".mlverify-code")
+
+    assert verify_dir(out) == before == _clean(sid)
+
+
+def test_verify_dir_names_the_directory_it_found_in_a_mismatch(roots, tmp_path):
+    _sid, out = _exported(roots, tmp_path)
+    (out / ".vcp-code").rename(out / ".mlverify-code")
+    (out / ".mlverify-code" / SNAPSHOT_FILE).write_bytes(b"{}\n")
+
+    assert verify_dir(out).mismatch == [f".mlverify-code/{SNAPSHOT_FILE}"]
+
+
+def test_verify_dir_refuses_both_export_dirs(roots, tmp_path):
+    _sid, out = _exported(roots, tmp_path)
+    shutil.copytree(out / ".vcp-code", out / ".mlverify-code")
+
+    with pytest.raises(ValidationFailed, match="invalid:") as caught:
+        verify_dir(out)
+    assert ".vcp-code" in str(caught.value) and ".mlverify-code" in str(caught.value)
+
+
+def test_verify_dir_with_neither_export_dir_is_not_found(tmp_path):
+    with pytest.raises(ValidationFailed, match="not_found:"):
+        verify_dir(tmp_path)

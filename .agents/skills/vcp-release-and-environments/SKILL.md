@@ -6,7 +6,7 @@ description: Use when bumping or tagging a vcp version, deciding PATCH vs MINOR,
 # 發版、環境與 git 慣例
 
 ## 版本規則（CHANGELOG 表頭是權威）
-- SemVer 停在 `0.x`。**MINOR**：寫進產物／台帳的內容或語意改了，或 CLI 契約改了（命令、選項、VERDICT 欄位、exit code、`reason=` 字彙、登記項）。**PATCH**：其餘（bug、訊息、效能、測試、文件、內部重構）。`1.0.0` 留給稽核 Wave 1（1a、1b、1c）全部落地之後，包括 1c（程式碼快照與產物授權，VCP-004／006；實作隨 0.18.0，門檻見 `docs/superpowers/specs/2026-10-31-vcp-wave1c-code-snapshot-and-authorization-design.md` §13）。稽核 §11 的 Wave 1 清單裡，第 4 項（單一大陣列的選取列存取器）與第 5 項（合成插件端到端、比賽原型遷移）排在 1.0 之後。
+- 版本依 SemVer 排序、依 PEP 440 書寫（候選版寫 `1.0.0rc1`），目前停在 `0.x`。**MINOR**：寫進產物／台帳的內容或語意改了，或 CLI 契約改了（命令、選項、VERDICT 欄位、exit code、`reason=` 字彙、登記項）。**PATCH**：其餘（bug、訊息、效能、測試、文件、內部重構）。`1.0.0` 留給稽核 Wave 1（1a、1b、1c）全部落地之後，包括 1c（程式碼快照與產物授權，VCP-004／006；實作隨 0.18.0，門檻見 `docs/superpowers/specs/2026-10-31-vcp-wave1c-code-snapshot-and-authorization-design.md` §13）。稽核 §11 的 Wave 1 清單裡，第 4 項（單一大陣列的選取列存取器）與第 5 項（合成插件端到端、比賽原型遷移）排在 1.0 之後。
 - 「登記項改變」只指 `src/vcp` 內建登記表；`projects/<contest>/` 以 `--plugin` 登記的指標、轉換器、融合器等不動框架，**不需要發版**，也不算 MINOR。
 - `src/vcp/__init__.py` 的 `__version__` 是唯一來源；產物寫 build string `X.Y.Z[rcN][+g<commit>[.dirty]]`。發版前的產物帶 `+g<sha>` 是合法的，不必為了「好看」發版；為比賽開跑前發一個 PATCH 讓產物寫乾淨版號是可以的。
 
@@ -14,11 +14,11 @@ description: Use when bumping or tagging a vcp version, deciding PATCH vs MINOR,
 1. 改 `__version__`；**同步改 `tests/unit/test_package.py` 的 `EXPECTED_CANDIDATE_VERSION` 與 Claude Code plugin 的 `.claude/.claude-plugin/plugin.json` `version`**（別的專案靠它收到新版 skill）。
 2. `CHANGELOG.md` 最上方加 `## [x.y.z] - YYYY-MM-DD`，寫 MINOR/PATCH 的理由與 Added / Changed / Fixed。
 3. `uv sync --frozen --reinstall-package vcp`（editable metadata 不會自動更新）→ `uv run pytest --cov=vcp`（`test_package` 擋三者不一致）→ `uv run ruff check . && uv run ruff format --check .`。
-4. commit `chore(release): vx.y.z` → PR → CI 綠 → merge → 在**合併 commit** 上 `git tag -a vx.y.z -m "vcp x.y.z"` → `git push origin vx.y.z` → `gh release create vx.y.z --verify-tag --title "vcp x.y.z" --notes-file <CHANGELOG 該版段落>`（repo 首頁的 Releases 欄才會跟上）。main 有 branch protection（三個 required checks、strict），所以走 PR。推 tag 會觸發 `Publish`，建置並檢查 wheel 與 sdist，然後在 GitHub 的 `pypi` environment 等人核准，核准後才上傳到 PyPI。
+4. commit `chore(release): vx.y.z` → PR → CI 綠 → merge → 在**合併 commit** 上 `git tag -a vx.y.z -m "vcp x.y.z"` → `git push origin vx.y.z` → `gh release create vx.y.z --verify-tag --title "vcp x.y.z" --notes-file <CHANGELOG 該版段落>`（repo 首頁的 Releases 欄才會跟上）。main 有 branch protection（三個 required checks、strict），所以走 PR。推 `v*` tag 會觸發 `Publish`，建置並檢查 wheel 與 sdist。改名前，`Publish` 會依設計在發行名檢查時失敗，什麼都不會上傳。改名後，檢查通過才會在 GitHub 的 `pypi` environment 等人核准，核准後才上傳到 PyPI。
 
-**PyPI 的一次性設定（第一次上傳前，使用者自己做）**
+**PyPI 的一次性設定（改名後推第一個 `v*` tag 前，使用者自己做）**
 
-在 PyPI 建 pending publisher，project 填 `mlverify`，owner、repo 填屆時的 GitHub 擁有者與 repo 名，workflow 填 `publish.yml`，environment 填 `pypi`。在 GitHub 建 `pypi` environment 並設必要的核准者。
+在 PyPI 建 pending publisher，project 填 `mlverify`，owner、repo 填屆時的 GitHub 擁有者與 repo 名，workflow 填 `publish.yml`，environment 填 `pypi`。在 GitHub 先建 `pypi` environment、設必要的核准者，並把部署限制在符合 `v*` 的 tag。若等到 job 第一次引用它，GitHub 會直接建立一個沒有保護規則的 environment。
 
 ## 環境拓樸（一場比賽一個釘版 worktree）
 - **main checkout**（`Vision-contest-pipeline/`）只做開發；它的 `.venv` 不拿來跑比賽。

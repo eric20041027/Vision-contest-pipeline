@@ -6,6 +6,7 @@ from dataclasses import replace
 
 import pytest
 
+from vcp.gates.report import build_report
 from vcp.gates.rules_eval import quote
 from vcp.gates.rules_final import backup_items, final_items
 from vcp.gates.rules_judge import judge_items
@@ -161,8 +162,18 @@ def test_with_sealed_readings_the_dry_run_of_the_final_is_next(roots):
     assert "locks the ledger" in item.why
 
 
+def _second_upload(roots, paths, paths_t, sealed=True):
+    """s2 from run ``cand2`` uploaded too, with a usable sealed reading when ``sealed``."""
+    write_run(roots, "cand2", predictions=SEALED_PREDS)
+    _stage(roots, paths_t, sid="s2", eval_run="cand2")
+    _upload(roots, paths_t, sid="s2")
+    if sealed:
+        write_reading(paths, "cand2", "holdout")
+
+
 def test_probes_do_not_need_sealed_readings(roots):
-    _uploaded_cand(roots, kind="probe")
+    paths, paths_t = _uploaded_cand(roots, kind="probe")
+    _second_upload(roots, paths, paths_t)
     (item,) = final_items(_inputs(roots))
     assert item.command == FINAL_DRY
 
@@ -174,10 +185,38 @@ def test_baselines_need_sealed_readings_too(roots):
 
 
 def test_an_errored_upload_is_not_unsealed_for(roots):
-    _, paths_t = _uploaded_cand(roots)
+    paths, paths_t = _uploaded_cand(roots)
     write_ledger_row(paths_t, _profile_of(roots), "errored", "s1")
+    _second_upload(roots, paths, paths_t, sealed=False)
+    (item,) = final_items(_inputs(roots))
+    assert item.subject == "cand2"
+    write_reading(paths, "cand2", "holdout")
     (item,) = final_items(_inputs(roots))
     assert item.command == FINAL_DRY
+
+
+@pytest.mark.parametrize(
+    ("platform", "command"),
+    [
+        ("kaggle", 'vcp submit upload --dataset demo-test --id s1 --force "<why again>"'),
+        ("manual", 'vcp submit record --dataset demo-test --id s1 --at "<YYYY-MM-DD HH:MM>"'),
+    ],
+)
+def test_when_every_upload_errored_it_is_sent_again_not_finalised(roots, platform, command):
+    """`final` ranks nothing then (no_sealed_readings: ... errored on the platform)."""
+    _, paths_t = _uploaded_cand(roots, platform=platform)
+    write_ledger_row(paths_t, _profile_of(roots), "errored", "s1")
+    (item,) = final_items(_inputs(roots))
+    assert item.subject == "s1"
+    assert item.command == command
+    assert "errored" in item.why
+
+
+def test_only_probes_uploaded_leaves_gate_6_not_yet(roots):
+    _uploaded_cand(roots, kind="probe")
+    report = build_report(_inputs(roots))
+    assert [i for i in report.items if i.step == "final"] == []
+    assert report.gates[5].state == "not_yet"
 
 
 def test_a_stale_sealed_reading_is_measured_again(roots):

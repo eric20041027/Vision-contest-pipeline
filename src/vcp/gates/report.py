@@ -8,7 +8,7 @@ from typing import Literal
 from vcp.gates.inputs import GateInputs
 from vcp.gates.model import GATE_NAMES, Item
 from vcp.gates.rules_eval import baseline_items, baseline_of, claim_items, data_items
-from vcp.gates.rules_final import backup_items, final_items
+from vcp.gates.rules_final import backup_items, final_items, rankable
 from vcp.gates.rules_judge import judge_items
 from vcp.gates.rules_submit import stage_items, upload_items
 
@@ -51,7 +51,8 @@ def _prerequisites(inputs: GateInputs) -> dict[int, bool]:
         3: baseline_of(inputs) is not None,
         4: bool(inputs.preregs),
         5: ledger is not None and bool(ledger.ids()),
-        6: ledger is not None and any(ledger.uploads(sid) for sid in ledger.ids()),
+        # an upload final can rank (not a probe, not errored), or a final already made
+        6: ledger is not None and (ledger.latest_final() is not None or bool(rankable(ledger))),
         7: ledger is not None and ledger.latest_final() is not None,
     }
 

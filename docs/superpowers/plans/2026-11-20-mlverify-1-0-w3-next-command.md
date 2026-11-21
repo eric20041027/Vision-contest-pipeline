@@ -34,7 +34,7 @@
 | 3 | `claim` | `claim` | 有 baseline 讀數 |
 | 4 | `admission` | `judge`、`stage` | 至少一份預登記 |
 | 5 | `upload` | `upload` | 提交台帳裡至少一筆 `staged` |
-| 6 | `final` | `final` | 至少一筆 `uploaded` |
+| 6 | `final` | `final` | 至少一筆 `final` 會排名的上傳（不是 probe、最新上傳不是 `errored`），或已經有 `final`（修訂） |
 | 7 | `backup` | `backup` | 台帳裡有 `final` |
 
 每道關卡的狀態：有待辦就是 `pending`；沒有待辦而且前提成立是 `ok`；前提不成立是 `not_yet`。
@@ -92,7 +92,8 @@
 | 5 | `staged` 但沒有 `uploaded` 的 id，台帳沒鎖住（鎖住時只有最新 `final` 選中的 id 能送，照 `assert_unlocked`） | `upload` · id · `vcp submit verify --dataset T --id <id>`；`then`：kaggle 是 `vcp submit upload --dataset T --id <id>`，manual 是 `vcp submit record --dataset T --id <id> --at "<YYYY-MM-DD HH:MM>"` | stage 了但還沒送出；先驗檔再送 |
 | 6 | 台帳鎖住、沒有 `final` | `final` · T · `vcp submit unlock --dataset T --reason "<why>"` | 台帳被手動鎖住、沒有決選；stage、上傳與 final 都會被拒絕 |
 | 6 | 有上傳，且「沒有 `final`」或「有 `final`、沒鎖住、有比它晚記下的上傳」；某個會被排名的上傳（不是 probe、最新上傳的結果不是 `errored`；baseline 也算）的 eval run 用 `vcp.submit.final.sealed_reading` 得不到可用的 sealed 讀數（沒有、過期、不完整；`sealed_size` 是 P 分給 S 的樣本數） | `final` · 該 run · run 卡沒有 S 的預測時是 S 的 ingest（融合 run 是 `fuse build`）；否則 `vcp eval measure --run C --subsets S --metrics <metric> --unseal --reason "<why now>"`，`metric_params` 每個鍵加 ` --params k=v` | `final` 用 sealed 讀數排名；打開 holdout 會被記錄並在決選時計入，所以放在決選前一刻 |
-| 6 | 同上條件，上一列沒有待辦 | `final` · T · `vcp submit final --dataset T --dry-run`；`then`：`vcp submit final --dataset T` | 先看 dry run 的選擇；真正的 final 會鎖住台帳，屬於比賽結尾 |
+| 6 | 同上條件，但沒有任何會被排名的上傳（上傳的都是 probe，或最新上傳都 `errored`）、沒過期 | `final` · 每個 errored 的 id · kaggle：`vcp submit upload --dataset T --id <id> --force "<why again>"`；manual：`vcp submit record --dataset T --id <id> --at "<YYYY-MM-DD HH:MM>"` | `final` 會以 `no_sealed_readings:` 拒絕；它要的是一筆新上傳（只有 probe 時沒有待辦） |
+| 6 | 同上條件，有會被排名的上傳，上兩列沒有待辦 | `final` · T · `vcp submit final --dataset T --dry-run`；`then`：`vcp submit final --dataset T` | 先看 dry run 的選擇；真正的 final 會鎖住台帳，屬於比賽結尾 |
 | 6 | 有 `final`、`board_rule == "last"`、`_reupload_target` 說最後一筆上傳不是決選的第一發、沒過期 | `final` · 那個 id · kaggle：`vcp submit upload --dataset T --id <id> --force "final re-send"`；manual：`vcp submit record --dataset T --id <id> --at "<YYYY-MM-DD HH:MM>"`（照 `resend_hint`） | 平台算最後一筆上傳；把決選的那發再送一次 |
 | 6 | 有 `final`、`board_rule == "best"`，沒有 `selected`，或最新的 `selected` 與決選不同（`_differing_selection`，包括 `--none`） | `final` · T · `vcp submit select --dataset T --record <最新 final 的 chosen，逗號分隔>` | 在平台上勾這幾發，再記下你實際勾的 |
 | 7 | 有 `final`、沒有任何比最新 `final` 晚寫的 `manifest` 列 | `backup` · T · `vcp backup manifest --dataset T --conclusion all` | 決選鎖住了；列出它背後的證據（較早的 manifest 不涵蓋這次決選） |

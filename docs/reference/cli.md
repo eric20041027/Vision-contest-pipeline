@@ -29,7 +29,7 @@
 | 3 | `claim` | `claim` | 有 baseline 讀數 |
 | 4 | `admission` | `judge`、`stage` | 至少一份預登記 |
 | 5 | `upload` | `upload` | 提交台帳裡至少一筆 `staged` |
-| 6 | `final` | `final` | 至少一筆 `uploaded` |
+| 6 | `final` | `final` | 至少一筆 `final` 會排名的上傳（不是 probe、最新上傳不是 `errored`），或已經有 `final` |
 | 7 | `backup` | `backup` | 台帳裡有 `final` |
 
 第 4 關裡 `judge` 的待辦排在 `stage` 之前。建議的指令裡 `<…>` 是 `next` 不可能知道、要你填的值。
@@ -42,7 +42,7 @@
 - **第 3 關（主張）**：已經是某個主張的 candidate 或 baseline 的 run 不再建議新主張。融合 run（`source.framework` 是 `vcp.fuse`）不走 `eval preregister`，改建議 `fuse ablate --recipe R --preregister --metric M --bases E`；`ablate` 產生的變體（少一個成員的配方）不會被建議。
 - **第 4 關（判決）**：主張的 baseline 與 candidate 都要在每個主張的子集上有「用現在的預測量出來」的讀數，baseline 先量（少了它 `eval judge` 會寫下永久的 FAIL `missing_readings`）。量 candidate 時帶上主張的 `--params`。PASS 引用的讀數若已不是 run 卡現在的預測（例如 `ingest --replace` 之後），那份 PASS 不能 stage：先重量、再重判（量測待辦的 `then:` 是 `eval judge`）。
 - **第 4 關（stage）**：照 `submit stage` 的准入規則：融合 candidate 要每個成員都有 PASS 的主張；kernel 提交是 `--kernel <user/notebook> --version <version>`、不帶 `--test-run`，`require_code` 是 `snapshot` 以上時加 `--code <code-snapshot-id>`。還沒有 `submit.yaml` 時建議 `submit init … --writer <writer>`；plan 沒有 sealed 子集時改建議用新 id 重新 `data split`（預設子集含 sealed holdout）。台帳鎖住（`final` 之後）或過了 `deadline` 時不建議 stage 與上傳。
-- **第 6 關（決選）**：每一筆會被排名的上傳（不含 probe、不含平台上 `errored` 的；baseline 也算）都要有可用的 sealed 讀數——沒有、過期或不完整都要重量，解封指令帶 `submit.yaml` 的 `--params`。之後先建議 `submit final --dry-run`，`then:` 才是真正的 `submit final`（它會鎖住台帳，屬於比賽結尾）。`final` 之後解鎖又有新上傳時，再建議一次 `final`。`board_rule: last` 的最後一筆上傳不是決選的那發時，建議重送；`best` 時直到最新一筆 `selected` 與決選相同為止都建議 `submit select`。台帳鎖住卻沒有 `final` 時建議 `submit unlock`。
+- **第 6 關（決選）**：每一筆會被排名的上傳（不含 probe、不含平台上 `errored` 的；baseline 也算）都要有可用的 sealed 讀數——沒有、過期或不完整都要重量，解封指令帶 `submit.yaml` 的 `--params`。之後先建議 `submit final --dry-run`，`then:` 才是真正的 `submit final`（它會鎖住台帳，屬於比賽結尾）。沒有任何可排名的上傳時不建議 `final`（它會以 `no_sealed_readings:` 拒絕）：最新上傳都 `errored` 的就建議重送。`final` 之後解鎖又有新上傳時，再建議一次 `final`。`board_rule: last` 的最後一筆上傳不是決選的那發時，建議重送；`best` 時直到最新一筆 `selected` 與決選相同為止都建議 `submit select`。台帳鎖住卻沒有 `final` 時建議 `submit unlock`。
 - **第 7 關（備份）**：只有比最新 `final` 晚寫的 manifest 才算涵蓋它；push 失敗就再 push；verify 要指定目的地、沒有錯誤、`drift`、`bad_stamps`、`incomplete` 都是 0、沒有缺少或不符的副本，而且 `tier` 不低於那個目的地最新一次 push 的 tier，建議的 verify 帶 `--tier`。
 
 ### VERDICT 與輸出

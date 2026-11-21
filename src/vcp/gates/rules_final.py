@@ -63,6 +63,21 @@ def _sealed_item(inputs: GateInputs, test: TestSide, run: str, card: RunCard | N
     )
 
 
+def _sent(ledger: SubmissionLedger) -> list[str]:
+    """The staged ids ``final`` would consider: uploaded, and not a probe."""
+    return [
+        sid
+        for sid in ledger.ids()
+        if (row := ledger.staged(sid)) is not None and row.kind != "probe" and ledger.uploads(sid)
+    ]
+
+
+def rankable(ledger: SubmissionLedger) -> list[str]:
+    """The ids ``final`` ranks once they have a sealed reading: uploaded, not a probe, and the
+    newest upload not ``errored`` on the platform (``vcp.submit.final._errored``)."""
+    return [sid for sid in _sent(ledger) if not _errored(ledger, sid)]
+
+
 def _unsealed_items(inputs: GateInputs, test: TestSide) -> list[Item]:
     """One step per uploaded submission ``final`` ranks (not a probe, not errored on the
     platform) whose eval run has no usable sealed reading: none, a stale one or a partial one."""
@@ -72,10 +87,9 @@ def _unsealed_items(inputs: GateInputs, test: TestSide) -> list[Item]:
     size = _sealed_size(inputs, test)
     items: list[Item] = []
     seen: set[str] = set()
-    for sid in ledger.ids():
+    for sid in rankable(ledger):
         row = ledger.staged(sid)
-        if row is None or row.kind == "probe" or not ledger.uploads(sid) or _errored(ledger, sid):
-            continue
+        assert row is not None
         run = row.eval_run
         if run is None or run in seen:
             continue
@@ -108,6 +122,28 @@ def _final_item(test: TestSide) -> Item:
     )
 
 
+def _send_again(test: TestSide, sid: str, why: str, reason: str) -> Item:
+    """``sid`` sent once more: ``upload --force`` (an id that went up before needs it), or on a
+    manual platform by hand and then ``record``."""
+    name, sub = quote(test.name), quote(sid)
+    if test.profile.platform == "manual":
+        command = f'vcp submit record --dataset {name} --id {sub} --at "<YYYY-MM-DD HH:MM>"'
+        return Item("final", sid, command, f"{why}upload {sid} again by hand, then record it.")
+    command = f'vcp submit upload --dataset {name} --id {sub} --force "{reason}"'
+    return Item("final", sid, command, f"{why}send {sid} again.")
+
+
+def _errored_items(inputs: GateInputs, test: TestSide) -> list[Item]:
+    """When every upload ``final`` would rank errored on the platform, ``final`` ranks nothing
+    and refuses (``no_sealed_readings: ... errored``); what it asks for is a new upload."""
+    ledger = test.ledger
+    assert ledger is not None
+    if past_deadline(inputs, test.profile):
+        return []
+    why = "Its newest upload errored on the platform (no score), so final can rank nothing; "
+    return [_send_again(test, sid, why, "<why again>") for sid in _sent(ledger)]
+
+
 def _resend_item(inputs: GateInputs, test: TestSide, chosen: list[str]) -> Item | None:
     """``board_rule: last``: the final pick sent again when another upload is the last one.
     Mirrors ``vcp.submit.final.resend_hint``, which says it in prose for a person."""
@@ -116,15 +152,8 @@ def _resend_item(inputs: GateInputs, test: TestSide, chosen: list[str]) -> Item 
     target = _reupload_target(test.profile, ledger, chosen) if chosen else None
     if target is None or past_deadline(inputs, test.profile):
         return None
-    name, sid = quote(test.name), quote(target)
     why = f"The board counts the last upload, and the last one is not the final pick {target}; "
-    if test.profile.platform == "manual":
-        command = f'vcp submit record --dataset {name} --id {sid} --at "<YYYY-MM-DD HH:MM>"'
-        why += f"upload {target} again by hand, then record it."
-    else:
-        command = f'vcp submit upload --dataset {name} --id {sid} --force "{RESEND_REASON}"'
-        why += f"send {target} again."
-    return Item("final", target, command, why)
+    return _send_again(test, target, why, RESEND_REASON)
 
 
 def _selection_item(test: TestSide, chosen: list[str]) -> Item | None:
@@ -173,6 +202,8 @@ def final_items(inputs: GateInputs) -> list[Item]:
     if final is None or (lock is None and _uploaded_since(ledger, final.ts)):
         if not any(ledger.uploads(sid) for sid in ledger.ids()):
             return []
+        if not rankable(ledger):  # only probes, or only errored uploads: final ranks nothing
+            return _errored_items(inputs, test)
         return _unsealed_items(inputs, test) or [_final_item(test)]
     chosen = list(final.chosen or [])
     item = _resend_item(inputs, test, chosen) or _selection_item(test, chosen)

@@ -1,5 +1,7 @@
+import ast
 import hashlib
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -162,3 +164,126 @@ def test_key_within_compares_keys_without_touching_the_disk():
     assert paths.key_within(f"a{sep}b{sep}c", f"a{sep}b")
     assert not paths.key_within(f"a{sep}bc", f"a{sep}b")
     assert paths.key_within(f"{sep}x", sep)  # a filesystem root holds everything
+
+
+def _set_new_env(monkeypatch, *, new, old):
+    for name, value in (("MLVERIFY_DATA_ROOT", new), ("VCP_DATA_ROOT", old)):
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
+
+
+def test_read_env_fails_when_only_the_old_name_is_set(monkeypatch):
+    _set_new_env(monkeypatch, new=None, old="x")
+    with pytest.raises(ValidationFailed) as info:
+        paths.read_env("MLVERIFY_DATA_ROOT")
+    message = str(info.value)
+    assert message.startswith("renamed:")
+    assert "VCP_DATA_ROOT" in message and "MLVERIFY_DATA_ROOT" in message
+
+
+def test_read_env_treats_an_empty_new_name_as_unset(monkeypatch):
+    _set_new_env(monkeypatch, new="", old="x")
+    with pytest.raises(ValidationFailed, match="^renamed:"):
+        paths.read_env("MLVERIFY_DATA_ROOT")
+
+
+def test_read_env_prefers_the_new_name(monkeypatch):
+    _set_new_env(monkeypatch, new="new", old="old")
+    assert paths.read_env("MLVERIFY_DATA_ROOT") == "new"
+
+
+def test_read_env_does_not_check_names_outside_the_table(monkeypatch):
+    monkeypatch.setenv("VCP_DATA_ROOT", "x")
+    assert paths.read_env("VCP_DATA_ROOT") == "x"
+    monkeypatch.delenv("MLVERIFY_DATA_ROOT", raising=False)
+    monkeypatch.delenv("VCP_CONFIGS_ROOT", raising=False)
+    assert paths.read_env("VCP_CONFIGS_ROOT") is None
+
+
+def _env_read_sites(tree: ast.AST) -> list[tuple[int, str | None]]:
+    """(line, the name read) for each ``os.environ.get`` / ``os.getenv`` / ``os.environ[...]``."""
+    sites: list[tuple[int, str | None]] = []
+
+    def first_name(node: ast.expr | None) -> str | None:
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return node.value
+        if isinstance(node, ast.Name):
+            return node.id
+        return None
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            func = node.func
+            is_getenv = (
+                func.attr == "getenv" and isinstance(func.value, ast.Name) and func.value.id == "os"
+            )
+            is_get = (
+                func.attr == "get"
+                and isinstance(func.value, ast.Attribute)
+                and func.value.attr == "environ"
+            )
+            if (is_getenv or is_get) and node.args:
+                sites.append((node.lineno, first_name(node.args[0])))
+        elif (
+            isinstance(node, ast.Subscript)
+            and isinstance(node.ctx, ast.Load)
+            and isinstance(node.value, ast.Attribute)
+            and node.value.attr == "environ"
+        ):
+            sites.append((node.lineno, first_name(node.slice)))
+    return sites
+
+
+def _is_runtime_name(name: str | None) -> bool:
+    return name is not None and (name.startswith("VCP_") or re.fullmatch(r"ENV_[A-Z_]+", name))
+
+
+def test_every_runtime_reader_goes_through_read_env():
+    src = Path(paths.__file__).resolve().parents[1]
+    offenders = []
+    for file in sorted(src.rglob("*.py")):
+        tree = ast.parse(file.read_bytes())
+        exempt: set[int] = set()
+        if file.name == "paths.py" and file.parent.name == "core":
+            for node in ast.walk(tree):
+                if isinstance(node, ast.FunctionDef) and node.name == "read_env":
+                    exempt.update(range(node.lineno, (node.end_lineno or node.lineno) + 1))
+        for line, name in _env_read_sites(tree):
+            if _is_runtime_name(name) and line not in exempt:
+                offenders.append(f"{file.relative_to(src)}:{line} {name}")
+    assert offenders == []
+
+
+def test_old_default_data_root_alone_fails(monkeypatch, tmp_path):
+    monkeypatch.setattr(paths, "default_data_root", lambda: tmp_path / "mlverify-data")
+    (tmp_path / "vcp-data").mkdir()
+    monkeypatch.delenv(paths.ENV_DATA_ROOT, raising=False)
+    with pytest.raises(ValidationFailed) as info:
+        paths.resolve_data_root()
+    message = str(info.value)
+    assert message.startswith("renamed:")
+    assert str(tmp_path / "vcp-data") in message and paths.ENV_DATA_ROOT in message
+
+
+def test_new_default_data_root_wins_when_both_exist(monkeypatch, tmp_path):
+    monkeypatch.setattr(paths, "default_data_root", lambda: tmp_path / "mlverify-data")
+    (tmp_path / "vcp-data").mkdir()
+    (tmp_path / "mlverify-data").mkdir()
+    monkeypatch.delenv(paths.ENV_DATA_ROOT, raising=False)
+    assert paths.resolve_data_root() == tmp_path / "mlverify-data"
+
+
+def test_data_root_override_skips_the_check(monkeypatch, tmp_path):
+    monkeypatch.setattr(paths, "default_data_root", lambda: tmp_path / "mlverify-data")
+    (tmp_path / "vcp-data").mkdir()
+    assert paths.resolve_data_root(tmp_path / "x") == (tmp_path / "x").resolve()
+
+
+def test_data_root_env_skips_the_default_check(monkeypatch, tmp_path):
+    monkeypatch.setattr(paths, "default_data_root", lambda: tmp_path / "mlverify-data")
+    (tmp_path / "vcp-data").mkdir()
+    monkeypatch.setattr(paths, "ENV_DATA_ROOT", "MLVERIFY_DATA_ROOT")
+    monkeypatch.setenv("MLVERIFY_DATA_ROOT", str(tmp_path / "env"))
+    assert paths.resolve_data_root() == (tmp_path / "env").resolve()

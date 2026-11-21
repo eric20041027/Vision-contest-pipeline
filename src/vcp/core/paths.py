@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from vcp.core.errors import ValidationFailed
+from vcp.core.legacy import DATA_ROOT_RENAMED, ENV_RENAMED
 
 if TYPE_CHECKING:
     from vcp.data.schema import DatasetCard
@@ -27,19 +28,38 @@ def default_data_root() -> Path:
     return Path.home() / "vcp-data"
 
 
+def read_env(name: str) -> str | None:
+    """The one place the runtime reads a ``VCP_*`` / ``MLVERIFY_*`` variable. A name that was
+    renamed (``legacy.ENV_RENAMED``, new -> old) whose new spelling has no value while the old one
+    does fails with ``renamed:`` instead of silently falling back; an empty string counts as not
+    set. Otherwise it is ``os.environ.get(name)``."""
+    value = os.environ.get(name)
+    old = ENV_RENAMED.get(name)
+    if not value and old is not None and os.environ.get(old):
+        raise ValidationFailed(f"renamed: {old} is set but {name} is not; set {name} instead")
+    return value
+
+
 def resolve_data_root(override: Path | None = None) -> Path:
     if override is not None:
         return Path(override).expanduser().resolve()
-    env = os.environ.get(ENV_DATA_ROOT)
+    env = read_env(ENV_DATA_ROOT)
     if env:
         return Path(env).expanduser().resolve()
-    return default_data_root()
+    default = default_data_root()
+    old = DATA_ROOT_RENAMED.get(default.name)
+    if old is not None and not default.exists() and default.with_name(old).is_dir():
+        raise ValidationFailed(
+            f"renamed: the default data root {default} does not exist but {default.with_name(old)} "
+            f"does; set {ENV_DATA_ROOT}, pass --data-root, or move the directory to {default}"
+        )
+    return default
 
 
 def resolve_configs_root(override: Path | None = None) -> Path:
     if override is not None:
         return Path(override).expanduser().resolve()
-    env = os.environ.get(ENV_CONFIGS_ROOT)
+    env = read_env(ENV_CONFIGS_ROOT)
     if env:
         return Path(env).expanduser().resolve()
     here = Path.cwd().resolve()

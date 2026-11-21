@@ -42,7 +42,7 @@ from vcp.code.snapshot import load_index, snapshot_json_path
 from vcp.core.build import build_string
 from vcp.core.errors import ValidationFailed
 from vcp.core.hashing import sha256_file
-from vcp.core.paths import key_within, resolve_stored_path
+from vcp.core.paths import key_within, read_env, resolve_stored_path
 from vcp.core.time import stamp
 from vcp.data.evidence import artifact_ref
 from vcp.data.evidence_ref import CODE_TRACE_ROLE, current
@@ -459,7 +459,7 @@ def _skipped(error: BaseException) -> None:
 def _wanted() -> bool:
     """Not with ``VCP_CODE_TRACE=0``, not in a ``multiprocessing`` worker (a DataLoader's), not on
     a rank other than 0 (torchrun's other processes would rewrite ``train.yaml`` at once)."""
-    if os.environ.get("VCP_CODE_TRACE") == "0":
+    if read_env("VCP_CODE_TRACE") == "0":
         return False
     if multiprocessing.parent_process() is not None:
         return False

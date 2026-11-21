@@ -11,19 +11,24 @@ from types import SimpleNamespace
 
 import typer.main
 from gates.builders import (
+    LATER,
     TS,
+    add_plan,
     inputs_for,
     paths_of,
+    replace_predictions,
     write_audit,
     write_backup_row,
     write_dataset,
     write_final,
+    write_fused_run,
     write_judgement,
     write_ledger_row,
     write_prereg,
     write_profile,
     write_reading,
     write_run,
+    write_train_run,
 )
 from typer.testing import CliRunner
 
@@ -34,6 +39,7 @@ from vcp.gates import build_report, load_inputs
 from vcp.gates.model import STEP_GATE
 from vcp.measure.anchors import anchor_key, set_anchor
 from vcp.measure.metrics import params_key
+from vcp.measure.runs import FUSE_FRAMEWORK
 from vcp.measure.schema import Anchor
 
 runner = CliRunner()
@@ -302,7 +308,132 @@ def _scenarios(tmp_path: Path) -> dict[str, SimpleNamespace]:
     paths_t = _locked(new("backup-verify"))
     write_backup_row(paths_t, "manifest", "m1")
     write_backup_row(paths_t, "push", "m1")
+    _more_scenarios(new)
     return out
+
+
+def _passed_scenario(r, **profile):
+    paths = write_dataset(r)
+    _anchored(r, paths)
+    write_reading(paths, "baseline", "valB")
+    write_run(r, "candidate")
+    write_reading(paths, "candidate", "valA", ts=LATER)
+    write_reading(paths, "candidate", "valB", ts=LATER)
+    write_prereg(paths, "p1", baseline="baseline", candidate="candidate")
+    write_judgement(paths, "p1", "PASS")
+    if profile:
+        write_profile(r, TEST, eval_dataset="demo", **profile)
+    return paths
+
+
+def _more_scenarios(new) -> None:
+    """The situations the final review found commands the CLI would refuse in."""
+    _passed_scenario(
+        new("pass-kernel-snapshot"), kind="kernel", platform="kaggle", require_code="snapshot"
+    )
+    r = new("stale-pass")
+    _passed_scenario(r, platform="manual")
+    replace_predictions(r, "candidate", "valA")
+    r = new("train-run")
+    write_dataset(r)
+    write_train_run(r, "trained")
+    r = new("fused")
+    paths = write_dataset(r)
+    _anchored(r, paths)
+    for m in ("a", "b"):
+        write_run(r, m)
+        write_reading(paths, m, "valA")
+    write_fused_run(r, "ens", ["a", "b"], subsets=("valA",))
+    r = new("fused-partial")
+    paths = write_dataset(r)
+    _anchored(r, paths)
+    write_reading(paths, "baseline", "valB")
+    for m in ("a", "b"):
+        write_run(r, m)
+    write_fused_run(r, "ens", ["a", "b"], subsets=("valA",))
+    write_prereg(paths, "p1", baseline="baseline", candidate="fuse-ens")
+    r = new("no-sealed-plan")
+    paths = _bare_dataset(r)
+    add_plan(paths, "nosealed", subsets="train:train:0.5,valA:eval:0.25,valB:eval:0.25")
+    for run in ("baseline", "candidate"):
+        write_run(r, run, plan_id="nosealed")
+        for s in ("valA", "valB"):
+            write_reading(paths, run, s, plan_id="nosealed")
+    write_prereg(paths, "p1", baseline="baseline", candidate="candidate")
+    write_judgement(paths, "p1", "PASS")
+    r = new("locked-no-final")
+    write_dataset(r)
+    paths_t = write_profile(r, TEST, eval_dataset="demo")
+    profile = _staged(r, paths_t, eval_run="cand")
+    write_ledger_row(paths_t, profile, "lock", None, reason="hold")
+    r = new("sealed-ingest")
+    write_dataset(r)
+    write_run(r, "cand")
+    paths_t = write_profile(r, TEST, eval_dataset="demo")
+    profile = _staged(r, paths_t, eval_run="cand")
+    write_ledger_row(paths_t, profile, "uploaded", "s1")
+    for platform in ("kaggle", "manual"):
+        r = new(f"resend-{platform}")
+        write_dataset(r)
+        paths_t = write_profile(r, TEST, eval_dataset="demo", platform=platform)
+        profile = _staged(r, paths_t)
+        write_ledger_row(paths_t, profile, "staged", "s2")
+        write_ledger_row(paths_t, profile, "uploaded", "s1", at=TS)
+        write_ledger_row(paths_t, profile, "uploaded", "s2", at=LATER)
+        write_final(paths_t, profile, ["s1"])
+    paths_t = _locked(new("best-differs"), "best")
+    profile = inputs_for(out_roots(paths_t), test=TEST).test.profile
+    write_ledger_row(paths_t, profile, "selected", None, chosen=[], ts=LATER)
+    paths_t = _locked(new("push-failed"))
+    write_backup_row(paths_t, "manifest", "m1")
+    write_backup_row(paths_t, "push", "m1", tier=3, failed=["data/x"], verified=0)
+
+
+def out_roots(paths_t) -> SimpleNamespace:
+    """The roots a test dataset's paths live under."""
+    return SimpleNamespace(data=paths_t.data_root, configs=paths_t.configs_root)
+
+
+def _options(tokens: list[str]) -> dict[str, str | bool]:
+    out: dict[str, str | bool] = {}
+    for i, token in enumerate(tokens):
+        if token.startswith("--"):
+            nxt = tokens[i + 1] if i + 1 < len(tokens) else None
+            out[token] = nxt if nxt is not None and not nxt.startswith("--") else True
+    return out
+
+
+def _refusals(tokens: list[str], inputs) -> list[str]:
+    """Combinations the real command refuses, checked without running it."""
+    opts = _options(tokens)
+    what = " ".join(tokens[1:3])
+    profile = inputs.test.profile if inputs.test is not None else None
+    found: list[str] = []
+    if what == "submit stage" and profile is not None:
+        kernel = profile.submission_kind == "kernel"
+        if kernel and "--test-run" in opts:
+            found.append("a kernel stage takes no --test-run")
+        if kernel and not {"--kernel", "--version"} <= set(opts):
+            found.append("a kernel stage needs --kernel and --version")
+        if kernel and profile.require_code in ("snapshot", "traced") and "--code" not in opts:
+            found.append("this profile needs the notebook's --code")
+        if not kernel and ("--test-run" not in opts or {"--kernel", "--version"} & set(opts)):
+            found.append("a file stage needs --test-run and no kernel options")
+    if what == "submit init":
+        if "--writer" not in opts:
+            found.append("a file profile needs --writer")
+        if opts.get("--sealed") == "<sealed-subset>":
+            found.append("the plan has no sealed subset to name")
+    if what == "eval ingest":
+        card = next((c for c in inputs.runs if c.run_id == opts.get("--run")), None)
+        if card is not None and card.source.framework == FUSE_FRAMEWORK:
+            found.append("ingest refuses a fused run")
+        if card is not None and "--trained-on" in opts:
+            found.append("an existing run keeps its trained_on")
+    if what == "submit upload" and inputs.test is not None and inputs.test.ledger is not None:
+        if inputs.test.ledger.uploads(str(opts.get("--id"))) and "--force" not in opts:
+            found.append("a second upload of an id needs --force")
+    return found
 
 
 def _walk(root, tokens: list[str]):
@@ -316,7 +447,7 @@ def _walk(root, tokens: list[str]):
 
 def test_every_suggested_command_uses_real_options(tmp_path):
     root = typer.main.get_command(app)
-    commands: list[str] = []
+    commands: list[tuple[str, str, object]] = []
     steps: set[str] = set()
     for name, scenario in _scenarios(tmp_path).items():
         has_test = (scenario.configs / "datasets" / TEST).exists()
@@ -330,12 +461,14 @@ def test_every_suggested_command_uses_real_options(tmp_path):
         assert report.items, name
         for item in report.items:
             steps.add(item.step)
-            commands.append(item.command)
+            commands.append((name, item.command, inputs))
             if item.then is not None:
-                commands.append(item.then)
+                commands.append((name, item.then, inputs))
     assert steps == set(STEP_GATE)
-    assert any("--plugin json" in c for c in commands)
-    for command in commands:
+    assert any("--plugin json" in c for _, c, _ in commands)
+    seen = {" ".join(shlex.split(c)[1:3]) for _, c, _ in commands}
+    assert {"fuse ablate", "fuse build", "submit unlock", "submit upload", "submit record"} <= seen
+    for name, command, inputs in commands:
         tokens = shlex.split(command)
         assert tokens[0] == "vcp", command
         cmd, rest = _walk(root, tokens[1:])
@@ -344,3 +477,4 @@ def test_every_suggested_command_uses_real_options(tmp_path):
         for token in rest:
             if token.startswith("--"):
                 assert token in names, f"{token} is not an option of {cmd.name}: {command}"
+        assert _refusals(tokens, inputs) == [], f"{name}: {command}"

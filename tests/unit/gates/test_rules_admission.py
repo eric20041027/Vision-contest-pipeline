@@ -11,6 +11,7 @@ from vcp.gates.rules_submit import stage_items
 
 from .builders import (
     LATER,
+    add_plan,
     add_predictions,
     inputs_for,
     replace_predictions,
@@ -165,10 +166,35 @@ def test_a_pass_without_a_test_dataset_asks_for_submit_init(roots):
     write_judgement(paths, "p1", "PASS")
     (item,) = stage_items(inputs_for(roots))
     assert item.step == "stage"
-    assert item.command.startswith(
+    assert item.command == (
         "vcp submit init --dataset <test-dataset> --eval-dataset demo --plan fixed-v1 "
-        "--sealed holdout"
+        "--sealed holdout --platform <manual|kaggle> --metric accuracy --writer <writer>"
     )
+    assert "--competition" in item.why and "import" in item.why
+
+
+def test_a_plan_without_a_sealed_subset_asks_for_a_new_plan_not_submit_init(roots):
+    paths = write_dataset(roots)
+    for p in paths.splits_dir.glob("*.json"):
+        p.unlink()
+    add_plan(paths, "nosealed", subsets="train:train:0.5,valA:eval:0.25,valB:eval:0.25")
+    write_run(roots, "baseline", plan_id="nosealed")
+    write_run(roots, "candidate", plan_id="nosealed")
+    for run in ("baseline", "candidate"):
+        for s in ("valA", "valB"):
+            write_reading(paths, run, s, plan_id="nosealed")
+    write_prereg(paths, "p1", baseline="baseline", candidate="candidate")
+    write_judgement(paths, "p1", "PASS")
+    (item,) = stage_items(inputs_for(roots))
+    assert item.command == "vcp data split --name demo --plan-id <new-plan-id>"
+    assert "no sealed subset" in item.why
+
+
+def test_a_profile_whose_sealed_subset_the_plan_lacks_is_not_staged(roots):
+    _passed(roots, sealed="valB")
+    (item,) = stage_items(inputs_for(roots))
+    assert item.command == "vcp data split --name demo --plan-id <new-plan-id>"
+    assert "valB" in item.why
 
 
 def test_two_passes_without_a_test_dataset_ask_once(roots):
@@ -226,10 +252,20 @@ def test_load_inputs_stamps_the_time_it_read_the_records(roots):
     assert parse_stamp(now) > parse_stamp("2026-01-01T00:00:00Z")
 
 
-def test_kernel_submissions_ask_for_the_kernel(roots):
+def test_kernel_submissions_ask_for_the_kernel_and_its_version(roots):
     _passed(roots, kind="kernel", platform="kaggle")
     (item,) = stage_items(inputs_for(roots))
-    assert item.command.endswith(" --kernel <user/notebook>")
+    assert item.command == (
+        "vcp submit stage --dataset demo-test --id <submission-id> --eval-run candidate "
+        "--kernel <user/notebook> --version <version>"
+    )
+
+
+def test_a_kernel_profile_that_requires_a_snapshot_asks_for_the_notebook_code(roots):
+    _passed(roots, kind="kernel", platform="kaggle", require_code="snapshot")
+    (item,) = stage_items(inputs_for(roots))
+    assert item.command.endswith(" --version <version> --code <code-snapshot-id>")
+    assert "--test-run" not in item.command
 
 
 def test_fail_and_invalid_are_never_staged(roots):

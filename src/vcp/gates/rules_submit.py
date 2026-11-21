@@ -6,10 +6,11 @@ Every rule is a pure function of ``GateInputs``: nothing is read from disk here.
 
 from __future__ import annotations
 
+from vcp.code.schema import CODE_RANK
 from vcp.core.time import parse_stamp
 from vcp.gates.inputs import GateInputs
 from vcp.gates.model import Item, TestSide
-from vcp.gates.rules_eval import eval_subsets, quote
+from vcp.gates.rules_eval import eval_subsets, quote, split_command
 from vcp.gates.rules_judge import stale_judgement
 from vcp.measure.schema import Judgement, PreRegistration
 from vcp.submit.ledger import SubmissionLedger
@@ -74,23 +75,71 @@ def admitting(inputs: GateInputs, run: str) -> list[Judgement] | None:
     return used
 
 
+def _new_plan_item(inputs: GateInputs, why: str) -> Item:
+    return Item("stage", inputs.dataset, split_command(inputs, "<new-plan-id>"), why)
+
+
 def _init_item(inputs: GateInputs, first: PreRegistration) -> Item | None:
+    """``submit init`` of a file profile (the default kind, which needs ``--writer``) -- or, on a
+    plan without a sealed subset, a new plan first: ``final`` ranks on one, so ``init`` with
+    none can never lead anywhere."""
     plan = inputs.plan
     if plan is None:
         return None
     sealed = eval_subsets(plan, "sealed")
-    sealed_arg = quote(sealed[0]) if sealed else "<sealed-subset>"
+    if not sealed:
+        return _new_plan_item(
+            inputs,
+            f"Plan {plan.plan_id} has no sealed subset, and the final pick ranks on one; write "
+            "a new plan (the default subsets include a sealed holdout), then submit init on it.",
+        )
     command = (
         f"vcp submit init --dataset <test-dataset> --eval-dataset {quote(inputs.dataset)} "
-        f"--plan {quote(plan.plan_id)} --sealed {sealed_arg} "
-        f"--platform <manual|kaggle> --metric {quote(first.metric)}"
+        f"--plan {quote(plan.plan_id)} --sealed {quote(sealed[0])} "
+        f"--platform <manual|kaggle> --metric {quote(first.metric)} --writer <writer>"
     )
     return Item(
         "stage",
         inputs.dataset,
         command,
-        "A candidate passed; set up where and how to submit first.",
+        "A candidate passed; set up where and how to submit first. The test dataset must be "
+        "imported before init, and a kaggle platform also needs --competition.",
     )
+
+
+def _stage_command(test: TestSide, run: str) -> str:
+    """``submit stage`` as the profile's kind takes it: a file is rendered from a test-side run;
+    a kernel names its notebook and version, never a test run, and its ``--code`` snapshot once
+    ``require_code`` asks for ``snapshot`` or more (``vcp.submit.stage._code_gate``)."""
+    command = (
+        f"vcp submit stage --dataset {quote(test.name)} --id <submission-id> "
+        f"--eval-run {quote(run)}"
+    )
+    profile = test.profile
+    if profile.submission_kind == "file":
+        return command + " --test-run <test-run>"
+    command += " --kernel <user/notebook> --version <version>"
+    if CODE_RANK[profile.require_code] >= CODE_RANK["snapshot"]:
+        command += " --code <code-snapshot-id>"
+    return command
+
+
+def _to_stage(inputs: GateInputs, test: TestSide) -> list[tuple[PreRegistration, str]]:
+    """(claim, candidate run) for each passed candidate ``submit stage`` would admit and that
+    has no staged row yet, once per run."""
+    ledger = test.ledger
+    assert ledger is not None
+    staged = {r.eval_run for r in ledger.of("staged")}
+    out: list[tuple[PreRegistration, str]] = []
+    for pr in _passed(inputs):
+        run = pr.candidate_run
+        used = admitting(inputs, run)
+        if run in staged or run in {r for _, r in out} or used is None:
+            continue
+        if any(stale_judgement(inputs, j) for j in used):
+            continue  # `submit stage` refuses with stale_judgement:; the judge step re-judges
+        out.append((pr, run))
+    return out
 
 
 def stage_items(inputs: GateInputs) -> list[Item]:
@@ -113,32 +162,27 @@ def stage_items(inputs: GateInputs) -> list[Item]:
         ]
     if refused_while_locked(test.ledger, None) or past_deadline(inputs, test.profile):
         return []  # `submit stage` refuses with locked: / past_deadline:
-    staged = {r.eval_run for r in test.ledger.of("staged")}
-    items: list[Item] = []
-    seen: set[str] = set()
-    for pr in passed:
-        run = pr.candidate_run
-        used = admitting(inputs, run)
-        if run in staged or run in seen or used is None:
-            continue
-        if any(stale_judgement(inputs, j) for j in used):
-            continue  # `submit stage` refuses with stale_judgement:; the judge step re-judges
-        seen.add(run)
-        command = (
-            f"vcp submit stage --dataset {quote(test.name)} --id <submission-id> "
-            f"--eval-run {quote(run)} --test-run <test-run>"
-        )
-        if test.profile.submission_kind == "kernel":
-            command += " --kernel <user/notebook>"
-        items.append(
-            Item(
-                "stage",
-                run,
-                command,
-                f"Claim {pr.prereg_id} passed; stage {run} with the run that predicts the test.",
+    pending = _to_stage(inputs, test)
+    plan = inputs.plan
+    sealed = test.profile.sealed_subset
+    if pending and plan is not None and sealed not in eval_subsets(plan, "sealed"):
+        return [
+            _new_plan_item(
+                inputs,
+                f"submit.yaml ranks the final pick on {sealed}, which is not a sealed subset of "
+                f"plan {plan.plan_id}, so stage refuses (sealed_subset:); write a plan with a "
+                "sealed holdout and point submit.yaml at it.",
             )
+        ]
+    return [
+        Item(
+            "stage",
+            run,
+            _stage_command(test, run),
+            f"Claim {pr.prereg_id} passed; stage {run} with the run that predicts the test.",
         )
-    return items
+        for pr, run in pending
+    ]
 
 
 def upload_items(inputs: GateInputs) -> list[Item]:

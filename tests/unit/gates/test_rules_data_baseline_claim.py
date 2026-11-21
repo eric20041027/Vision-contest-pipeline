@@ -18,6 +18,7 @@ from .builders import (
     write_dataset,
     write_judgement,
     write_prereg,
+    write_profile,
     write_reading,
     write_run,
     write_train_run,
@@ -48,7 +49,16 @@ def test_a_fresh_dataset_asks_for_the_audit_then_the_split(roots):
         p.unlink()
     items = data_items(inputs_for(roots))
     assert [i.step for i in items] == ["audit", "split"]
-    assert items[0].command == "vcp data audit --name demo"
+    assert items[0].command == "vcp data audit --name demo --against <test-dataset>"
+
+
+def test_the_audit_names_the_test_dataset_when_it_is_known(roots):
+    paths = write_dataset(roots)
+    for p in paths.splits_dir.glob("*.json"):
+        p.unlink()
+    write_profile(roots, "demo-test", eval_dataset="demo")
+    items = data_items(inputs_for(roots))
+    assert items[0].command == "vcp data audit --name demo --against demo-test"
 
 
 def test_after_the_audit_only_the_split_is_left(roots):

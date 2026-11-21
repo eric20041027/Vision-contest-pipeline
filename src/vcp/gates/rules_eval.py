@@ -81,21 +81,33 @@ def data_items(inputs: GateInputs) -> list[Item]:
     name = inputs.dataset
     items: list[Item] = []
     if not inputs.has_audit:
+        against = quote(inputs.test.name) if inputs.test is not None else "<test-dataset>"
         items.append(
             Item(
                 "audit",
                 name,
-                f"vcp data audit --name {name}",
+                f"vcp data audit --name {quote(name)} --against {against}",
                 "Look for near-duplicates and overlap with the test set before writing the split.",
             )
         )
-    split = f"vcp data split --name {name} --plan-id <plan-id>"
-    if inputs.has_audit_groups:
-        split += " --group-from-audit"
     items.append(
-        Item("split", name, split, "A split plan is written once and can never be changed.")
+        Item(
+            "split",
+            name,
+            split_command(inputs, "<plan-id>"),
+            "A split plan is written once and can never be changed.",
+        )
     )
     return items
+
+
+def split_command(inputs: GateInputs, plan_id: str) -> str:
+    """``data split`` of a new plan, grouping by the audit's duplicate groups when it found any.
+    The default subsets include a sealed holdout."""
+    command = f"vcp data split --name {quote(inputs.dataset)} --plan-id {quote(plan_id)}"
+    if inputs.has_audit_groups:
+        command += " --group-from-audit"
+    return command
 
 
 def ingest_command(

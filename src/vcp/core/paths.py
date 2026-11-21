@@ -40,6 +40,12 @@ def read_env(name: str) -> str | None:
     return value
 
 
+def is_renamed(error: BaseException) -> bool:
+    """``error`` is the ``renamed:`` failure of ``read_env`` or ``resolve_data_root``: a name that
+    kept its old spelling. Code that otherwise carries on past a failure lets this one through."""
+    return isinstance(error, ValidationFailed) and str(error).startswith("renamed:")
+
+
 def resolve_data_root(override: Path | None = None) -> Path:
     if override is not None:
         return Path(override).expanduser().resolve()

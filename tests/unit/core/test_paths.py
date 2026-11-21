@@ -202,6 +202,21 @@ def test_read_env_does_not_check_names_outside_the_table(monkeypatch):
     assert paths.read_env("VCP_CONFIGS_ROOT") is None
 
 
+def test_is_renamed_is_true_for_what_read_env_raises(monkeypatch):
+    _set_new_env(monkeypatch, new=None, old="x")
+    with pytest.raises(ValidationFailed) as info:
+        paths.read_env("MLVERIFY_DATA_ROOT")
+    assert paths.is_renamed(info.value)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [ValidationFailed("invalid: renamed: later"), RuntimeError("renamed: not ours"), OSError()],
+)
+def test_is_renamed_is_false_for_any_other_error(error):
+    assert not paths.is_renamed(error)
+
+
 def _env_read_sites(tree: ast.AST) -> list[tuple[int, str | None]]:
     """(line, the name read) for each ``os.environ.get`` / ``os.getenv`` / ``os.environ[...]``."""
     sites: list[tuple[int, str | None]] = []

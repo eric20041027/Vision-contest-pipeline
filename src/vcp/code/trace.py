@@ -42,7 +42,7 @@ from vcp.code.snapshot import load_index, snapshot_json_path
 from vcp.core.build import build_string
 from vcp.core.errors import ValidationFailed
 from vcp.core.hashing import sha256_file
-from vcp.core.paths import key_within, read_env, resolve_stored_path
+from vcp.core.paths import is_renamed, key_within, read_env, resolve_stored_path
 from vcp.core.time import stamp
 from vcp.data.evidence import artifact_ref
 from vcp.data.evidence_ref import CODE_TRACE_ROLE, current
@@ -490,11 +490,9 @@ def arm(session: Session) -> None:
         _warm()
         atexit.register(_at_exit, session.run_id, session.data_root, session.attempt, os.getpid())
         _ARMED = True
-    except ValidationFailed as e:
-        if str(e).startswith("renamed:"):
-            raise
-        _skipped(e)
     except Exception as e:
+        if is_renamed(e):
+            raise
         _skipped(e)
 
 

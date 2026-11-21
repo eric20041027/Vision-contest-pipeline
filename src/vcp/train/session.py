@@ -15,7 +15,7 @@ from pathlib import Path
 
 from vcp.core.errors import ValidationFailed
 from vcp.core.hashing import sha256_file
-from vcp.core.paths import read_env, resolve_data_root, store_path
+from vcp.core.paths import is_renamed, read_env, resolve_data_root, store_path
 from vcp.data.access.access import DatasetAccess
 from vcp.data.access.schema import AccessRef, Purpose
 from vcp.data.evidence import RunScope, attach_evidence, check_evidence_file, label_ref
@@ -68,11 +68,9 @@ class Session:
             from vcp.code import trace
 
             trace.arm(session)
-        except ValidationFailed as e:
-            if str(e).startswith("renamed:"):
-                raise
-            _trace_skipped(e)
         except Exception as e:
+            if is_renamed(e):
+                raise
             _trace_skipped(e)
         return session
 

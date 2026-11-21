@@ -76,13 +76,20 @@
 - F6 kernel 的 stage 是 `--kernel <user/notebook> --version <version>`、不帶 `--test-run`，`require_code` 是 `snapshot` 以上時加 `--code <code-snapshot-id>`；`submit init` 加 `--writer <writer>`，why 提醒先匯入測試資料集、kaggle 還要 `--competition`；plan 沒有 sealed 子集時不建議 `submit init`，改建議用新 id 重新 `data split`；稽核建議帶 `--against`。**裁決**：已經有 `submit.yaml`、但它的 `sealed_subset` 不是 P 的 sealed 子集時，stage 也會被拒絕（`sealed_subset:`），同樣改建議新的 plan。`test_every_suggested_command_uses_real_options` 多檢查幾個組合（kernel 不帶 `--test-run`、file 一定帶、`init` 帶 `--writer`、不對融合 run ingest、既有 run 不帶 `--trained-on`、第二次上傳帶 `--force`）。
 - 自我審查時多修一處（另一個 commit）：沒有任何 `final` 會排名的上傳時（上傳的都是 probe，或最新上傳都 `errored`），`submit final --dry-run` 會以 `no_sealed_readings:` 拒絕，所以第 6 關不再建議它；最新上傳 `errored` 的 id 改建議重送（kaggle `upload --force "<why again>"`，manual `record`），只有 probe 時沒有待辦。第 6 關的前提隨之改成「有會被排名的上傳，或已經有 `final`」。
 - 自我審查時又補一處（另一個 commit）：`eval preregister` 不檢查 baseline run 存在，主張的 baseline 沒有 run 卡也沒有讀數時，判決待辦改建議 ingest 它，而不是一定會被拒絕的 `eval measure`。
-- 規則檔分成 `rules_eval.py`（第 1–3 關與共用的指令組合）、`rules_judge.py`（第 4 關的判決）、`rules_submit.py`（stage 與上傳）、`rules_final.py`（決選與備份），每個都在 330 行以內。
+- 規則檔分成 `rules_eval.py`（第 1–3 關與共用的指令組合）、`rules_judge.py`（第 4 關的判決）、`rules_submit.py`（stage 與上傳）、`rules_final.py`（決選與備份）；N1 之後 `rules_eval.py` 是 354 行，其餘都在 300 行以內。
+
+修正波重審之後的修正（N1、N2，2026-11-20）：
+
+- N1 融合 run R 缺子集 S 時，照 `fuse.json`（`GateInputs.fuse_records`）的成員順序找第一個在 P 上沒有 S 的預測的成員：它有 run 卡就建議把 S ingest 進它（既有的 run，不帶 `--trained-on`），P 上沒有它的 run 卡就當成新 run ingest（帶 `--trained-on`，`fuse build` 的 `check_members` 載不到它）；why 寫出成員、子集，以及 `fuse build` 在那之後。每個成員都有 S 才建議 `fuse build --subsets S`，否則 `vcp.fuse.build.resolve_subsets` 會以 `member … has no predictions for subset …` 拒絕。第 2、4 關量測前的補預測（`measure_or_ingest`）與第 6 關的 sealed 預測（`_sealed_item`）共用 `predictions_command`，它改回傳（指令, 附註）。**裁決**：成員本身是融合 run 時往下找它自己的成員（`eval ingest` 也會以 `fusion_run:` 拒絕它），帶一個走過的集合防止循環；`fuse.json` 不存在或讀不動時找不到成員，照舊建議 `fuse build`（`<recipe-id>`）。成員以 `fuse.json` 為準：配方寫了不改，`fuse build` 讀的配方成員就是它記下的那些。`test_every_suggested_command_uses_real_options` 多檢查 `fuse build --subsets S` 時每個成員的卡都有 S，並多兩個情境（成員缺 eval 子集、成員缺 sealed 子集時上傳了的融合 run）。
+- N2 判決過期只在比對得到時才算：引用的讀數不在讀數台帳，或讀數的 run 在 P 上、與讀數同一個 plan 的 run 卡現在那個子集的預測 sha 不是讀數的 `prediction_sha`（沒有預測也算不同），照 `vcp.submit.gate._assert_fresh`。讀數的 run 在 P 上沒有 run 卡（不見了、讀不動或在別的 plan）時無從比對，記成 unchecked：不建議重判（`eval judge` 載不到那張卡也會失敗），也不 stage（`submit stage` 會在載入卡時失敗）；unchecked 優先於過期。`load_inputs` 篩掉最新判決引用了讀數、而那些讀數全在別的 plan 上的主張（`eval judge` 不接受兩個 plan 的讀數，一份判決只屬於一個 plan）：它們不產生 P 的判決與 stage 待辦、不算 P 上有 PASS，第 3 關照樣建議下一個主張，第 4 關沒有 P 的主張時是 `not_yet`；沒有判決、或判決沒引用台帳裡任何讀數的主張照舊保留。`stale_judgement` 改成回傳 fresh / stale / unchecked 的 `judgement_freshness`。**裁決**：引用的讀數不在台帳時仍算過期，沒有照 brief 字面的「只有 sha 不同才算」：`_assert_fresh` 對它同樣回 `stale_judgement:`，重判會改引用台帳裡現有的讀數，不會再循環。**裁決**：篩選做在 `load_inputs`（與 run 卡只取 P 上的相同），`GateInputs.preregs` 與 `judgements` 只含 P 的主張，不必多讀別的 plan 的 run 卡；`prereg_params` 仍涵蓋每一份主張，別的 plan 上主張的 metric 沒有登記時照舊 FAIL `unknown_metric:`。`admitting` 照 `admit` 讀判決，改讀篩過的結果不變：P 上的 run 只會在 P 的讀數上被判決。
 
 ### 開放待辦
 
 - 關卡 5 只能回報「已 stage」，`verify` 不留台帳事件，所以 `next` 分不出 stage 出來的檔驗過了沒。
 - `deadline` 只用來擋 stage 與上傳；`next` 不會因為 deadline 還遠就先不建議 `submit final`（它只把決選放在 `--dry-run` 之後，並在 why 說真正的 final 屬於比賽結尾）。
-- 主張與判決沒有依 plan 篩選：別的 plan 上的主張也會讓第 3 關不建議新主張，或產生第 4 關的待辦。
+- 還沒有判決的主張不依 plan 篩選（判決引用的讀數才看得出主張屬於哪個 plan）：別的 plan 上還沒判決的主張仍會讓第 3 關不建議新主張、產生第 4 關的待辦；它的 candidate 在別的 plan 上有 run 卡卻沒有讀數時，建議的 `eval ingest --plan P` 會以 plan 不同被拒絕。
+- PASS 引用的讀數的 run 卡不見了（run 目錄被刪）時，那份判決是 unchecked：不重判、不 stage，第 4 關可能顯示 `ok`；卡讀不動時 VERDICT 至少帶 `unreadable_runs` 而是 WARN。
+- 融合 run 的 `fuse.json` 不存在或讀不動時找不到成員，仍建議 `fuse build`（`<recipe-id>`），成員缺子集時它會被拒絕。
 - manual 平台過了 deadline 之後，deadline 之前就上傳、但還沒 `record` 的 id 不會被建議（`record --at` 比的是 `--at` 的時間，其實會接受）。
 - 好的 verify 只要求 tier 不低於 push 的 tier；`backup status` 的「已驗證」要求 tier 3，兩者會不一致，直到推完三個 tier。
 - `stage` 對 candidate 還檢查 provenance（`observed_sealed`、`provenance_required`）與 `code_required`，`final` 排名時也會；那些要讀 receipts 與快照，`next` 沒有照抄，所以它可能建議一個會被這些理由拒絕的 stage。

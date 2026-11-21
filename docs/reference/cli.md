@@ -27,7 +27,7 @@
 | 1 | `data` | `audit`、`split` | 無 |
 | 2 | `baseline` | `baseline` | 有 split plan |
 | 3 | `claim` | `claim` | 有 baseline 讀數 |
-| 4 | `admission` | `judge`、`stage` | 至少一份預登記 |
+| 4 | `admission` | `judge`、`stage` | 至少一份屬於 P 的預登記（最新判決引用的讀數全在別的 plan 上的不算） |
 | 5 | `upload` | `upload` | 提交台帳裡至少一筆 `staged` |
 | 6 | `final` | `final` | 至少一筆 `final` 會排名的上傳（不是 probe、最新上傳不是 `errored`），或已經有 `final` |
 | 7 | `backup` | `backup` | 台帳裡有 `final` |
@@ -38,9 +38,9 @@
 
 `next` 只建議真正的命令在當下狀態會接受的指令；它照著那些命令自己的檢查來判斷（重用 `vcp.submit`、`vcp.measure`、`vcp.backup` 的純函式，需要讀盤的就在 `vcp.gates` 裡照抄並註明出處）。
 
-- **量測之前先有預測**：建議 `eval measure --run R` 之前，先比對 R 的 run 卡與 `measure` 預設會讀的乾淨 eval 子集；缺預測的子集改建議 `eval ingest --run R --subset S …`（既有的 run 不帶 `--trained-on`）。融合 run 不能 ingest，改建議 `fuse build --subsets S`。`vcp train run` 剛建的 run 卡沒有預測，所以先 ingest。
+- **量測之前先有預測**：建議 `eval measure --run R` 之前，先比對 R 的 run 卡與 `measure` 預設會讀的乾淨 eval 子集；缺預測的子集改建議 `eval ingest --run R --subset S …`（既有的 run 不帶 `--trained-on`）。融合 run 不能 ingest：`fuse.json` 的每個成員都有 S 的預測時建議 `fuse build --subsets S`；否則 `fuse build` 會拒絕（`member … has no predictions for subset …`），改建議把 S ingest 進依成員順序第一個缺 S 的成員（P 上沒有它的 run 卡時當成新 run，帶 `--trained-on`；成員本身是融合 run 時再往下找它的成員），why 會說之後才 `fuse build`。第 6 關缺 sealed 子集的預測時也一樣。`vcp train run` 剛建的 run 卡沒有預測，所以先 ingest。
 - **第 3 關（主張）**：已經是某個主張的 candidate 或 baseline 的 run 不再建議新主張。融合 run（`source.framework` 是 `vcp.fuse`）不走 `eval preregister`，改建議 `fuse ablate --recipe R --preregister --metric M --bases E`；`ablate` 產生的變體（少一個成員的配方）不會被建議。
-- **第 4 關（判決）**：主張的 baseline 與 candidate 都要在每個主張的子集上有「用現在的預測量出來」的讀數，baseline 先量（少了它 `eval judge` 會寫下永久的 FAIL `missing_readings`）。量 candidate 時帶上主張的 `--params`。PASS 引用的讀數若已不是 run 卡現在的預測（例如 `ingest --replace` 之後），那份 PASS 不能 stage：先重量、再重判（量測待辦的 `then:` 是 `eval judge`）。
+- **第 4 關（判決）**：主張的 baseline 與 candidate 都要在每個主張的子集上有「用現在的預測量出來」的讀數，baseline 先量（少了它 `eval judge` 會寫下永久的 FAIL `missing_readings`）。量 candidate 時帶上主張的 `--params`。PASS 引用的讀數若已不是 run 卡現在的預測（例如 `ingest --replace` 之後），那份 PASS 不能 stage：先重量、再重判（量測待辦的 `then:` 是 `eval judge`）。只比對讀數所在 plan 上的 run 卡：讀數的 run 在 P 上沒有 run 卡（不見了或讀不動）時無從比對，不算過期、不建議重判，也不 stage。最新判決引用的讀數全在別的 plan 上的主張屬於那個 plan：它不產生 P 的判決與 stage 待辦，也不算 P 上有 PASS（第 3 關照樣建議下一個主張）。
 - **第 4 關（stage）**：照 `submit stage` 的准入規則：融合 candidate 要每個成員都有 PASS 的主張；kernel 提交是 `--kernel <user/notebook> --version <version>`、不帶 `--test-run`，`require_code` 是 `snapshot` 以上時加 `--code <code-snapshot-id>`。還沒有 `submit.yaml` 時建議 `submit init … --writer <writer>`；plan 沒有 sealed 子集時改建議用新 id 重新 `data split`（預設子集含 sealed holdout）。台帳鎖住（`final` 之後）或過了 `deadline` 時不建議 stage 與上傳。
 - **第 6 關（決選）**：每一筆會被排名的上傳（不含 probe、不含平台上 `errored` 的；baseline 也算）都要有可用的 sealed 讀數——沒有、過期或不完整都要重量，解封指令帶 `submit.yaml` 的 `--params`。之後先建議 `submit final --dry-run`，`then:` 才是真正的 `submit final`（它會鎖住台帳，屬於比賽結尾）。沒有任何可排名的上傳時不建議 `final`（它會以 `no_sealed_readings:` 拒絕）：最新上傳都 `errored` 的就建議重送。`final` 之後解鎖又有新上傳時，再建議一次 `final`。`board_rule: last` 的最後一筆上傳不是決選的那發時，建議重送；`best` 時直到最新一筆 `selected` 與決選相同為止都建議 `submit select`。台帳鎖住卻沒有 `final` 時建議 `submit unlock`。
 - **第 7 關（備份）**：只有比最新 `final` 晚寫的 manifest 才算涵蓋它；push 失敗就再 push；verify 要指定目的地、沒有錯誤、`drift`、`bad_stamps`、`incomplete` 都是 0、沒有缺少或不符的副本，而且 `tier` 不低於那個目的地最新一次 push 的 tier，建議的 verify 帶 `--tier`。

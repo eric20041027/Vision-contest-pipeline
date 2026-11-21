@@ -16,7 +16,7 @@
 - 這個工作流不改任何寫入：寫出來的欄位名、檔名、目錄名、環境變數名都維持舊的。改寫入是 W6 的事。
 - 舊紀錄一個位元組都不改；不做遷移。
 - `IDENTITY_PREFIX = "vcp-code/1\n"`（`src/vcp/code/rules.py:16`）永遠不改，也不放進對照表。
-- 每一個舊名字的字面值都只出現在 `src/vcp/core/legacy.py`；該模組不 import `vcp` 的任何東西（W6 不改它的內容，裡面的 `from vcp...` 改名後會壞）。
+- 讀取端為了認得「另一個名字」而用的字面值，只放在 `src/vcp/core/legacy.py`；該模組不 import `vcp` 的任何東西（W6 不改它的內容，裡面的 `from vcp...` 改名後會壞）。寫入端現行的名字（`FUSE_FRAMEWORK`、`MARKER`、`VCP_CODE_DIR`、`ENV_DATA_ROOT` 這類常數、命令紀錄的檔名）留在原處不動，由 W6 改。
 - 新的 `reason=` 字只有一個：`renamed:`（FAIL，exit 1）。其他失敗沿用既有的字（`mismatch:`、`invalid:`、`vcp_mismatch:`）。
 - 取時只用 `vcp.core.time`；每個 CLI 命令照舊以 VERDICT 收尾。
 - 測試寫檔用 `write_bytes` 或 `newline="\n"`。

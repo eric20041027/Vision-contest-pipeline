@@ -87,3 +87,35 @@ def test_assert_run_matches_dataset_name_and_hash(roots):
     wrong_hash = _card(run_id="r1", dataset="tiny", samples_hash="stale-hash")
     with pytest.raises(PlanMismatchError, match="samples_hash"):
         assert_run_matches(wrong_hash, ds.card)
+
+
+@pytest.mark.parametrize(
+    ("framework", "expected"),
+    [("vcp.fuse", True), ("mlverify.fuse", True), ("fake", False), ("vcp.fusex", False)],
+)
+def test_is_fused_takes_both_names(framework, expected):
+    from vcp.measure.runs import is_fused
+
+    assert is_fused(_card(source=RunSource(framework=framework))) is expected
+
+
+def test_no_reader_compares_the_fuse_framework_directly():
+    import ast
+    from pathlib import Path
+
+    import vcp
+
+    offenders = []
+    for path in Path(vcp.__file__).parent.rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Compare):
+                continue
+            if not all(isinstance(op, (ast.Eq, ast.NotEq)) for op in node.ops):
+                continue
+            sides = [node.left, *node.comparators]
+            if any(
+                isinstance(s, ast.Name) and s.id in {"FUSE_FRAMEWORK", "FRAMEWORK"} for s in sides
+            ):
+                offenders.append(f"{path.name}:{node.lineno}")
+    assert offenders == []

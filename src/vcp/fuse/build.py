@@ -52,6 +52,7 @@ from vcp.measure.runs import (
     FUSE_FRAMEWORK,
     append_history,
     assert_run_matches,
+    is_fused,
     load_run,
     prediction_path,
     run_dir,
@@ -187,7 +188,7 @@ def check_existing_run(
     if not (run_dir(data_root, run_id) / "run.yaml").is_file():
         return None
     card = load_run(data_root, run_id)
-    if card.source.framework != FRAMEWORK or card.source.config_hash != recipe_sha256:
+    if not is_fused(card) or card.source.config_hash != recipe_sha256:
         raise ValidationFailed(
             f"{RUN_BOUND_ELSEWHERE}: run {run_id!r} is not a build of recipe "
             f"{recipe.recipe_id!r} (framework={card.source.framework!r}, "

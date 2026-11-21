@@ -217,3 +217,16 @@ def test_a_run_that_is_a_claims_baseline_is_not_a_new_candidate(roots):
     write_run(roots, "newer")
     write_prereg(paths, "p1", baseline="older", candidate="newer")
     assert claim_items(inputs_for(roots)) == []
+
+
+def test_next_treats_a_new_name_fused_run_as_fused(roots):
+    from vcp.measure.runs import run_dir
+
+    _members(roots)
+    write_fused_run(roots, "ens", ["a", "b"])
+    before = claim_items(inputs_for(roots))
+    card_path = run_dir(roots.data, "fuse-ens") / "run.yaml"
+    raw = card_path.read_bytes()
+    assert b"vcp.fuse" in raw
+    card_path.write_bytes(raw.replace(b"vcp.fuse", b"mlverify.fuse"))
+    assert claim_items(inputs_for(roots)) == before

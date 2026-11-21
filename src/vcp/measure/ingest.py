@@ -31,9 +31,9 @@ from vcp.measure.converters import ConvertContext, get_converter
 from vcp.measure.predictions import check_predictions, write_predictions
 from vcp.measure.provenance import attach_receipts, provenance
 from vcp.measure.runs import (
-    FUSE_FRAMEWORK,
     append_history,
     assert_run_matches,
+    is_fused,
     load_run,
     prediction_path,
     run_dir,
@@ -151,7 +151,7 @@ def _run_card(
         # 4-1: a fused run's subsets all live in fuse.json with the member bytes they came from;
         # one added here would be invisible there. Refused before any write, ordinary runs are
         # untouched -- the way to change a fused subset is to rebuild it.
-        if card.source.framework == FUSE_FRAMEWORK:
+        if is_fused(card):
             raise ValidationFailed(
                 f"fusion_run: {spec.run_id!r} was built by vcp fuse; rebuild it with "
                 "`vcp fuse build --replace` instead of ingesting a subset into it",

@@ -30,6 +30,7 @@ from vcp.artifact import store
 from vcp.artifact.lineage import list_manifests, successors_of
 from vcp.artifact.schema import AUTHORIZATION_INPUT, ArtifactManifest, ArtifactSpec, InputRef
 from vcp.artifact.writer import ArtifactWriter
+from vcp.code.roots import twin_name
 from vcp.core.errors import IntegrityError, ValidationFailed, VcpError
 from vcp.core.hashing import sha256_file, sha256_json
 from vcp.core.log import FieldValue
@@ -513,6 +514,17 @@ def _unauthorized(authorization_id: str, names: list[str], message: str) -> Vali
     )
 
 
+def _claimed(claims: Mapping[str, str], name: str) -> str | None:
+    """The consumer's value for ``name``: its own name first, and only when the consumer has no
+    such claim the other name of the same root (``dist-vcp`` / ``dist-mlverify``), so an
+    authorization made before the rename still matches and two roots are never merged."""
+    got = claims.get(name)
+    if got is not None:
+        return got
+    twin = twin_name(name)
+    return None if twin is None else claims.get(twin)
+
+
 def consume(
     data_root: Path,
     authorization_id: str,
@@ -543,7 +555,7 @@ def consume(
             ["target_kind"],
             f"is for target kind {doc.target_kind!r}, not {target_kind!r}",
         )
-    differs = [(name, want, claims.get(name)) for name, want in doc.claims.items()]
+    differs = [(name, want, _claimed(claims, name)) for name, want in doc.claims.items()]
     differs = [(name, want, got) for name, want, got in differs if got != want]
     if differs:
         shown = "; ".join(

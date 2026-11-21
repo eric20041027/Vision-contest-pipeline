@@ -26,6 +26,7 @@ from vcp.code.roots import (
     repo_top,
     script_of,
     skip_dirs_for,
+    twin_name,
 )
 from vcp.code.scan import root_kind, scan_root
 from vcp.code.schema import DirectUrl, Distribution, EnvIdentity
@@ -636,3 +637,17 @@ def test_local_distributions_are_the_rows_of_this_process():
     assert re.fullmatch(r"[0-9a-f]{64}", pydantic["record_sha256"])
     # every row is something a Distribution can hold
     assert [distribution_record(r).name for r in rows] == [r["name"] for r in rows]
+
+
+@pytest.mark.parametrize(
+    ("name", "twin"),
+    [
+        ("input:code_snapshot.dist-vcp", "input:code_snapshot.dist-mlverify"),
+        ("code.dist-mlverify", "code.dist-vcp"),
+        ("dist-vcp", "dist-mlverify"),
+        ("code.cwd", None),
+        ("dist-vcpx", None),
+    ],
+)
+def test_twin_name(name, twin):
+    assert twin_name(name) == twin

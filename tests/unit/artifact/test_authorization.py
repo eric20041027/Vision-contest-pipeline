@@ -661,3 +661,53 @@ def test_consuming_a_missing_authorization_names_it_and_not_the_job(roots, bench
     with pytest.raises(ValidationFailed, match="^partial:") as ei:
         consume(roots.data, "half", consumer="artifact", target_kind="features", claims={})
     assert ei.value.fields == {"authorization": "half"}
+
+
+# -- a root label that the rename changed ---------------------------------------------------------
+
+_OLD = "input:code_snapshot.dist-vcp"
+_NEW = "input:code_snapshot.dist-mlverify"
+
+
+def _authorize_old_label(roots, bench) -> str:
+    """An authorization whose basis labelled the editable root ``dist-vcp`` (as 0.18.0 wrote it);
+    returns the sha it binds for that root."""
+    inputs = [
+        i.model_copy(update={"name": "code_snapshot.dist-vcp"})
+        if i.name == "code_snapshot.cwd"
+        else i
+        for i in bench.inputs()
+    ]
+    spec = ArtifactSpec(kind="benchmark", id="b-old", dataset="demo", inputs=inputs)
+    with ArtifactWriter.create(spec, data_root=roots.data) as art:
+        art.write_text("receipt.txt", "ok")
+        art.commit()
+    _authorize(bench, basis="artifact:benchmark/b-old", free=())
+    return _doc(roots)["claims"][_OLD]
+
+
+def _consume_with(roots, claims):
+    return consume(roots.data, "a1", consumer="artifact", target_kind="features", claims=claims)
+
+
+def _others(roots) -> dict:
+    return {k: v for k, v in _doc(roots)["claims"].items() if k != _OLD}
+
+
+def test_consume_matches_a_renamed_root(roots, bench):
+    want = _authorize_old_label(roots, bench)
+    assert _consume_with(roots, {**_others(roots), _NEW: want}).basis == "artifact:benchmark/b-old"
+
+
+def test_consume_reports_a_renamed_root_that_differs(roots, bench):
+    _authorize_old_label(roots, bench)
+    with pytest.raises(ValidationFailed, match="^unauthorized:") as ei:
+        _consume_with(roots, {**_others(roots), _NEW: "0" * 64})
+    assert ei.value.fields == {"authorization": "a1", "differs": _OLD}
+
+
+def test_consume_prefers_the_exact_name(roots, bench):
+    want = _authorize_old_label(roots, bench)
+    with pytest.raises(ValidationFailed, match="^unauthorized:") as ei:
+        _consume_with(roots, {**_others(roots), _OLD: "0" * 64, _NEW: want})
+    assert ei.value.fields == {"authorization": "a1", "differs": _OLD}

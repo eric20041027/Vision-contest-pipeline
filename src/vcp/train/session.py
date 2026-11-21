@@ -43,6 +43,10 @@ def _trace_skipped(error: Exception) -> None:
         pass
 
 
+ENV_RUN_ID = "VCP_RUN_ID"
+ENV_ATTEMPT = "VCP_ATTEMPT"
+
+
 class Session:
     def __init__(self, run_id: str, data_root: Path) -> None:
         self.run_id = run_id
@@ -50,7 +54,7 @@ class Session:
 
     @classmethod
     def current(cls, data_root: Path | None = None) -> Session:
-        run_id = read_env("VCP_RUN_ID")
+        run_id = read_env(ENV_RUN_ID)
         if not run_id:
             raise ValidationFailed("not running under `vcp train run` (VCP_RUN_ID is not set)")
         root = resolve_data_root(data_root)
@@ -64,6 +68,10 @@ class Session:
             from vcp.code import trace
 
             trace.arm(session)
+        except ValidationFailed as e:
+            if str(e).startswith("renamed:"):
+                raise
+            _trace_skipped(e)
         except Exception as e:
             _trace_skipped(e)
         return session
@@ -73,8 +81,8 @@ class Session:
         """The attempt this process runs in: ``VCP_ATTEMPT`` when ``vcp train run`` exported it
         for this run, else the record's running attempt. Receipt ids (``<run>-a<n>-<seq>``) and
         events use the same number."""
-        exported = read_env("VCP_ATTEMPT") or ""
-        ours = read_env("VCP_RUN_ID") == self.run_id
+        exported = read_env(ENV_ATTEMPT) or ""
+        ours = read_env(ENV_RUN_ID) == self.run_id
         if ours and exported.isascii() and exported.isdigit() and int(exported) > 0:
             return int(exported)
         return current_attempt(load_record(self.data_root, self.run_id))

@@ -324,3 +324,11 @@ def test_session_attach_evidence_refuses_a_reserved_name(roots, monkeypatch, tmp
     assert train_yaml.read_bytes() == before
     assert not (roots.data / "artifacts" / "evidence").exists()
     assert not [e for e in read_events(roots.data, "r1") if e["event"] == "evidence"]
+
+
+def test_session_current_raises_renamed(monkeypatch):
+    monkeypatch.setattr(sessionmod, "ENV_RUN_ID", "MLVERIFY_RUN_ID")
+    monkeypatch.delenv("MLVERIFY_RUN_ID", raising=False)
+    monkeypatch.setenv("VCP_RUN_ID", "r1")
+    with pytest.raises(ValidationFailed, match="^renamed:"):
+        Session.current()

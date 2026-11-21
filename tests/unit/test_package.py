@@ -16,7 +16,9 @@ def test_version_is_semver_and_single_sourced() -> None:
     the installed distribution reports the same string."""
     assert RELEASE_VERSION.match(vcp.__version__), vcp.__version__
     doc = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    assert "version" not in doc["project"] and doc["project"]["dynamic"] == ["version"]
+    assert "version" not in doc["project"]
+    assert "readme" not in doc["project"]
+    assert set(doc["project"]["dynamic"]) == {"version", "readme"}
     assert doc["tool"]["hatch"]["version"]["path"] == "src/vcp/__init__.py"
     assert importlib.metadata.version("vcp") == vcp.__version__
 

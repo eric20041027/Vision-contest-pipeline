@@ -1,8 +1,7 @@
 [project]
 name = "vcp"
-dynamic = ["version"]
+dynamic = ["version", "readme"]
 description = "vision contest pipeline: reusable data / eval / submission framework for image competitions"
-readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -75,14 +74,31 @@ dev = [
 ]
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27", "hatch-fancy-pypi-readme>=25.1"]
 build-backend = "hatchling.build"
 
 [tool.hatch.version]
 path = "src/vcp/__init__.py"
 
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((?!https?://|#|mailto:)([^)\r\n]+)\)'
+replacement = '](https://github.com/eric20041027/Vision-contest-pipeline/blob/main/\1)'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '(?<![\w:-])src="(?!https?://|#|mailto:)([^"\r\n]+)"'
+replacement = 'src="https://raw.githubusercontent.com/eric20041027/Vision-contest-pipeline/main/\1"'
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/vcp"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/README.md", "/LICENSE", "/CHANGELOG.md"]
 
 [tool.ruff]
 line-length = 100

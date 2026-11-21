@@ -20,6 +20,7 @@ from vcp.artifact.writer import ArtifactWriter
 from vcp.core.build import build_string
 from vcp.core.errors import IntegrityError, ValidationFailed
 from vcp.core.hashing import sha256_file
+from vcp.core.legacy import VERSION_FIELD_ALIASES
 from vcp.core.paths import DatasetPaths, artifact_dir
 from vcp.core.time import stamp
 from vcp.data.schema import DatasetCard
@@ -47,7 +48,7 @@ class SourceAudit(_Strict):
     size_bytes: int = Field(ge=0)
     line_count: int = Field(ge=0)
     created_at: str
-    vcp_version: str
+    vcp_version: str = Field(validation_alias=VERSION_FIELD_ALIASES)
 
     @model_validator(mode="after")
     def _shape(self) -> SourceAudit:

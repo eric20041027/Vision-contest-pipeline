@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from vcp.core.atomic import is_tmp_name
 from vcp.core.errors import ValidationFailed
+from vcp.core.legacy import VERSION_FIELD_ALIASES
 from vcp.core.paths import check_relative_path, validate_name
 
 SCHEMA_VERSION = 1
@@ -181,7 +182,7 @@ class ArtifactManifest(_Strict):
     spec: ArtifactSpec
     files: list[FileEntry]
     created_at: str
-    vcp_version: str
+    vcp_version: str = Field(validation_alias=VERSION_FIELD_ALIASES)
     supersedes_sha256: str | None = None
 
     @model_validator(mode="after")
@@ -215,7 +216,7 @@ class SpecRecord(_Strict):
 
     spec: ArtifactSpec
     opened_at: str
-    vcp_version: str
+    vcp_version: str = Field(validation_alias=VERSION_FIELD_ALIASES)
 
 
 class FailureRecord(_Strict):

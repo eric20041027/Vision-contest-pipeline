@@ -7,6 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer
 
 from vcp.code.schema import CodeSection, Distribution, EnvIdentity
+from vcp.core.legacy import VERSION_FIELD_ALIASES
 from vcp.data.access.schema import AccessRef
 from vcp.data.evidence_ref import EvidenceRef
 
@@ -162,7 +163,7 @@ class EnvSnapshot(_Strict):
     cudnn: str | None = None
     gpus: list[str] = Field(default_factory=list)
     nvidia_driver: str | None = None
-    vcp_version: str
+    vcp_version: str = Field(validation_alias=VERSION_FIELD_ALIASES)
     git: GitInfo | None = None
     taken_at: str
     disk: DiskCheck | None = None  # 0.16.0: an older env.json has none

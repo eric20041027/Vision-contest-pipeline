@@ -6,6 +6,8 @@ import math
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from vcp.core.legacy import VERSION_FIELD_ALIASES
+
 
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -76,4 +78,4 @@ class FuseRecord(_Strict):
     params: dict[str, str]
     members: list[MemberRecord]
     subsets: dict[str, SubsetBuild] = Field(default_factory=dict)
-    vcp_version: str
+    vcp_version: str = Field(validation_alias=VERSION_FIELD_ALIASES)

@@ -9,7 +9,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+from vcp.core.legacy import VERSION_FIELD_ALIASES
 
 # Where a code root came from (spec §5.1 step 4): the working directory's repository, the
 # command's script, an editable distribution, or ``--code-root``.
@@ -110,4 +112,4 @@ class TraceDoc(_Strict):
     changed: list[str]
     complete: bool
     taken_at: str
-    vcp_version: str
+    vcp_version: str = Field(validation_alias=VERSION_FIELD_ALIASES)

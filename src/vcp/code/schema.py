@@ -1,8 +1,9 @@
 """Pydantic models of the code layer (spec 2026-10-31 §4.3): what a run records of the code it ran
 and of the distributions it ran on.
 
-This module imports no other part of vcp -- not ``vcp.code.roots``, not ``vcp.train`` -- because the
-training layer's schema imports it.
+The only part of vcp this module imports is ``vcp.core.legacy``, a constants-only leaf, so no cycle
+can form -- it never imports ``vcp.code.roots`` or ``vcp.train``, because the training layer's
+schema imports it.
 """
 
 from __future__ import annotations

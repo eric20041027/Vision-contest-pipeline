@@ -8,14 +8,38 @@ from pathlib import Path
 import pytest
 
 from helpers import make_card
+from legacy_names import other_name
 from vcp.core import paths
 from vcp.core.errors import ValidationFailed
+from vcp.core.legacy import DATA_ROOT_RENAMED, ENV_RENAMED
+
+# New names are spelled out (the rename leaves them as they are); each old one comes from the table.
+NEW_DATA_ROOT_ENV = "MLVERIFY_DATA_ROOT"
+OLD_DATA_ROOT_ENV = ENV_RENAMED[NEW_DATA_ROOT_ENV]
+NEW_CONFIGS_ROOT_ENV = "MLVERIFY_CONFIGS_ROOT"
+OLD_CONFIGS_ROOT_ENV = ENV_RENAMED[NEW_CONFIGS_ROOT_ENV]
+NEW_DEFAULT = "mlverify-data"
+OLD_DEFAULT = DATA_ROOT_RENAMED[NEW_DEFAULT]
+
+
+def _without_data_root_env(monkeypatch):
+    """Neither spelling of the data-root variable is set, whatever this machine has."""
+    for name in (paths.ENV_DATA_ROOT, other_name(ENV_RENAMED, paths.ENV_DATA_ROOT)):
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_default_data_root_is_its_directory_in_the_platform_place():
+    default = paths.default_data_root()
+    assert default.parent == (Path("C:/") if sys.platform == "win32" else Path.home())
+    assert default.name in {*DATA_ROOT_RENAMED, *DATA_ROOT_RENAMED.values()}
 
 
 def test_data_root_precedence(monkeypatch, tmp_path):
-    monkeypatch.delenv(paths.ENV_DATA_ROOT, raising=False)
-    expected_default = Path("C:/vcp-data") if sys.platform == "win32" else Path.home() / "vcp-data"
-    assert paths.resolve_data_root() == expected_default
+    # the default's own name, somewhere no other directory of this machine decides the answer
+    default = tmp_path / paths.default_data_root().name
+    monkeypatch.setattr(paths, "default_data_root", lambda: default)
+    _without_data_root_env(monkeypatch)
+    assert paths.resolve_data_root() == default
     monkeypatch.setenv(paths.ENV_DATA_ROOT, str(tmp_path / "env"))
     assert paths.resolve_data_root() == (tmp_path / "env").resolve()
     assert paths.resolve_data_root(tmp_path / "override") == (tmp_path / "override").resolve()
@@ -167,7 +191,7 @@ def test_key_within_compares_keys_without_touching_the_disk():
 
 
 def _set_new_env(monkeypatch, *, new, old):
-    for name, value in (("MLVERIFY_DATA_ROOT", new), ("VCP_DATA_ROOT", old)):
+    for name, value in ((NEW_DATA_ROOT_ENV, new), (OLD_DATA_ROOT_ENV, old)):
         if value is None:
             monkeypatch.delenv(name, raising=False)
         else:
@@ -177,35 +201,36 @@ def _set_new_env(monkeypatch, *, new, old):
 def test_read_env_fails_when_only_the_old_name_is_set(monkeypatch):
     _set_new_env(monkeypatch, new=None, old="x")
     with pytest.raises(ValidationFailed) as info:
-        paths.read_env("MLVERIFY_DATA_ROOT")
+        paths.read_env(NEW_DATA_ROOT_ENV)
     message = str(info.value)
     assert message.startswith("renamed:")
-    assert "VCP_DATA_ROOT" in message and "MLVERIFY_DATA_ROOT" in message
+    assert OLD_DATA_ROOT_ENV in message and NEW_DATA_ROOT_ENV in message
 
 
 def test_read_env_treats_an_empty_new_name_as_unset(monkeypatch):
     _set_new_env(monkeypatch, new="", old="x")
     with pytest.raises(ValidationFailed, match="^renamed:"):
-        paths.read_env("MLVERIFY_DATA_ROOT")
+        paths.read_env(NEW_DATA_ROOT_ENV)
 
 
 def test_read_env_prefers_the_new_name(monkeypatch):
     _set_new_env(monkeypatch, new="new", old="old")
-    assert paths.read_env("MLVERIFY_DATA_ROOT") == "new"
+    assert paths.read_env(NEW_DATA_ROOT_ENV) == "new"
 
 
 def test_read_env_does_not_check_names_outside_the_table(monkeypatch):
-    monkeypatch.setenv("VCP_DATA_ROOT", "x")
-    assert paths.read_env("VCP_DATA_ROOT") == "x"
-    monkeypatch.delenv("MLVERIFY_DATA_ROOT", raising=False)
-    monkeypatch.delenv("VCP_CONFIGS_ROOT", raising=False)
-    assert paths.read_env("VCP_CONFIGS_ROOT") is None
+    # an old name is no key of the table: it is read as it is and never against its new name
+    _set_new_env(monkeypatch, new=None, old="x")
+    assert paths.read_env(OLD_DATA_ROOT_ENV) == "x"
+    monkeypatch.setenv(NEW_CONFIGS_ROOT_ENV, "y")
+    monkeypatch.delenv(OLD_CONFIGS_ROOT_ENV, raising=False)
+    assert paths.read_env(OLD_CONFIGS_ROOT_ENV) is None
 
 
 def test_is_renamed_is_true_for_what_read_env_raises(monkeypatch):
     _set_new_env(monkeypatch, new=None, old="x")
     with pytest.raises(ValidationFailed) as info:
-        paths.read_env("MLVERIFY_DATA_ROOT")
+        paths.read_env(NEW_DATA_ROOT_ENV)
     assert paths.is_renamed(info.value)
 
 
@@ -272,33 +297,33 @@ def test_every_runtime_reader_goes_through_read_env():
 
 
 def test_old_default_data_root_alone_fails(monkeypatch, tmp_path):
-    monkeypatch.setattr(paths, "default_data_root", lambda: tmp_path / "mlverify-data")
-    (tmp_path / "vcp-data").mkdir()
-    monkeypatch.delenv(paths.ENV_DATA_ROOT, raising=False)
+    monkeypatch.setattr(paths, "default_data_root", lambda: tmp_path / NEW_DEFAULT)
+    (tmp_path / OLD_DEFAULT).mkdir()
+    _without_data_root_env(monkeypatch)
     with pytest.raises(ValidationFailed) as info:
         paths.resolve_data_root()
     message = str(info.value)
     assert message.startswith("renamed:")
-    assert str(tmp_path / "vcp-data") in message and paths.ENV_DATA_ROOT in message
+    assert str(tmp_path / OLD_DEFAULT) in message and paths.ENV_DATA_ROOT in message
 
 
 def test_new_default_data_root_wins_when_both_exist(monkeypatch, tmp_path):
-    monkeypatch.setattr(paths, "default_data_root", lambda: tmp_path / "mlverify-data")
-    (tmp_path / "vcp-data").mkdir()
-    (tmp_path / "mlverify-data").mkdir()
-    monkeypatch.delenv(paths.ENV_DATA_ROOT, raising=False)
-    assert paths.resolve_data_root() == tmp_path / "mlverify-data"
+    monkeypatch.setattr(paths, "default_data_root", lambda: tmp_path / NEW_DEFAULT)
+    (tmp_path / OLD_DEFAULT).mkdir()
+    (tmp_path / NEW_DEFAULT).mkdir()
+    _without_data_root_env(monkeypatch)
+    assert paths.resolve_data_root() == tmp_path / NEW_DEFAULT
 
 
 def test_data_root_override_skips_the_check(monkeypatch, tmp_path):
-    monkeypatch.setattr(paths, "default_data_root", lambda: tmp_path / "mlverify-data")
-    (tmp_path / "vcp-data").mkdir()
+    monkeypatch.setattr(paths, "default_data_root", lambda: tmp_path / NEW_DEFAULT)
+    (tmp_path / OLD_DEFAULT).mkdir()
     assert paths.resolve_data_root(tmp_path / "x") == (tmp_path / "x").resolve()
 
 
 def test_data_root_env_skips_the_default_check(monkeypatch, tmp_path):
-    monkeypatch.setattr(paths, "default_data_root", lambda: tmp_path / "mlverify-data")
-    (tmp_path / "vcp-data").mkdir()
-    monkeypatch.setattr(paths, "ENV_DATA_ROOT", "MLVERIFY_DATA_ROOT")
-    monkeypatch.setenv("MLVERIFY_DATA_ROOT", str(tmp_path / "env"))
+    monkeypatch.setattr(paths, "default_data_root", lambda: tmp_path / NEW_DEFAULT)
+    (tmp_path / OLD_DEFAULT).mkdir()
+    monkeypatch.setattr(paths, "ENV_DATA_ROOT", NEW_DATA_ROOT_ENV)
+    monkeypatch.setenv(NEW_DATA_ROOT_ENV, str(tmp_path / "env"))
     assert paths.resolve_data_root() == (tmp_path / "env").resolve()

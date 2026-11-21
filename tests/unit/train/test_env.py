@@ -26,6 +26,7 @@ from vcp.code.schema import CodeRoot, CodeSection, DirectUrl, Distribution, EnvI
 from vcp.core.build import build_string
 from vcp.core.errors import VcpError
 from vcp.core.hashing import sha256_file
+from vcp.core.legacy import DISTRIBUTION_RENAMED
 from vcp.train import env as envmod
 from vcp.train.env import (
     PROBE,
@@ -598,38 +599,55 @@ def _dists(*pairs):
     return [Distribution(name=n, version=v, record_sha256=None) for n, v in pairs]
 
 
-def test_child_tool_before_the_rename():
-    got = _dists(("Vcp", "0.18.0"))
-    assert _report(distributions=got).child_tool == ("Vcp", "0.18.0")
-    other = _dists(("vcp-extras", "1.0"))
+# The new distribution name is spelled out (the rename leaves it as it is); the old one is the
+# table's. Each test sets TOOL_DISTRIBUTION to the side it is about, so it reads the same on both
+# sides of the rename (the setting is a no-op on the side the code is already on).
+NEW_TOOL = "mlverify"
+OLD_TOOL = DISTRIBUTION_RENAMED[NEW_TOOL]
+
+
+def _before_the_rename(monkeypatch):
+    monkeypatch.setattr(envmod, "TOOL_DISTRIBUTION", OLD_TOOL)
+
+
+def _after_the_rename(monkeypatch):
+    monkeypatch.setattr(envmod, "TOOL_DISTRIBUTION", NEW_TOOL)
+
+
+def test_child_tool_before_the_rename(monkeypatch):
+    _before_the_rename(monkeypatch)
+    spelled = OLD_TOOL.capitalize()  # a distribution name is matched in canonical form
+    got = _dists((spelled, "0.18.0"))
+    assert _report(distributions=got).child_tool == (spelled, "0.18.0")
+    other = _dists((f"{OLD_TOOL}-extras", "1.0"))
     assert _report(distributions=other).child_tool is None
     assert _report(distributions=[]).child_tool is None
-    # before the rename the tool is vcp itself, so a vcp of any version is ours
-    assert _report(distributions=_dists(("vcp", "1.2.0"))).child_tool == ("vcp", "1.2.0")
+    # before the rename the tool is the old name itself, so it is ours at any version
+    assert _report(distributions=_dists((OLD_TOOL, "1.2.0"))).child_tool == (OLD_TOOL, "1.2.0")
 
 
 def test_child_tool_finds_the_new_name(monkeypatch):
-    monkeypatch.setattr(envmod, "TOOL_DISTRIBUTION", "mlverify")
-    got = _report(distributions=_dists(("mlverify", "1.0.0")))
-    assert got.child_tool == ("mlverify", "1.0.0")
+    _after_the_rename(monkeypatch)
+    got = _report(distributions=_dists((NEW_TOOL, "1.0.0")))
+    assert got.child_tool == (NEW_TOOL, "1.0.0")
 
 
-def test_child_tool_takes_an_old_vcp_below_1_as_ours(monkeypatch):
-    monkeypatch.setattr(envmod, "TOOL_DISTRIBUTION", "mlverify")
-    got = _report(distributions=_dists(("vcp", "0.18.0")))
-    assert got.child_tool == ("vcp", "0.18.0")
+def test_child_tool_takes_an_old_name_below_1_as_ours(monkeypatch):
+    _after_the_rename(monkeypatch)
+    got = _report(distributions=_dists((OLD_TOOL, "0.18.0")))
+    assert got.child_tool == (OLD_TOOL, "0.18.0")
 
 
-def test_child_tool_ignores_someone_elses_vcp(monkeypatch):
-    monkeypatch.setattr(envmod, "TOOL_DISTRIBUTION", "mlverify")
-    assert _report(distributions=_dists(("vcp", "1.2.0"))).child_tool is None
-    assert _report(distributions=_dists(("vcp", "dev"))).child_tool is None
+def test_child_tool_ignores_someone_elses_package_under_the_old_name(monkeypatch):
+    _after_the_rename(monkeypatch)
+    assert _report(distributions=_dists((OLD_TOOL, "1.2.0"))).child_tool is None
+    assert _report(distributions=_dists((OLD_TOOL, "dev"))).child_tool is None
 
 
 def test_child_tool_prefers_the_new_name(monkeypatch):
-    monkeypatch.setattr(envmod, "TOOL_DISTRIBUTION", "mlverify")
-    got = _report(distributions=_dists(("vcp", "0.18.0"), ("mlverify", "1.0.0")))
-    assert got.child_tool == ("mlverify", "1.0.0")
+    _after_the_rename(monkeypatch)
+    got = _report(distributions=_dists((OLD_TOOL, "0.18.0"), (NEW_TOOL, "1.0.0")))
+    assert got.child_tool == (NEW_TOOL, "1.0.0")
 
 
 def test_a_probe_that_reports_no_usable_distributions_is_an_abort(monkeypatch):

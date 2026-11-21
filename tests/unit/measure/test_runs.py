@@ -3,10 +3,13 @@ import json
 import pytest
 
 from helpers import det_samples, make_card
+from legacy_names import other_name
 from vcp.core.errors import IntegrityError, PlanMismatchError, ValidationFailed
+from vcp.core.legacy import FUSE_FRAMEWORKS
 from vcp.data.dataset import Dataset
 from vcp.measure.predictions import write_predictions
 from vcp.measure.runs import (
+    FUSE_FRAMEWORK,
     append_history,
     assert_run_matches,
     load_run,
@@ -91,7 +94,12 @@ def test_assert_run_matches_dataset_name_and_hash(roots):
 
 @pytest.mark.parametrize(
     ("framework", "expected"),
-    [("vcp.fuse", True), ("mlverify.fuse", True), ("fake", False), ("vcp.fusex", False)],
+    [
+        (FUSE_FRAMEWORK, True),  # what ``fuse build`` writes now
+        (other_name(FUSE_FRAMEWORKS, FUSE_FRAMEWORK), True),  # the other spelling of it
+        ("fake", False),
+        (f"{FUSE_FRAMEWORK}x", False),
+    ],
 )
 def test_is_fused_takes_both_names(framework, expected):
     from vcp.measure.runs import is_fused

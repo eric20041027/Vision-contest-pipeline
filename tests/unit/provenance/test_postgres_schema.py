@@ -4,6 +4,7 @@ from contextlib import contextmanager
 import pytest
 
 from vcp.core.errors import IntegrityError
+from vcp.core.legacy import PG_SCHEMA_RENAMED
 from vcp.provenance import postgres_schema
 from vcp.provenance.postgres_schema import (
     POSTGRES_DDL,
@@ -12,6 +13,14 @@ from vcp.provenance.postgres_schema import (
     install_schema,
     validate_schema,
 )
+
+LOCK = "SELECT pg_advisory_xact_lock(%s)"
+EXISTS = "SELECT to_regnamespace(%s)"
+VERSION = "SELECT obj_description(to_regnamespace(%s), 'pg_namespace')"
+# Once SCHEMA_NAME has an old name (after the rename), install and a failed marker check also
+# ask whether the old schema is there: one more EXISTS probe. Before the rename there is none.
+OLD_SCHEMA = PG_SCHEMA_RENAMED.get(SCHEMA_NAME)
+OLD_PROBE = [] if OLD_SCHEMA is None else [EXISTS]
 
 EXPECTED_TABLES = (
     "generations",
@@ -52,7 +61,9 @@ class _Connection:
     def execute(self, statement, params=None):
         self.statements.append((statement, params))
         if "to_regnamespace" in statement and "obj_description" not in statement:
-            return _Result((SCHEMA_NAME,) if self.exists else (None,))
+            # with ``exists`` the database holds the current schema, never an old one
+            ours = self.exists and params[0] == postgres_schema.SCHEMA_NAME
+            return _Result((params[0],) if ours else (None,))
         if "obj_description" in statement:
             return _Result(self.version)
         return _Result(None)
@@ -218,8 +229,7 @@ def test_install_creates_and_marks_a_new_schema_in_one_transaction():
 
     assert connection.transactions == 1
     statements = [statement for statement, _params in connection.statements]
-    assert statements[2:] == list(POSTGRES_DDL)
-    assert "to_regnamespace" in statements[1]
+    assert statements == [LOCK, *OLD_PROBE, EXISTS, *POSTGRES_DDL]
     assert statements[-1].startswith("COMMENT ON SCHEMA")
     assert POSTGRES_SCHEMA_VERSION == 1
     assert SCHEMA_NAME == "vcp_provenance"
@@ -233,9 +243,11 @@ def test_install_rejects_existing_schema_without_matching_marker(version):
         install_schema(connection)
 
     assert [statement for statement, _params in connection.statements] == [
-        "SELECT pg_advisory_xact_lock(%s)",
-        "SELECT to_regnamespace(%s)",
-        "SELECT obj_description(to_regnamespace(%s), 'pg_namespace')",
+        LOCK,
+        *OLD_PROBE,
+        EXISTS,
+        VERSION,
+        *OLD_PROBE,
     ]
 
 
@@ -245,12 +257,7 @@ def test_install_is_idempotent_for_existing_matching_schema():
     install_schema(connection)
 
     statements = [statement for statement, _params in connection.statements]
-    assert statements[:3] == [
-        "SELECT pg_advisory_xact_lock(%s)",
-        "SELECT to_regnamespace(%s)",
-        "SELECT obj_description(to_regnamespace(%s), 'pg_namespace')",
-    ]
-    assert statements[3:] == list(POSTGRES_DDL[1:-1])
+    assert statements == [LOCK, *OLD_PROBE, EXISTS, VERSION, *POSTGRES_DDL[1:-1]]
 
 
 @pytest.mark.parametrize("value", [None, ("wrong",)])
@@ -275,7 +282,8 @@ def test_validate_schema_is_absence_safe_and_uses_to_regnamespace():
         validate_schema(connection)
 
     assert connection.statements == [
-        ("SELECT obj_description(to_regnamespace(%s), 'pg_namespace')", (SCHEMA_NAME,))
+        (VERSION, (SCHEMA_NAME,)),
+        *[(probe, (OLD_SCHEMA,)) for probe in OLD_PROBE],
     ]
 
 
@@ -293,15 +301,26 @@ class _Catalog(_Connection):
         return super().execute(statement, params)
 
 
+# The new schema name is spelled out (the rename leaves it as it is); the old one is the table's.
+NEW_SCHEMA = "mlverify_provenance"
+RENAMED_FROM = PG_SCHEMA_RENAMED[NEW_SCHEMA]
+
+
 def _after_the_rename(monkeypatch):
-    monkeypatch.setattr(postgres_schema, "SCHEMA_NAME", "mlverify_provenance")
+    """SCHEMA_NAME as the rename makes it (after the rename it already is)."""
+    monkeypatch.setattr(postgres_schema, "SCHEMA_NAME", NEW_SCHEMA)
+
+
+def _before_the_rename(monkeypatch):
+    """SCHEMA_NAME as it was before the rename (before the rename it still is)."""
+    monkeypatch.setattr(postgres_schema, "SCHEMA_NAME", RENAMED_FROM)
 
 
 def test_install_refuses_a_database_with_the_old_schema(monkeypatch):
     _after_the_rename(monkeypatch)
-    connection = _Catalog(schemas={"vcp_provenance"})
+    connection = _Catalog(schemas={RENAMED_FROM})
 
-    with pytest.raises(IntegrityError, match=r"^mismatch: .*vcp_provenance") as caught:
+    with pytest.raises(IntegrityError, match=rf"^mismatch: .*{RENAMED_FROM}") as caught:
         install_schema(connection)
 
     assert "clean database" in str(caught.value) and "rebuild" in str(caught.value)
@@ -314,10 +333,13 @@ def test_install_without_the_old_schema_proceeds(monkeypatch):
 
     install_schema(connection)
 
+    asked = [params for statement, params in connection.statements if statement == EXISTS]
+    assert asked == [(RENAMED_FROM,), (NEW_SCHEMA,)]
     assert any(statement.startswith("CREATE SCHEMA") for statement, _p in connection.statements)
 
 
-def test_install_before_the_rename_does_not_look_for_an_old_schema():
+def test_install_before_the_rename_does_not_look_for_an_old_schema(monkeypatch):
+    _before_the_rename(monkeypatch)
     connection = _Catalog()
 
     install_schema(connection)
@@ -325,14 +347,14 @@ def test_install_before_the_rename_does_not_look_for_an_old_schema():
     asked = [
         params for statement, params in connection.statements if "to_regnamespace" in statement
     ]
-    assert asked == [(SCHEMA_NAME,)]
+    assert asked == [(RENAMED_FROM,)]
 
 
 def test_validate_points_at_a_rebuild_when_only_the_old_schema_exists(monkeypatch):
     _after_the_rename(monkeypatch)
-    connection = _Catalog(schemas={"vcp_provenance"})
+    connection = _Catalog(schemas={RENAMED_FROM})
 
-    with pytest.raises(IntegrityError, match=r"^mismatch: .*vcp_provenance"):
+    with pytest.raises(IntegrityError, match=rf"^mismatch: .*{RENAMED_FROM}"):
         validate_schema(connection)
 
 

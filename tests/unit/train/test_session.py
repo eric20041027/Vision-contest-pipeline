@@ -8,6 +8,7 @@ import pytest
 from helpers import det_samples, make_card, make_label_set, seed_tiny, write_images
 from vcp.core.errors import ValidationFailed
 from vcp.core.hashing import sha256_file
+from vcp.core.legacy import ENV_RENAMED
 from vcp.core.paths import DatasetPaths
 from vcp.data.access.receipt import read_receipt
 from vcp.data.dataset import Dataset
@@ -327,8 +328,9 @@ def test_session_attach_evidence_refuses_a_reserved_name(roots, monkeypatch, tmp
 
 
 def test_session_current_raises_renamed(monkeypatch):
-    monkeypatch.setattr(sessionmod, "ENV_RUN_ID", "MLVERIFY_RUN_ID")
-    monkeypatch.delenv("MLVERIFY_RUN_ID", raising=False)
-    monkeypatch.setenv("VCP_RUN_ID", "r1")
+    new = "MLVERIFY_RUN_ID"
+    monkeypatch.setattr(sessionmod, "ENV_RUN_ID", new)  # what the rename makes it
+    monkeypatch.delenv(new, raising=False)
+    monkeypatch.setenv(ENV_RENAMED[new], "r1")
     with pytest.raises(ValidationFailed, match="^renamed:"):
         Session.current()

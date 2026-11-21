@@ -12,6 +12,7 @@ from helpers import (
     perfect_predictions,
     write_images,
 )
+from legacy_names import fuse_under_the_other_name
 from vcp.cli import app
 from vcp.core.errors import PlanMismatchError, ValidationFailed
 from vcp.core.hashing import sha256_file
@@ -335,7 +336,7 @@ def test_cli_ingest_reports_the_evidence_and_labels_it_bound(roots, tmp_path):
     assert "evidence=2" in verdict and "labels=pseudo-v1" in verdict
 
 
-def test_ingest_refuses_a_run_fused_under_the_new_name(roots, tmp_path):
+def test_ingest_refuses_a_run_fused_under_the_other_name(roots, tmp_path):
     ds, plan, paths = det_with_runs(roots, tmp_path)
     save_recipe(
         paths,
@@ -351,11 +352,7 @@ def test_ingest_refuses_a_run_fused_under_the_new_name(roots, tmp_path):
     build_run(
         BuildSpec(dataset="tiny", recipe_id="r1", data_root=roots.data, configs_root=roots.configs)
     )
-    fused = run_dir(roots.data, "fuse-r1")
-    card_path = fused / "run.yaml"
-    raw = card_path.read_bytes()
-    assert b"vcp.fuse" in raw
-    card_path.write_bytes(raw.replace(b"vcp.fuse", b"mlverify.fuse"))
+    fuse_under_the_other_name(run_dir(roots.data, "fuse-r1") / "run.yaml")
     src = tmp_path / "extra.jsonl"
     write_predictions(
         src,

@@ -28,6 +28,7 @@ from vcp.artifact.schema import ArtifactSpec, InputRef
 from vcp.artifact.writer import ArtifactWriter
 from vcp.core.errors import IntegrityError, ValidationFailed
 from vcp.core.hashing import sha256_file, sha256_json
+from vcp.core.legacy import ROOT_LABEL_TWINS
 from vcp.core.paths import artifact_dir
 
 REASON = "50-sample benchmark passed"
@@ -665,15 +666,18 @@ def test_consuming_a_missing_authorization_names_it_and_not_the_job(roots, bench
 
 # -- a root label that the rename changed ---------------------------------------------------------
 
-_OLD = "input:code_snapshot.dist-vcp"
-_NEW = "input:code_snapshot.dist-mlverify"
+# the new label is spelled out (the rename leaves it as it is); the old one comes from the table
+_NEW_LABEL = "dist-mlverify"
+_OLD_LABEL = ROOT_LABEL_TWINS[_NEW_LABEL]
+_OLD = f"input:code_snapshot.{_OLD_LABEL}"
+_NEW = f"input:code_snapshot.{_NEW_LABEL}"
 
 
 def _authorize_old_label(roots, bench) -> str:
-    """An authorization whose basis labelled the editable root ``dist-vcp`` (as 0.18.0 wrote it);
-    returns the sha it binds for that root."""
+    """An authorization whose basis labelled the editable root with the old label (as 0.18.0
+    wrote it); returns the sha it binds for that root."""
     inputs = [
-        i.model_copy(update={"name": "code_snapshot.dist-vcp"})
+        i.model_copy(update={"name": f"code_snapshot.{_OLD_LABEL}"})
         if i.name == "code_snapshot.cwd"
         else i
         for i in bench.inputs()

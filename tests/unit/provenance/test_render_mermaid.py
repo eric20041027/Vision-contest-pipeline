@@ -20,7 +20,9 @@ from graph_fixtures import (
     contest_graph,
     status,
 )
+from legacy_names import other_name
 from vcp.core.errors import ValidationFailed
+from vcp.core.legacy import GRAPH_MARKERS
 from vcp.provenance.graph import ProvenanceGraph
 from vcp.provenance.render import build_view, node_id
 from vcp.provenance.render_mermaid import (
@@ -318,9 +320,10 @@ def test_a_volume_without_file_ids_does_not_make_everything_the_data_root(tmp_pa
 
 
 @pytest.mark.parametrize("fmt", ["html", "md", "mmd"])
-def test_graph_overwrites_a_file_marked_with_the_new_name(tmp_path, fmt):
+def test_graph_overwrites_a_file_marked_with_the_other_name(tmp_path, fmt):
+    # before the rename the other marker is the new one, after it the old one
     text = render_document(build_view(contest_graph(), {}), fmt, META).text
-    renamed = text.replace(MARKER, MARKER.replace("vcp", "mlverify"), 1)
+    renamed = text.replace(MARKER, other_name(GRAPH_MARKERS, MARKER), 1)
     assert renamed != text
     target = tmp_path / f"graph.{fmt}"
     target.write_bytes(renamed.encode("utf-8"))

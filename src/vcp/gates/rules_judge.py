@@ -75,6 +75,14 @@ def _judge_item(inputs: GateInputs, pr: PreRegistration, *, stale: bool) -> Item
             ingest_command(inputs, candidate),
             f"The claim's run ({candidate}) has no run card on this plan and no readings yet.",
         )
+    if pr.baseline_run not in known:  # preregister does not check it; measure would refuse
+        return Item(
+            "judge",
+            pr.prereg_id,
+            ingest_command(inputs, pr.baseline_run),
+            f"The claim's baseline ({pr.baseline_run}) has no run card on this plan and no "
+            "readings yet.",
+        )
     lead = f"The PASS of {pr.prereg_id} rests on replaced predictions. " if stale else ""
     for run, role in ((pr.baseline_run, "baseline"), (candidate, "candidate")):
         missing = [s for s in pr.subsets if not _fresh(inputs, cards, run, s, pr)]

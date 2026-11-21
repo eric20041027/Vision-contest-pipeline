@@ -78,6 +78,7 @@
 | 3 | 有 baseline；某個融合 run（`source.framework == FUSE_FRAMEWORK`）沒有讀數、不是任何預登記的 candidate 或 baseline、不是 `ablate` 的變體（配方 id 不是 `variant_id(別的融合配方, 成員)`），配方至少兩個成員 | `claim` · 該 run · `vcp fuse ablate --dataset D --recipe <fuse.json 的 recipe_id，讀不到就 <recipe-id>> --preregister --metric M --bases E` | 融合 run 逐個成員准入：ablate 為每個成員寫一份主張 |
 | 3 | 有 baseline、上兩列沒有產生待辦，而且「沒有預登記」或「每份預登記都判決過且沒有 PASS」 | `claim` · D · 預登記指令，`--candidate-run <candidate-run>` | 先寫下一個主張，再訓練或量 candidate |
 | 4 | 預登記沒有判決（或最新判決是 PASS 但引用的讀數已不新鮮，見下），candidate run 不存在 | `judge` · 預登記 id · `vcp eval ingest --run C --dataset D --plan P --subset <E 的第一個> --format <format> --src <predictions> --trained-on TR` | 主張指名的 run 還沒有 |
+| 4 | 同上，baseline run 不存在（沒有 P 上的 run 卡也沒有讀數；`eval preregister` 不檢查它） | `judge` · 預登記 id · `vcp eval ingest --run B --dataset D --plan P --subset <E 的第一個> --format <format> --src <predictions> --trained-on TR` | 主張的 baseline 還沒有；`eval measure` 會拒絕 |
 | 4 | 同上，baseline B 在某些主張的子集上沒有新鮮讀數 | `judge` · 預登記 id · 量 B：`vcp eval measure --run B --metrics <pr.metric>`，主張的每個參數加 ` --params k=v` | 先量 baseline；少了它 `eval judge` 會寫下永久的 FAIL `missing_readings` |
 | 4 | 同上，B 都有，candidate C 在某些主張的子集上沒有新鮮讀數 | `judge` · 預登記 id · 量 C：`vcp eval measure --run C --metrics <pr.metric>`，主張的每個參數加 ` --params k=v` | 在主張的子集上量 candidate（列出缺的子集） |
 | 4 | 同上，兩邊都有新鮮讀數 | `judge` · 預登記 id · `vcp eval judge --dataset D --prereg <id>` | 每個主張的子集上兩邊都有讀數 |

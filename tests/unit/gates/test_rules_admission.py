@@ -51,6 +51,16 @@ def test_a_claim_whose_baseline_is_unmeasured_measures_the_baseline_first(roots)
     assert item.command == "vcp eval measure --run candidate --metrics accuracy"
 
 
+def test_a_claim_whose_baseline_has_no_run_asks_for_the_baseline_first(roots):
+    """`eval preregister` does not check the baseline exists; `eval measure` on it would."""
+    paths = write_dataset(roots)
+    write_run(roots, "candidate")
+    write_prereg(paths, "p1", baseline="nobody", candidate="candidate")
+    (item,) = judge_items(inputs_for(roots))
+    assert item.command.startswith("vcp eval ingest --run nobody --dataset demo ")
+    assert item.command.endswith("--trained-on train")
+
+
 def _passed(roots, **profile):
     """A measured candidate whose claim passed, and a test dataset."""
     paths, _ = _claim(roots)

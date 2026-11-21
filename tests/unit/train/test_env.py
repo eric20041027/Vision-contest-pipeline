@@ -375,7 +375,10 @@ def test_probe_reports_distributions_and_identity(this_probe):
     r = this_probe
     assert r.identity.python == IDENTITY_PYTHON
     pyd = next(d for d in r.distributions if canonical_name(d.name) == "pydantic")
-    assert re.fullmatch(r"[0-9a-f]{64}", pyd.record_sha256) and r.child_vcp == vcp.__version__
+    assert re.fullmatch(r"[0-9a-f]{64}", pyd.record_sha256) and r.child_tool == (
+        "vcp",
+        vcp.__version__,
+    )
     assert re.fullmatch(r"[0-9a-f]{64}", r.identity.packages_sha256)
     assert r.identity.gpus == ",".join(r.gpus)
 
@@ -523,7 +526,7 @@ def test_the_probe_does_not_depend_on_the_working_directory(tmp_path, monkeypatc
     assert there.data["packages"] == here.data["packages"]
     assert "ghost_pkg" not in there.data["packages"]
     assert there.identity == here.identity and there.editables == here.editables
-    assert there.child_vcp == here.child_vcp == vcp.__version__
+    assert there.child_tool == here.child_tool == ("vcp", vcp.__version__)
 
 
 def test_local_distributions_skip_the_empty_path_entry(tmp_path, monkeypatch):
@@ -591,12 +594,42 @@ def test_snapshot_takes_the_sections_from_the_report_and_the_code_it_is_given(tm
     assert EnvSnapshot.model_validate(written) == snap
 
 
-def test_the_child_vcp_is_the_version_of_the_vcp_distribution():
-    got = [Distribution(name="Vcp", version="0.18.0", record_sha256=None)]
-    assert _report(distributions=got).child_vcp == "0.18.0"
-    other = [Distribution(name="vcp-extras", version="1.0", record_sha256=None)]
-    assert _report(distributions=other).child_vcp is None
-    assert _report(distributions=[]).child_vcp is None
+def _dists(*pairs):
+    return [Distribution(name=n, version=v, record_sha256=None) for n, v in pairs]
+
+
+def test_child_tool_before_the_rename():
+    got = _dists(("Vcp", "0.18.0"))
+    assert _report(distributions=got).child_tool == ("Vcp", "0.18.0")
+    other = _dists(("vcp-extras", "1.0"))
+    assert _report(distributions=other).child_tool is None
+    assert _report(distributions=[]).child_tool is None
+    # before the rename the tool is vcp itself, so a vcp of any version is ours
+    assert _report(distributions=_dists(("vcp", "1.2.0"))).child_tool == ("vcp", "1.2.0")
+
+
+def test_child_tool_finds_the_new_name(monkeypatch):
+    monkeypatch.setattr(envmod, "TOOL_DISTRIBUTION", "mlverify")
+    got = _report(distributions=_dists(("mlverify", "1.0.0")))
+    assert got.child_tool == ("mlverify", "1.0.0")
+
+
+def test_child_tool_takes_an_old_vcp_below_1_as_ours(monkeypatch):
+    monkeypatch.setattr(envmod, "TOOL_DISTRIBUTION", "mlverify")
+    got = _report(distributions=_dists(("vcp", "0.18.0")))
+    assert got.child_tool == ("vcp", "0.18.0")
+
+
+def test_child_tool_ignores_someone_elses_vcp(monkeypatch):
+    monkeypatch.setattr(envmod, "TOOL_DISTRIBUTION", "mlverify")
+    assert _report(distributions=_dists(("vcp", "1.2.0"))).child_tool is None
+    assert _report(distributions=_dists(("vcp", "dev"))).child_tool is None
+
+
+def test_child_tool_prefers_the_new_name(monkeypatch):
+    monkeypatch.setattr(envmod, "TOOL_DISTRIBUTION", "mlverify")
+    got = _report(distributions=_dists(("vcp", "0.18.0"), ("mlverify", "1.0.0")))
+    assert got.child_tool == ("mlverify", "1.0.0")
 
 
 def test_a_probe_that_reports_no_usable_distributions_is_an_abort(monkeypatch):

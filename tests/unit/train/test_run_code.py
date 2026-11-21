@@ -321,6 +321,18 @@ def test_the_child_vcp_must_share_the_minor(roots, work, tmp_path, monkeypatch):
     assert train_run(_spec(roots, work, run_id="r2", venv=venv)).attempt.status == "finished"
 
 
+def test_old_vcp_in_the_venv_is_a_mismatch(monkeypatch, tmp_path):
+    monkeypatch.setattr(envmod, "TOOL_DISTRIBUTION", "mlverify")
+    monkeypatch.setattr(vcp, "__version__", "1.0.0")
+    report = replace(
+        envmod.probe(None),
+        distributions=[Distribution(name="vcp", version="0.18.0", record_sha256=None)],
+    )
+    with pytest.raises(ValidationFailed, match="^vcp_mismatch:") as ei:
+        coderun.check_child_vcp(report, tmp_path)
+    assert "vcp 0.18.0" in str(ei.value) and ei.value.fields["child_vcp"] == "0.18.0"
+
+
 def test_a_failing_probe_aborts_before_any_write(roots, work, monkeypatch):
     seed_train(roots)
     train_run(_spec(roots, work))

@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from vcp.fuse.build import record_path
-from vcp.gates.rules_eval import claim_items, judge_items
+from vcp.gates.rules_eval import claim_items
+from vcp.gates.rules_judge import judge_items
 from vcp.gates.rules_submit import stage_items
 from vcp.measure.anchors import anchor_key, set_anchor
 from vcp.measure.metrics import params_key
@@ -117,6 +118,17 @@ def test_a_fused_candidate_with_an_unreadable_record_is_not_staged(roots):
     write_judgement(paths, "ens-admit-b", "PASS")
     record_path(roots.data, "fuse-ens").write_text("{ not json", encoding="utf-8", newline="\n")
     assert stage_items(inputs_for(roots)) == []
+
+
+def test_a_fused_run_missing_a_subset_is_built_there_not_ingested(roots):
+    """`eval ingest` refuses a fused run (fusion_run:); its subsets come from `fuse build`."""
+    paths = _members(roots)
+    write_fused_run(roots, "ens", ["a", "b"], subsets=("valA",))
+    write_prereg(paths, "p1", baseline="baseline", candidate="fuse-ens")
+    (item,) = judge_items(inputs_for(roots))
+    assert item.command == (
+        "vcp fuse build --dataset demo --recipe ens --run fuse-ens --subsets valB"
+    )
 
 
 def test_a_run_that_is_a_claims_baseline_is_not_a_new_candidate(roots):

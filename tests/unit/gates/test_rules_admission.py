@@ -5,11 +5,15 @@ from __future__ import annotations
 from dataclasses import replace
 
 from vcp.core.time import parse_stamp
-from vcp.gates.rules_eval import ingest_command, judge_items
+from vcp.gates.rules_eval import ingest_command
+from vcp.gates.rules_judge import judge_items
 from vcp.gates.rules_submit import stage_items
 
 from .builders import (
+    LATER,
+    add_predictions,
     inputs_for,
+    replace_predictions,
     write_dataset,
     write_final,
     write_judgement,
@@ -18,6 +22,7 @@ from .builders import (
     write_profile,
     write_reading,
     write_run,
+    write_train_run,
 )
 
 
@@ -46,8 +51,11 @@ def test_a_claim_whose_baseline_is_unmeasured_measures_the_baseline_first(roots)
 
 
 def _passed(roots, **profile):
+    """A measured candidate whose claim passed, and a test dataset."""
     paths, _ = _claim(roots)
     write_run(roots, "candidate")
+    write_reading(paths, "candidate", "valA", ts=LATER)
+    write_reading(paths, "candidate", "valB", ts=LATER)
     write_judgement(paths, "p1", "PASS")
     paths_t = write_profile(roots, "demo-test", eval_dataset="demo", **profile)
     return paths, paths_t
@@ -85,6 +93,64 @@ def test_a_fully_measured_candidate_is_judged_next(roots):
     write_reading(paths, "candidate", "valB")
     (item,) = judge_items(inputs_for(roots))
     assert item.command == "vcp eval judge --dataset demo --prereg p1"
+
+
+def test_a_candidate_without_predictions_is_ingested_before_it_is_measured(roots):
+    _claim(roots)
+    write_train_run(roots, "candidate")
+    (item,) = judge_items(inputs_for(roots))
+    assert item.command == (
+        "vcp eval ingest --run candidate --dataset demo --plan fixed-v1 --subset valA "
+        "--format <format> --src <predictions>"
+    )
+    add_predictions(roots, "candidate", "valA")
+    (item,) = judge_items(inputs_for(roots))
+    assert "--subset valB " in item.command
+
+
+def test_the_candidate_measure_carries_the_claims_params(roots, param_metric):
+    paths = write_dataset(roots)
+    write_run(roots, "baseline")
+    write_run(roots, "candidate")
+    for s in ("valA", "valB"):
+        write_reading(paths, "baseline", s, metric=param_metric, params={"k": "2"})
+    write_prereg(
+        paths,
+        "p1",
+        baseline="baseline",
+        candidate="candidate",
+        metric=param_metric,
+        params={"k": "2"},
+    )
+    (item,) = judge_items(inputs_for(roots))
+    assert item.command == f"vcp eval measure --run candidate --metrics {param_metric} --params k=2"
+
+
+def test_a_reading_of_replaced_predictions_is_measured_again(roots):
+    paths, _ = _claim(roots)
+    write_run(roots, "candidate")
+    write_reading(paths, "candidate", "valA")
+    write_reading(paths, "candidate", "valB")
+    replace_predictions(roots, "candidate", "valB")
+    (item,) = judge_items(inputs_for(roots))
+    assert item.command == "vcp eval measure --run candidate --metrics accuracy"
+    assert "valB" in item.why and "valA" not in item.why
+
+
+def test_a_pass_on_replaced_predictions_is_measured_and_judged_again(roots):
+    paths, _ = _passed(roots)
+    assert len(stage_items(inputs_for(roots))) == 1
+    replace_predictions(roots, "candidate", "valA")
+    assert stage_items(inputs_for(roots)) == []  # stage would say stale_judgement
+    (item,) = judge_items(inputs_for(roots))
+    assert item.subject == "p1"
+    assert item.command == "vcp eval measure --run candidate --metrics accuracy"
+    assert item.then == "vcp eval judge --dataset demo --prereg p1"
+    assert "replaced" in item.why
+    write_reading(paths, "candidate", "valA", ts="2026-11-05T00:00:00.000Z")
+    (item,) = judge_items(inputs_for(roots))
+    assert item.command == "vcp eval judge --dataset demo --prereg p1"
+    assert stage_items(inputs_for(roots)) == []  # the old PASS still cites the old reading
 
 
 def test_a_judged_claim_needs_no_judging(roots):

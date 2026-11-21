@@ -13,7 +13,7 @@ from vcp.backup.status import local_ok
 from vcp.core.time import parse_stamp
 from vcp.gates.inputs import GateInputs
 from vcp.gates.model import Item, TestSide
-from vcp.gates.rules_eval import ingest_command, params_suffix, quote, with_plugins
+from vcp.gates.rules_eval import params_suffix, predictions_command, quote, with_plugins
 from vcp.gates.rules_submit import past_deadline, ready
 from vcp.measure.schema import RunCard
 from vcp.submit.final import (
@@ -45,7 +45,7 @@ def _sealed_item(inputs: GateInputs, test: TestSide, run: str, card: RunCard | N
         return Item(
             "final",
             run,
-            ingest_command(inputs, run, profile.sealed_subset, existing=True),
+            predictions_command(inputs, card, profile.sealed_subset),
             f"The final pick ranks by sealed readings, and {run} has no predictions on "
             f"{profile.sealed_subset} yet.",
         )

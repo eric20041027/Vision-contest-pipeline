@@ -6,8 +6,9 @@ from dataclasses import replace
 
 import pytest
 
-from vcp.gates.rules_eval import judge_items, quote
+from vcp.gates.rules_eval import quote
 from vcp.gates.rules_final import backup_items, final_items
+from vcp.gates.rules_judge import judge_items
 from vcp.gates.rules_submit import upload_items
 
 from .builders import (

@@ -11,6 +11,7 @@ from vcp.measure.schema import Anchor
 
 from .builders import (
     TS,
+    add_predictions,
     inputs_for,
     paths_of,
     write_audit,
@@ -19,6 +20,7 @@ from .builders import (
     write_prereg,
     write_reading,
     write_run,
+    write_train_run,
 )
 
 
@@ -88,6 +90,30 @@ def test_the_earliest_run_is_measured_as_the_baseline(roots):
     write_run(roots, "early", created_at="2026-11-02T00:00:00.000Z")
     (item,) = baseline_items(inputs_for(roots))
     assert item.command == "vcp eval measure --run early"
+
+
+def test_a_train_run_card_is_ingested_before_it_is_measured(roots):
+    write_dataset(roots)
+    write_train_run(roots, "trained")
+    (item,) = baseline_items(inputs_for(roots))
+    assert item.command == (
+        "vcp eval ingest --run trained --dataset demo --plan fixed-v1 --subset valA "
+        "--format <format> --src <predictions>"
+    )
+    assert "valA" in item.why
+    add_predictions(roots, "trained", "valA")
+    (item,) = baseline_items(inputs_for(roots))
+    assert "--subset valB " in item.command
+    add_predictions(roots, "trained", "valB")
+    (item,) = baseline_items(inputs_for(roots))
+    assert item.command == "vcp eval measure --run trained"
+
+
+def test_a_run_that_trained_on_an_eval_subset_needs_no_predictions_there(roots):
+    write_dataset(roots)
+    write_run(roots, "r", trained_on=("train", "valA"), predictions=("valB",))
+    (item,) = baseline_items(inputs_for(roots))
+    assert item.command == "vcp eval measure --run r"
 
 
 def test_a_measured_baseline_is_anchored_next(roots):

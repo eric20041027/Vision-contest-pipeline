@@ -10,6 +10,7 @@ from vcp.core.time import parse_stamp
 from vcp.gates.inputs import GateInputs
 from vcp.gates.model import Item, TestSide
 from vcp.gates.rules_eval import eval_subsets, quote
+from vcp.gates.rules_judge import stale_judgement
 from vcp.measure.schema import Judgement, PreRegistration
 from vcp.submit.ledger import SubmissionLedger
 from vcp.submit.schema import PlatformProfile
@@ -117,8 +118,11 @@ def stage_items(inputs: GateInputs) -> list[Item]:
     seen: set[str] = set()
     for pr in passed:
         run = pr.candidate_run
-        if run in staged or run in seen or admitting(inputs, run) is None:
+        used = admitting(inputs, run)
+        if run in staged or run in seen or used is None:
             continue
+        if any(stale_judgement(inputs, j) for j in used):
+            continue  # `submit stage` refuses with stale_judgement:; the judge step re-judges
         seen.add(run)
         command = (
             f"vcp submit stage --dataset {quote(test.name)} --id <submission-id> "

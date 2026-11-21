@@ -1,4 +1,6 @@
-"""The rules of `vcp next` for the evaluation side: the data, baseline, claim and judge steps.
+"""The rules of `vcp next` for the evaluation side: the data, baseline and claim steps, and the
+command builders every later gate shares (quoting, ``--plugin``, ``--params``, ingest-before-
+measure).
 
 Every rule is a pure function of ``GateInputs``: nothing is read from disk here.
 """
@@ -9,15 +11,16 @@ import re
 import shlex
 from collections.abc import Mapping
 
+from vcp.core.errors import VcpError
 from vcp.data.split import SplitPlan
 from vcp.fuse.ablate import variant_id
 from vcp.gates.inputs import GateInputs
 from vcp.gates.model import Item
 from vcp.measure.anchors import anchor_key
+from vcp.measure.measure import default_subsets
 from vcp.measure.metrics import params_key
-from vcp.measure.prereg import measured_subsets
 from vcp.measure.runs import FUSE_FRAMEWORK
-from vcp.measure.schema import PreRegistration, Reading, RunCard
+from vcp.measure.schema import Reading, RunCard
 
 PLACEHOLDER_CANDIDATE = "<candidate-run>"
 _PLACEHOLDER = re.compile(r"<[A-Za-z0-9_|./-]+>")
@@ -121,6 +124,51 @@ def params_suffix(params: Mapping[str, str]) -> str:
     return "".join(f" --params {quote(f'{k}={params[k]}')}" for k in sorted(params))
 
 
+def _measured_by_default(plan: SplitPlan, card: RunCard) -> list[str]:
+    """The subsets ``eval measure --run R`` reads when none is named: the clean eval subsets
+    of ``vcp.measure.measure.default_subsets`` (receipts aside: they need the disk)."""
+    try:
+        return default_subsets(plan, card, unseal=False)
+    except VcpError:  # trained_on names a subset the plan lacks; measure fails on it as well
+        return [s for s in eval_subsets(plan, "eval") if s not in card.trained_on]
+
+
+def predictions_command(inputs: GateInputs, card: RunCard, subset: str) -> str:
+    """What writes ``card``'s predictions on ``subset``: ``fuse build`` for a fused run (``eval
+    ingest`` refuses one with ``fusion_run:``), ``eval ingest`` into the existing run otherwise."""
+    if card.source.framework != FUSE_FRAMEWORK:
+        return ingest_command(inputs, card.run_id, subset, existing=True)
+    record = inputs.fuse_records.get(card.run_id)
+    recipe = quote(record.recipe_id) if record is not None else "<recipe-id>"
+    command = (
+        f"vcp fuse build --dataset {quote(inputs.dataset)} --recipe {recipe} "
+        f"--run {quote(card.run_id)} --subsets {quote(subset)}"
+    )
+    return with_plugins(command, inputs)
+
+
+def measure_or_ingest(
+    inputs: GateInputs,
+    card: RunCard | None,
+    item: Item,
+) -> Item:
+    """``item`` (an ``eval measure`` of ``card``'s run), unless the run has no predictions on a
+    subset that measure reads -- ``measure`` refuses then, so the predictions come first."""
+    plan = inputs.plan
+    if card is None or plan is None:
+        return item
+    lacking = [s for s in _measured_by_default(plan, card) if s not in card.predictions]
+    if not lacking:
+        return item
+    return Item(
+        item.step,
+        item.subject,
+        predictions_command(inputs, card, lacking[0]),
+        f"{card.run_id} has no predictions on {', '.join(lacking)}, which eval measure reads; "
+        "add them first.",
+    )
+
+
 def _anchor_item(inputs: GateInputs, readings: list[Reading]) -> Item | None:
     """The anchor step, unless some reading is already anchored."""
     plan = inputs.plan
@@ -152,15 +200,14 @@ def baseline_items(inputs: GateInputs) -> list[Item]:
         item = _anchor_item(inputs, readings)
         return [item] if item is not None else []
     if inputs.runs:
-        run = inputs.runs[0].run_id
-        return [
-            Item(
-                "baseline",
-                run,
-                with_plugins(f"vcp eval measure --run {quote(run)}", inputs),
-                "The first run that gets measured becomes the baseline every claim is compared to.",
-            )
-        ]
+        card = inputs.runs[0]
+        measure = Item(
+            "baseline",
+            card.run_id,
+            with_plugins(f"vcp eval measure --run {quote(card.run_id)}", inputs),
+            "The first run that gets measured becomes the baseline every claim is compared to.",
+        )
+        return [measure_or_ingest(inputs, card, measure)]
     evals = ", ".join(eval_subsets(plan, "eval"))
     return [
         Item(
@@ -262,60 +309,4 @@ def claim_items(inputs: GateInputs) -> list[Item]:
             preregister_command(inputs, baseline, metric, PLACEHOLDER_CANDIDATE),
             "Write the next claim first, then train or measure the candidate.",
         )
-    ]
-
-
-def _unmeasured(inputs: GateInputs, pr: PreRegistration, run: str) -> list[str]:
-    """The claimed subsets on which ``run`` has no reading for the claim's metric and params
-    (``measured_subsets`` asks it of the candidate; asked here of either side)."""
-    side = pr.model_copy(update={"candidate_run": run})
-    done = measured_subsets(inputs.readings, side, inputs.prereg_params[pr.prereg_id])
-    return [s for s in pr.subsets if s not in done]
-
-
-def _judge_item(inputs: GateInputs, pr: PreRegistration) -> Item:
-    """The claim's next step: both runs measured on every claimed subset -- the baseline first,
-    since ``eval judge`` without its readings appends a permanent FAIL (``missing_readings``)
-    -- then the judgement."""
-    candidate = pr.candidate_run
-    known = {c.run_id for c in inputs.runs} | {r.run_id for r in inputs.readings.rows}
-    if candidate not in known:
-        return Item(
-            "judge",
-            pr.prereg_id,
-            ingest_command(inputs, candidate),
-            f"The claim's run ({candidate}) has no run card on this plan and no readings yet.",
-        )
-    for run, role in ((pr.baseline_run, "baseline"), (candidate, "candidate")):
-        missing = _unmeasured(inputs, pr, run)
-        if not missing:
-            continue
-        why = f"Measure the {role} on the claimed subsets still missing: {', '.join(missing)}"
-        if role == "baseline":
-            why += "; judging without them appends a permanent FAIL (missing_readings)"
-        return Item(
-            "judge",
-            pr.prereg_id,
-            with_plugins(
-                f"vcp eval measure --run {quote(run)} --metrics {quote(pr.metric)}", inputs
-            ),
-            why + ".",
-        )
-    return Item(
-        "judge",
-        pr.prereg_id,
-        with_plugins(
-            f"vcp eval judge --dataset {quote(inputs.dataset)} --prereg {quote(pr.prereg_id)}",
-            inputs,
-        ),
-        "The candidate has a reading on every claimed subset.",
-    )
-
-
-def judge_items(inputs: GateInputs) -> list[Item]:
-    """Gate 4, first half: one step per claim that has no judgement yet."""
-    if inputs.plan is None:
-        return []
-    return [
-        _judge_item(inputs, pr) for pr in inputs.preregs if pr.prereg_id not in inputs.judgements
     ]

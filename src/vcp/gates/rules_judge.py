@@ -8,6 +8,7 @@ Every rule is a pure function of ``GateInputs``: nothing is read from disk here.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import Literal
 
 from vcp.gates.inputs import GateInputs
 from vcp.gates.model import Item
@@ -21,19 +22,34 @@ from vcp.gates.rules_eval import (
 from vcp.measure.judge import _latest
 from vcp.measure.schema import Judgement, PreRegistration, RunCard
 
+Freshness = Literal["fresh", "stale", "unchecked"]
 
-def stale_judgement(inputs: GateInputs, j: Judgement) -> bool:
-    """Whether ``submit stage`` would refuse to admit on ``j`` with ``stale_judgement:``
-    (mirrors ``vcp.submit.gate._assert_fresh``, which loads each run card itself): a reading
-    it cites is gone, or was taken on predictions the run's card no longer holds."""
+
+def judgement_freshness(inputs: GateInputs, j: Judgement) -> Freshness:
+    """What ``vcp.submit.gate._assert_fresh`` would find in the readings ``j`` cites, as far as
+    ``next`` can check it (``_assert_fresh`` loads each reading's run card itself; ``next``
+    holds the cards of plan P).
+
+    ``stale`` -- ``submit stage`` refuses with ``stale_judgement:``: a cited reading is not in
+    the readings ledger, or its run's card, on the reading's own plan, holds other predictions
+    (or none) for the reading's subset now. ``unchecked`` -- a reading's run has no card here on
+    that plan (gone, unreadable, or another plan than P): nothing to compare with, so not
+    stale, and ``eval judge`` and ``submit stage`` would both fail loading the card. It wins
+    over ``stale``: re-judging cannot get past the missing card."""
     cards = {c.run_id: c for c in inputs.runs}
+    found: Freshness = "fresh"
     for rid in j.reading_ids:
         r = inputs.readings.by_id.get(rid)
-        card = cards.get(r.run_id) if r is not None else None
-        entry = card.predictions.get(r.subset) if card is not None and r is not None else None
-        if entry is None or r is None or entry.sha256 != r.prediction_sha:
-            return True
-    return False
+        if r is None:
+            found = "stale"
+            continue
+        card = cards.get(r.run_id)
+        if card is None or card.plan_id != r.plan_id:
+            return "unchecked"
+        entry = card.predictions.get(r.subset)
+        if entry is None or entry.sha256 != r.prediction_sha:
+            found = "stale"
+    return found
 
 
 def _fresh(
@@ -107,8 +123,8 @@ def _judge_item(inputs: GateInputs, pr: PreRegistration, *, stale: bool) -> Item
 
 
 def judge_items(inputs: GateInputs) -> list[Item]:
-    """Gate 4, first half: one step per claim that has no judgement yet, or whose PASS no
-    longer matches the runs' predictions."""
+    """Gate 4, first half: one step per claim of plan P that has no judgement yet, or whose
+    PASS no longer matches the runs' predictions (``judgement_freshness`` says ``stale``)."""
     if inputs.plan is None:
         return []
     items: list[Item] = []
@@ -116,6 +132,6 @@ def judge_items(inputs: GateInputs) -> list[Item]:
         j = inputs.judgements.get(pr.prereg_id)
         if j is None:
             items.append(_judge_item(inputs, pr, stale=False))
-        elif j.verdict == "PASS" and stale_judgement(inputs, j):
+        elif j.verdict == "PASS" and judgement_freshness(inputs, j) == "stale":
             items.append(_judge_item(inputs, pr, stale=True))
     return items

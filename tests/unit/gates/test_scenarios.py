@@ -12,6 +12,7 @@ from .accepted import refusals
 from .builders import (
     LATER,
     TS,
+    add_plan,
     fuse_ablate,
     inputs_for,
     replace_predictions,
@@ -191,6 +192,39 @@ def test_a_fused_upload_whose_members_lack_the_sealed_subset_ingests_a_member_fi
     for item in report.items:
         assert "fuse build" not in item.command
         assert refusals(item.command, inputs) == [], item.command
+
+
+def test_a_pass_on_the_plan_before_a_new_split_neither_loops_nor_counts(roots):
+    """The re-review's probe A: a PASS on fixed-v1, then plan v2 with the test profile on v2.
+    `next` used to call the PASS stale and ask for `eval judge` again, forever."""
+    paths = _contest(roots)
+    _passed(roots, paths)
+    add_plan(paths, "v2")
+    write_profile(roots, TEST, eval_dataset="demo", plan_id="v2")
+    _, report = _next(roots, test=TEST)
+    assert report.plan == "v2"
+    assert report.next.step == "baseline"
+    assert "--plan v2 " in report.next.command
+    assert not [i for i in report.items if i.step in ("judge", "stage")]
+    assert {g.gate: g.state for g in report.gates}[4] == "not_yet"
+    write_run(roots, "base2", plan_id="v2")
+    reading = write_reading(paths, "base2", "valA", plan_id="v2")
+    write_reading(paths, "base2", "valB", plan_id="v2")
+    set_anchor(
+        paths,
+        anchor_key("v2", "valA", "accuracy", params_key({})),
+        Anchor(
+            run_id="base2",
+            reading_id=reading.reading_id,
+            value=reading.value,
+            tolerance=0.01,
+            set_at=TS,
+        ),
+    )
+    _, report = _next(roots, test=TEST)
+    assert report.next.step == "claim"
+    assert report.next.subject == "demo"
+    assert "--baseline-run base2 " in report.next.command
 
 
 def test_a_pass_whose_predictions_were_replaced_is_judged_again_not_staged(roots):

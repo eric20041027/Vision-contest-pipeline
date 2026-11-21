@@ -45,9 +45,11 @@ class GateInputs:
     unreadable_runs: int
     readings: ReadingsLedger  # the whole dataset ledger
     anchors: Mapping[str, Anchor]
+    # the claims of plan P: every claim but those whose latest judgement cites readings, all of
+    # them on another plan (``_off_plan``)
     preregs: tuple[PreRegistration, ...]
-    prereg_params: Mapping[str, str]  # prereg_id -> params key
-    judgements: Mapping[str, Judgement]
+    prereg_params: Mapping[str, str]  # prereg_id -> params key, for every claim
+    judgements: Mapping[str, Judgement]  # the latest judgement of each claim in ``preregs``
     test: TestSide | None
     unreadable_profiles: int
     plugins: tuple[str, ...]
@@ -185,6 +187,24 @@ def _has_groups(path: Path) -> bool:
     return isinstance(data, dict) and len(data) > 0
 
 
+def _off_plan(
+    plan: SplitPlan | None, judgements: Mapping[str, Judgement], readings: ReadingsLedger
+) -> set[str]:
+    """The claims that belong to another plan than P: their latest judgement cites readings,
+    and every one the ledger holds was taken on another plan (``eval judge`` refuses readings
+    of two plans, ``vcp.measure.judge._assert_one_plan``). A claim never judged, or judged on
+    no reading the ledger holds, says nothing about its plan and stays."""
+    if plan is None:
+        return set()
+    out: set[str] = set()
+    for prereg_id, j in judgements.items():
+        cited = (readings.by_id.get(rid) for rid in j.reading_ids)
+        plans = {r.plan_id for r in cited if r is not None}
+        if plans and plan.plan_id not in plans:
+            out.add(prereg_id)
+    return out
+
+
 def _sorted_preregs(paths: DatasetPaths) -> tuple[PreRegistration, ...]:
     keyed = [
         (prereg_time(paths, pid) is None, prereg_time(paths, pid) or "", pid)
@@ -219,6 +239,9 @@ def load_inputs(
     )
     loaded = tuple(load_plugins(list(plugins)))
     preregs = _sorted_preregs(paths)
+    readings = ReadingsLedger(paths.measure_dir / READINGS_LEDGER)
+    judgements = latest_judgements(paths)
+    off = _off_plan(plan, judgements, readings)
     audit_dir = paths.cache_dir / "audit"
     return GateInputs(
         dataset=paths.name,
@@ -227,14 +250,14 @@ def load_inputs(
         plan=plan,
         runs=runs,
         unreadable_runs=len(bad_runs),
-        readings=ReadingsLedger(paths.measure_dir / READINGS_LEDGER),
+        readings=readings,
         anchors=load_anchors(paths),
-        preregs=preregs,
-        prereg_params={
+        preregs=tuple(pr for pr in preregs if pr.prereg_id not in off),
+        prereg_params={  # every claim, so an unknown metric fails as it did before
             pr.prereg_id: _params_key(pr.metric, pr.params, f"claim {pr.prereg_id!r}")
             for pr in preregs
         },
-        judgements=latest_judgements(paths),
+        judgements={k: j for k, j in judgements.items() if k not in off},
         test=_test_side(paths, *picked) if picked else None,
         unreadable_profiles=unreadable_profiles,
         plugins=loaded,

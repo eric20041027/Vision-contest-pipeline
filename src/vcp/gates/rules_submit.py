@@ -11,7 +11,7 @@ from vcp.core.time import parse_stamp
 from vcp.gates.inputs import GateInputs
 from vcp.gates.model import Item, TestSide
 from vcp.gates.rules_eval import eval_subsets, quote, split_command
-from vcp.gates.rules_judge import stale_judgement
+from vcp.gates.rules_judge import judgement_freshness
 from vcp.measure.schema import Judgement, PreRegistration
 from vcp.submit.ledger import SubmissionLedger
 from vcp.submit.schema import PlatformProfile
@@ -54,7 +54,8 @@ def admitting(inputs: GateInputs, run: str) -> list[Judgement] | None:
     """The PASS judgements ``submit stage`` would admit ``run`` on, or None when it would refuse
     (mirrors ``vcp.submit.gate.admit``, which loads the claims and the fuse record itself): the
     newest PASS naming the run; for a fusion, one PASS per member whose claim's component is
-    that member (``member_not_admitted`` otherwise)."""
+    that member (``member_not_admitted`` otherwise). ``inputs.judgements`` holds only the claims
+    of plan P; a run on P is judged on readings of P, so none that ``admit`` uses is missing."""
     passing = [
         j for j in inputs.judgements.values() if j.candidate_run == run and j.verdict == "PASS"
     ]
@@ -136,8 +137,10 @@ def _to_stage(inputs: GateInputs, test: TestSide) -> list[tuple[PreRegistration,
         used = admitting(inputs, run)
         if run in staged or run in {r for _, r in out} or used is None:
             continue
-        if any(stale_judgement(inputs, j) for j in used):
-            continue  # `submit stage` refuses with stale_judgement:; the judge step re-judges
+        # `submit stage` refuses a stale PASS (stale_judgement:; the judge step re-judges it)
+        # and fails loading a card that is not there (an unchecked one)
+        if any(judgement_freshness(inputs, j) != "fresh" for j in used):
+            continue
         out.append((pr, run))
     return out
 

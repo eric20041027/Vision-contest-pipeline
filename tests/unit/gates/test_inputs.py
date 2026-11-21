@@ -9,13 +9,16 @@ from vcp.core.errors import ValidationFailed
 from vcp.gates.inputs import load_inputs
 
 from .builders import (
+    LATER,
     add_plan,
     inputs_for,
     paths_of,
     write_audit,
     write_dataset,
+    write_judgement,
     write_prereg,
     write_profile,
+    write_reading,
     write_run,
 )
 
@@ -55,6 +58,29 @@ def test_the_test_profile_picks_the_plan(roots):
     add_plan(paths, "fixed-v2")
     write_profile(roots, "demo-test", eval_dataset="demo", plan_id="fixed-v2")
     assert inputs_for(roots).plan.plan_id == "fixed-v2"
+
+
+def test_claims_judged_on_another_plan_are_left_out(roots):
+    """A judgement's readings say which plan its claim belongs to (`eval judge` refuses readings
+    of two plans); a claim with no judgement, or one citing no reading, stays."""
+    paths = write_dataset(roots)
+    for run in ("baseline", "candidate"):
+        write_run(roots, run)
+    write_prereg(paths, "p1", baseline="baseline", candidate="candidate")
+    for run in ("baseline", "candidate"):
+        for s in ("valA", "valB"):
+            write_reading(paths, run, s, ts=LATER)
+    write_judgement(paths, "p1", "PASS")
+    write_prereg(paths, "p2", baseline="baseline", candidate="other")
+    write_prereg(paths, "p3", baseline="nobody", candidate="other")
+    write_judgement(paths, "p3", "FAIL")  # missing_readings: it cites none
+    add_plan(paths, "v2")
+    on_v1 = inputs_for(roots, plan_id="fixed-v1")
+    assert [pr.prereg_id for pr in on_v1.preregs] == ["p1", "p2", "p3"]
+    assert set(on_v1.judgements) == {"p1", "p3"}
+    on_v2 = inputs_for(roots, plan_id="v2")
+    assert [pr.prereg_id for pr in on_v2.preregs] == ["p2", "p3"]
+    assert set(on_v2.judgements) == {"p3"}
 
 
 def test_a_plan_that_disagrees_with_the_test_profile_fails(roots):

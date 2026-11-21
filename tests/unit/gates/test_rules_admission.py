@@ -5,9 +5,11 @@ from __future__ import annotations
 from dataclasses import replace
 
 from vcp.core.time import parse_stamp
-from vcp.gates.rules_eval import ingest_command
+from vcp.gates.report import build_report
+from vcp.gates.rules_eval import claim_items, ingest_command
 from vcp.gates.rules_judge import judge_items
 from vcp.gates.rules_submit import stage_items
+from vcp.measure.runs import run_dir
 
 from .builders import (
     LATER,
@@ -162,6 +164,65 @@ def test_a_pass_on_replaced_predictions_is_measured_and_judged_again(roots):
     (item,) = judge_items(inputs_for(roots))
     assert item.command == "vcp eval judge --dataset demo --prereg p1"
     assert stage_items(inputs_for(roots)) == []  # the old PASS still cites the old reading
+
+
+def _passed_then_new_plan(roots, *, baseline_on_v2: bool = False):
+    """p1 judged PASS on fixed-v1, then plan v2 with the test profile on it (what `next`
+    suggests on a plan without a sealed subset); ``baseline_on_v2``: a run measured on v2."""
+    paths, _ = _passed(roots)
+    add_plan(paths, "v2")
+    write_profile(roots, "demo-test", eval_dataset="demo", plan_id="v2")
+    if baseline_on_v2:
+        write_run(roots, "base2", plan_id="v2")
+        for s in ("valA", "valB"):
+            write_reading(paths, "base2", s, plan_id="v2")
+    return paths
+
+
+def test_a_pass_on_another_plan_is_not_called_stale(roots):
+    """`eval judge` would only append another PASS on the same readings, stale again on the
+    next `next`: a loop of permanent rows."""
+    _passed_then_new_plan(roots)
+    inputs = inputs_for(roots)
+    assert inputs.plan.plan_id == "v2"
+    items = build_report(inputs).items
+    assert not [i for i in items if "replaced predictions" in i.why]
+    assert not [i for i in items if "--prereg p1" in f"{i.command} {i.then}"]
+
+
+def test_a_pass_on_another_plan_does_not_count_for_this_plan(roots):
+    _passed_then_new_plan(roots, baseline_on_v2=True)
+    inputs = inputs_for(roots)
+    (item,) = claim_items(inputs)
+    assert item.subject == "demo"
+    assert "--baseline-run base2 " in item.command
+    assert not [i for i in stage_items(inputs) if i.subject == "candidate"]
+    gates = {g.gate: g.state for g in build_report(inputs).gates}
+    assert gates[4] == "not_yet"  # no claim belongs to v2 yet
+
+
+def test_a_pass_whose_predictions_were_replaced_is_still_stale(roots):
+    """The same-plan case stays stale, with another plan beside it."""
+    paths, _ = _passed(roots)
+    add_plan(paths, "v2")
+    replace_predictions(roots, "candidate", "valA")
+    write_reading(paths, "candidate", "valA", ts="2026-11-05T00:00:00.000Z")
+    inputs = inputs_for(roots)
+    assert inputs.plan.plan_id == "fixed-v1"
+    (item,) = judge_items(inputs)
+    assert item.command == "vcp eval judge --dataset demo --prereg p1"
+    assert "replaced predictions" in item.why
+    assert stage_items(inputs) == []
+
+
+def test_a_pass_whose_run_card_is_gone_is_neither_judged_again_nor_staged(roots):
+    """Nothing to compare the reading with: not stale, so no re-judge (`eval judge` cannot load
+    the card either); and `submit stage` fails loading it, so no stage."""
+    _passed(roots)
+    (run_dir(roots.data, "baseline") / "run.yaml").unlink()
+    inputs = inputs_for(roots)
+    assert judge_items(inputs) == []
+    assert stage_items(inputs) == []
 
 
 def test_a_judged_claim_needs_no_judging(roots):

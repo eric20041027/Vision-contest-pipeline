@@ -1,8 +1,10 @@
-"""The records vcp 0.18.0 wrote still load as written (W4 plan, task 1).
+"""The records 0.18.0 wrote still load (W4 plan, task 1; design spec §9 item 3).
 
-The fixtures are in ``tests/compat_v0180.py``; later tasks reuse them to show that the readers
-accept the old names next to the new ones. That file holds literals only, so the models that read
-the records are named here.
+The fixtures are literals in ``tests/compat_v0180.py``, which the rename leaves as they are. Every
+test here holds on both sides of the rename and spells no old name: the version key a record was
+written with is read from the record, the key the code dumps it under from the model, a record's
+other values from the fixture text, and the other spelling of a name from the legacy table. Nothing
+here writes an old record back.
 """
 
 from __future__ import annotations
@@ -11,6 +13,7 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
 from pydantic import BaseModel, ValidationError
 
 from compat_v0180 import (
@@ -27,14 +30,17 @@ from compat_v0180 import (
     STAGE_JSON_0180,
     UPLOADED_ROW_0180,
 )
+from legacy_names import VERSION_KEYS, as_written, version_field, written_version_key
 from vcp.artifact.authorization import AuthorizationDoc
 from vcp.artifact.schema import ArtifactManifest, SpecRecord
 from vcp.backup.schema import Manifest
+from vcp.code.roots import twin_name
 from vcp.code.schema import TraceDoc
+from vcp.core.legacy import ROOT_LABEL_TWINS
 from vcp.data.access.schema import AccessReceipt
 from vcp.data.source_audit import SourceAudit
 from vcp.fuse.schema import FuseRecord
-from vcp.measure.runs import load_run
+from vcp.measure.runs import is_fused, load_run
 from vcp.submit.schema import LedgerRow, Staged
 from vcp.train.schema import EnvSnapshot
 
@@ -51,6 +57,10 @@ VERSIONED_0180: dict[str, tuple[type[BaseModel], str]] = {
     "STAGE_JSON_0180": (Staged, STAGE_JSON_0180),
 }
 
+# New names are spelled out (the rename leaves them as they are).
+NEW_VERSION_KEY = "mlverify_version"
+NEW_LABEL = "dist-mlverify"
+
 
 @pytest.mark.parametrize("name", sorted(VERSIONED_0180))
 def test_versioned_records_load_as_written(name: str) -> None:
@@ -60,15 +70,19 @@ def test_versioned_records_load_as_written(name: str) -> None:
 
     # Act: a JSONL row is one line; every other record is a whole document
     loaded = model.model_validate(written)
+    dump = loaded.model_dump(mode="json", by_alias=True)  # ``by_alias`` for the backup ``for``
 
-    # Assert: reading and dumping it again changes nothing (``by_alias`` for the backup ``for``)
-    assert loaded.model_dump(mode="json", by_alias=True) == written
-    assert "vcp_version" in written
+    # Assert: 0.18.0 wrote the old version key, and a dump differs from the record in nothing but
+    # the name of that key (none before the rename); the dump reads back as the same record
+    assert written_version_key(written) != NEW_VERSION_KEY
+    assert as_written(dump, model, written) == written
+    assert model.model_validate(dump) == loaded
     assert model.model_validate_json(text) == loaded
 
 
 def _renamed(written: dict[str, object]) -> dict[str, object]:
-    return {("mlverify_version" if k == "vcp_version" else k): v for k, v in written.items()}
+    old = written_version_key(written)
+    return {(NEW_VERSION_KEY if k == old else k): v for k, v in written.items()}
 
 
 @pytest.mark.parametrize("name", sorted(VERSIONED_0180))
@@ -76,12 +90,15 @@ def test_versioned_records_load_under_the_new_name(name: str) -> None:
     # Arrange
     model, text = VERSIONED_0180[name]
     written = json.loads(text)
+    renamed = _renamed(written)
+    assert renamed != written
 
     # Act
-    loaded = model.model_validate(_renamed(written))
+    loaded = model.model_validate(renamed)
 
     # Assert
-    assert loaded.model_dump(mode="json")["vcp_version"] == written["vcp_version"]
+    version = written[written_version_key(written)]
+    assert loaded.model_dump(mode="json")[version_field(model)] == version
 
 
 @pytest.mark.parametrize("name", sorted(VERSIONED_0180))
@@ -89,7 +106,8 @@ def test_versioned_records_with_both_names_are_refused(name: str) -> None:
     # Arrange
     model, text = VERSIONED_0180[name]
     written = json.loads(text)
-    both = {**written, "mlverify_version": written["vcp_version"]}
+    both = {**written, NEW_VERSION_KEY: written[written_version_key(written)]}
+    assert len(both) == len(written) + 1
 
     # Act
     with pytest.raises(ValidationError) as excinfo:
@@ -103,7 +121,8 @@ def test_versioned_records_with_both_names_are_refused(name: str) -> None:
 def test_versioned_records_with_no_version_are_refused(name: str) -> None:
     # Arrange
     model, text = VERSIONED_0180[name]
-    written = {k: v for k, v in json.loads(text).items() if k != "vcp_version"}
+    written = {k: v for k, v in json.loads(text).items() if k not in VERSION_KEYS}
+    assert len(written) == len(json.loads(text)) - 1
 
     # Act
     with pytest.raises(ValidationError) as excinfo:
@@ -122,9 +141,11 @@ def test_fused_run_card_loads(tmp_path: Path) -> None:
     # Act
     card = load_run(tmp_path, "fused1")
 
-    # Assert
-    assert card.source.framework == "vcp.fuse"
+    # Assert: the framework as 0.18.0 wrote it, read as a fused run, and the card left as it was
+    assert card.source.framework == yaml.safe_load(FUSED_RUN_YAML_0180)["source"]["framework"]
+    assert is_fused(card)
     assert card.predictions["valA"].format_in == "fuse:wbf"
+    assert (card_dir / "run.yaml").read_bytes() == FUSED_RUN_YAML_0180.encode("utf-8")
 
 
 def test_uploaded_row_loads() -> None:
@@ -134,15 +155,20 @@ def test_uploaded_row_loads() -> None:
     # Act
     row = LedgerRow.model_validate_json(UPLOADED_ROW_0180)
 
-    # Assert
+    # Assert: the source as 0.18.0 wrote it
     assert row.event == "uploaded"
-    assert row.source == "vcp"
+    assert row.source == json.loads(UPLOADED_ROW_0180)["source"]
 
 
 def test_authorization_loads() -> None:
     # Act
     doc = AuthorizationDoc.model_validate_json(AUTHORIZATION_0180)
 
-    # Assert
-    assert any(name.endswith(".dist-vcp") for name in doc.claims)
+    # Assert: one claim names the editable root by the label 0.18.0 gave it, and the reader
+    # matches that label to its other name
+    (claim,) = (name for name in doc.claims if twin_name(name) is not None)
+    assert claim.endswith(f".{ROOT_LABEL_TWINS[NEW_LABEL]}")
+    twin = twin_name(claim)
+    assert twin == claim.removesuffix(ROOT_LABEL_TWINS[NEW_LABEL]) + NEW_LABEL
+    assert twin_name(twin) == claim
     assert doc.model_dump(mode="json") == json.loads(AUTHORIZATION_0180)

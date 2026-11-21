@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from vcp.core.time import parse_stamp
 from vcp.gates.rules_eval import _ingest_command, judge_items
 from vcp.gates.rules_submit import stage_items
 
 from .builders import (
     inputs_for,
     write_dataset,
+    write_final,
     write_judgement,
     write_ledger_row,
     write_prereg,
@@ -116,6 +118,29 @@ def test_a_staged_candidate_needs_no_staging(roots):
     inputs = inputs_for(roots)
     write_ledger_row(paths_t, inputs.test.profile, "staged", "s1", eval_run="candidate")
     assert stage_items(inputs_for(roots)) == []
+
+
+def test_nothing_is_staged_while_the_ledger_is_locked(roots):
+    _, paths_t = _passed(roots)
+    profile = inputs_for(roots).test.profile
+    write_ledger_row(paths_t, profile, "staged", "s0", eval_run="baseline", kind="baseline")
+    write_ledger_row(paths_t, profile, "uploaded", "s0")
+    write_final(paths_t, profile, ["s0"])
+    assert stage_items(inputs_for(roots)) == []
+
+
+def test_nothing_is_staged_past_the_deadline(roots):
+    _passed(roots, deadline="2026-11-10T00:00:00Z")
+    before = replace(inputs_for(roots), now="2026-11-09T12:00:00.000Z")
+    assert len(stage_items(before)) == 1
+    after = replace(inputs_for(roots), now="2026-11-10T12:00:00.000Z")
+    assert stage_items(after) == []
+
+
+def test_load_inputs_stamps_the_time_it_read_the_records(roots):
+    write_dataset(roots)
+    now = inputs_for(roots).now
+    assert parse_stamp(now) > parse_stamp("2026-01-01T00:00:00Z")
 
 
 def test_kernel_submissions_ask_for_the_kernel(roots):

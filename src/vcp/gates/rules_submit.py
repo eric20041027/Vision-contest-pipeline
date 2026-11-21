@@ -13,6 +13,25 @@ from vcp.gates.inputs import GateInputs
 from vcp.gates.model import Item, TestSide
 from vcp.gates.rules_eval import eval_subsets, quote, with_plugins
 from vcp.measure.schema import PreRegistration
+from vcp.submit.ledger import SubmissionLedger
+from vcp.submit.schema import PlatformProfile
+
+
+def _past_deadline(inputs: GateInputs, profile: PlatformProfile) -> bool:
+    """Whether ``stage`` and ``upload`` would refuse with ``past_deadline:`` now (mirrors
+    ``vcp.submit.guards.assert_before_deadline``, which reads the clock itself)."""
+    deadline = profile.deadline
+    return deadline is not None and parse_stamp(inputs.now) >= parse_stamp(deadline)
+
+
+def _refused_while_locked(ledger: SubmissionLedger, submission_id: str | None) -> bool:
+    """Whether a locked ledger refuses this write (mirrors ``vcp.submit.guards.assert_unlocked``:
+    after ``final``, re-sending a chosen submission is let through)."""
+    if ledger.lock_state() is None:
+        return False
+    final = ledger.latest_final()
+    chosen = final.chosen if final is not None and final.chosen else []
+    return submission_id is None or submission_id not in chosen
 
 
 def _passed(inputs: GateInputs) -> list[PreRegistration]:
@@ -60,6 +79,8 @@ def stage_items(inputs: GateInputs) -> list[Item]:
                 "submit.yaml says ledger: shared, but no checkout has adopted it yet.",
             )
         ]
+    if _refused_while_locked(test.ledger, None) or _past_deadline(inputs, test.profile):
+        return []  # `submit stage` refuses with locked: / past_deadline:
     staged = {r.eval_run for r in test.ledger.of("staged")}
     items: list[Item] = []
     seen: set[str] = set()
@@ -96,11 +117,11 @@ def _ready(inputs: GateInputs) -> TestSide | None:
 def upload_items(inputs: GateInputs) -> list[Item]:
     """Gate 5: verify each staged submission, then send it."""
     test = _ready(inputs)
-    if test is None or test.ledger is None:
+    if test is None or test.ledger is None or _past_deadline(inputs, test.profile):
         return []
     items: list[Item] = []
     for sid in test.ledger.ids():
-        if test.ledger.uploads(sid):
+        if test.ledger.uploads(sid) or _refused_while_locked(test.ledger, sid):
             continue
         name, sub = quote(test.name), quote(sid)
         if test.profile.platform == "kaggle":
@@ -161,6 +182,11 @@ def _unsealed_items(inputs: GateInputs, test: TestSide) -> list[Item]:
     return items
 
 
+def _uploaded_since(ledger: SubmissionLedger, ts: str) -> bool:
+    """Whether any upload was recorded after ``ts`` (the latest final's)."""
+    return any(parse_stamp(r.ts) > parse_stamp(ts) for r in ledger.of("uploaded"))
+
+
 def final_items(inputs: GateInputs) -> list[Item]:
     """Gate 6: sealed readings, the final pick, then (best boards) the recorded selection."""
     test = _ready(inputs)
@@ -169,7 +195,19 @@ def final_items(inputs: GateInputs) -> list[Item]:
     ledger = test.ledger
     name = quote(test.name)
     final = ledger.latest_final()
-    if final is None:
+    lock = ledger.lock_state()
+    if final is None and lock is not None:
+        return [
+            Item(
+                "final",
+                test.name,
+                f'vcp submit unlock --dataset {name} --reason "<why>"',
+                f"The ledger is locked since {lock.ts} ({lock.reason}) without a final pick; "
+                "stage, upload and final are refused until it is unlocked.",
+            )
+        ]
+    redo = final is not None and lock is None and _uploaded_since(ledger, final.ts)
+    if final is None or redo:
         if not any(ledger.uploads(sid) for sid in ledger.ids()):
             return []
         items = _unsealed_items(inputs, test)

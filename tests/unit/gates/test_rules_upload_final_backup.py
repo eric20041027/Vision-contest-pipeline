@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from vcp.gates.rules_eval import judge_items, quote
@@ -70,6 +72,53 @@ def test_an_uploaded_submission_needs_no_upload(roots):
     _stage(roots, paths_t)
     _upload(roots, paths_t)
     assert upload_items(_inputs(roots)) == []
+
+
+def test_after_the_final_locks_the_ledger_nothing_is_uploaded(roots):
+    _, paths_t = _side(roots, platform="kaggle")
+    _stage(roots, paths_t)
+    _upload(roots, paths_t)
+    _final(roots, paths_t)
+    _stage(roots, paths_t, sid="s2")  # staged before the lock in real life; never sent
+    assert upload_items(_inputs(roots)) == []
+
+
+def test_a_lock_without_a_final_asks_to_unlock(roots):
+    _, paths_t = _side(roots)
+    _stage(roots, paths_t)
+    write_ledger_row(paths_t, _profile_of(roots), "lock", None, reason="holiday")
+    assert upload_items(_inputs(roots)) == []
+    (item,) = final_items(_inputs(roots))
+    assert item.command == 'vcp submit unlock --dataset demo-test --reason "<why>"'
+    assert "holiday" in item.why
+
+
+def test_past_the_deadline_nothing_is_uploaded(roots):
+    _, paths_t = _side(roots, platform="kaggle", deadline="2026-11-10T00:00:00Z")
+    _stage(roots, paths_t)
+    before = replace(_inputs(roots), now="2026-11-09T23:59:59.000Z")
+    assert len(upload_items(before)) == 1
+    after = replace(_inputs(roots), now="2026-11-10T00:00:00.000Z")
+    assert upload_items(after) == []
+
+
+def test_uploads_after_an_unlock_ask_for_the_final_again(roots):
+    paths, paths_t = _side(roots)
+    write_run(roots, "cand", predictions=("valA", "valB", "holdout"))
+    write_reading(paths, "cand", "holdout")
+    _stage(roots, paths_t, eval_run="cand")
+    _upload(roots, paths_t)
+    _final(roots, paths_t)
+    profile = _profile_of(roots)
+    write_ledger_row(paths_t, profile, "unlock", None, ts="2026-11-03T00:00:00.000Z")
+    assert final_items(_inputs(roots)) == []  # unlocked, but nothing new went up
+    write_ledger_row(
+        paths_t, profile, "staged", "s2", eval_run="cand", ts="2026-11-03T00:00:00.000Z"
+    )
+    write_ledger_row(paths_t, profile, "uploaded", "s2", ts="2026-11-04T00:00:00.000Z")
+    (item,) = final_items(_inputs(roots))
+    assert item.step == "final"
+    assert item.command.startswith("vcp submit final --dataset demo-test")
 
 
 def test_final_first_needs_a_sealed_reading(roots):

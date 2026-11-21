@@ -14,6 +14,7 @@ from vcp.backup.ledger import BackupLedger
 from vcp.core.config import load_yaml_model
 from vcp.core.errors import ValidationFailed
 from vcp.core.paths import DatasetPaths
+from vcp.core.time import stamp
 from vcp.data.schema import DatasetCard
 from vcp.data.split import SplitPlan, load_plan
 from vcp.gates.model import TestSide
@@ -48,6 +49,7 @@ class GateInputs:
     test: TestSide | None
     unreadable_profiles: int
     plugins: tuple[str, ...]
+    now: str  # when the records were read (a stamp); the rules compare deadlines with it
 
 
 def _scan_profiles(paths: DatasetPaths) -> tuple[dict[str, PlatformProfile], int]:
@@ -198,4 +200,5 @@ def load_inputs(
         test=_test_side(paths, *picked) if picked else None,
         unreadable_profiles=unreadable_profiles,
         plugins=loaded,
+        now=stamp(),
     )

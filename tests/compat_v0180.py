@@ -19,20 +19,10 @@ Values are synthetic but valid. The generator is not kept in the repository.
 version field, so it has no constant. Tests that write one of these to disk write bytes
 (``write_bytes``), never ``write_text``: on Windows ``write_text`` would turn every newline into
 CRLF.
+
+This file holds literals only and imports nothing, so the rename leaves it as it is: the models that
+read the records are named in ``tests/unit/test_compat_v0180.py``.
 """
-
-from __future__ import annotations
-
-from pydantic import BaseModel
-
-from vcp.artifact.schema import ArtifactManifest, SpecRecord
-from vcp.backup.schema import Manifest
-from vcp.code.schema import TraceDoc
-from vcp.data.access.schema import AccessReceipt
-from vcp.data.source_audit import SourceAudit
-from vcp.fuse.schema import FuseRecord
-from vcp.submit.schema import Staged
-from vcp.train.schema import EnvSnapshot
 
 # spec.json of an artifact (ArtifactWriter.create)
 ARTIFACT_SPEC_0180 = """\
@@ -546,16 +536,3 @@ AUTHORIZATION_0180 = """\
  "reason": "benchmark proved the training job"
 }
 """  # noqa: E501
-
-# the nine that carry vcp_version, each with the model that reads it
-VERSIONED_0180: dict[str, tuple[type[BaseModel], str]] = {
-    "ARTIFACT_MANIFEST_0180": (ArtifactManifest, ARTIFACT_MANIFEST_0180),
-    "ARTIFACT_SPEC_0180": (SpecRecord, ARTIFACT_SPEC_0180),
-    "BACKUP_MANIFEST_0180": (Manifest, BACKUP_MANIFEST_0180),
-    "ACCESS_RECEIPT_0180": (AccessReceipt, ACCESS_RECEIPT_0180),
-    "FUSE_RECORD_0180": (FuseRecord, FUSE_RECORD_0180),
-    "CODE_TRACE_0180": (TraceDoc, CODE_TRACE_0180),
-    "SOURCE_AUDIT_0180": (SourceAudit, SOURCE_AUDIT_0180),
-    "ENV_SNAPSHOT_0180": (EnvSnapshot, ENV_SNAPSHOT_0180),
-    "STAGE_JSON_0180": (Staged, STAGE_JSON_0180),
-}

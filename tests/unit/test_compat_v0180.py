@@ -1,7 +1,8 @@
 """The records vcp 0.18.0 wrote still load as written (W4 plan, task 1).
 
 The fixtures are in ``tests/compat_v0180.py``; later tasks reuse them to show that the readers
-accept the old names next to the new ones.
+accept the old names next to the new ones. That file holds literals only, so the models that read
+the records are named here.
 """
 
 from __future__ import annotations
@@ -10,17 +11,45 @@ import json
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from compat_v0180 import (
+    ACCESS_RECEIPT_0180,
+    ARTIFACT_MANIFEST_0180,
+    ARTIFACT_SPEC_0180,
     AUTHORIZATION_0180,
+    BACKUP_MANIFEST_0180,
+    CODE_TRACE_0180,
+    ENV_SNAPSHOT_0180,
+    FUSE_RECORD_0180,
     FUSED_RUN_YAML_0180,
+    SOURCE_AUDIT_0180,
+    STAGE_JSON_0180,
     UPLOADED_ROW_0180,
-    VERSIONED_0180,
 )
 from vcp.artifact.authorization import AuthorizationDoc
+from vcp.artifact.schema import ArtifactManifest, SpecRecord
+from vcp.backup.schema import Manifest
+from vcp.code.schema import TraceDoc
+from vcp.data.access.schema import AccessReceipt
+from vcp.data.source_audit import SourceAudit
+from vcp.fuse.schema import FuseRecord
 from vcp.measure.runs import load_run
-from vcp.submit.schema import LedgerRow
+from vcp.submit.schema import LedgerRow, Staged
+from vcp.train.schema import EnvSnapshot
+
+# the nine records that carry a version field, each with the model that reads it
+VERSIONED_0180: dict[str, tuple[type[BaseModel], str]] = {
+    "ARTIFACT_MANIFEST_0180": (ArtifactManifest, ARTIFACT_MANIFEST_0180),
+    "ARTIFACT_SPEC_0180": (SpecRecord, ARTIFACT_SPEC_0180),
+    "BACKUP_MANIFEST_0180": (Manifest, BACKUP_MANIFEST_0180),
+    "ACCESS_RECEIPT_0180": (AccessReceipt, ACCESS_RECEIPT_0180),
+    "FUSE_RECORD_0180": (FuseRecord, FUSE_RECORD_0180),
+    "CODE_TRACE_0180": (TraceDoc, CODE_TRACE_0180),
+    "SOURCE_AUDIT_0180": (SourceAudit, SOURCE_AUDIT_0180),
+    "ENV_SNAPSHOT_0180": (EnvSnapshot, ENV_SNAPSHOT_0180),
+    "STAGE_JSON_0180": (Staged, STAGE_JSON_0180),
+}
 
 
 @pytest.mark.parametrize("name", sorted(VERSIONED_0180))

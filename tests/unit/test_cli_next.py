@@ -17,6 +17,7 @@ from gates.builders import (
     write_audit,
     write_backup_row,
     write_dataset,
+    write_final,
     write_judgement,
     write_ledger_row,
     write_prereg,
@@ -155,7 +156,7 @@ def test_nothing_pending_prints_the_all_ok_line(roots):
     profile = inputs_for(roots, test=TEST).test.profile
     write_ledger_row(paths_t, profile, "staged", "s1", eval_run="candidate")
     write_ledger_row(paths_t, profile, "uploaded", "s1")
-    write_ledger_row(paths_t, profile, "final", None, chosen=["s1"])
+    write_final(paths_t, profile, ["s1"])
     write_backup_row(paths_t, "manifest", "m1")
     write_backup_row(paths_t, "push", "m1")
     write_backup_row(paths_t, "verify", "m1")
@@ -228,7 +229,7 @@ def _locked(roots, board_rule: str = "last"):
     paths_t = write_profile(roots, TEST, eval_dataset="demo", board_rule=board_rule)
     profile = _staged(roots, paths_t)
     write_ledger_row(paths_t, profile, "uploaded", "s1")
-    write_ledger_row(paths_t, profile, "final", None, chosen=["s1"])
+    write_final(paths_t, profile, ["s1"])
     return paths_t
 
 

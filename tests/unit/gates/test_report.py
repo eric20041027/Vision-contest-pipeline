@@ -12,6 +12,7 @@ from .builders import (
     inputs_for,
     write_backup_row,
     write_dataset,
+    write_final,
     write_judgement,
     write_ledger_row,
     write_prereg,
@@ -89,7 +90,7 @@ def test_nothing_pending_means_every_gate_is_ok(roots):
     profile = inputs_for(roots, test=TEST).test.profile
     write_ledger_row(paths_t, profile, "staged", "s1", eval_run="candidate")
     write_ledger_row(paths_t, profile, "uploaded", "s1")
-    write_ledger_row(paths_t, profile, "final", None, chosen=["s1"])
+    write_final(paths_t, profile, ["s1"])
     write_backup_row(paths_t, "manifest", "m1")
     write_backup_row(paths_t, "push", "m1")
     write_backup_row(paths_t, "verify", "m1")

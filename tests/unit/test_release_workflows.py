@@ -51,9 +51,38 @@ def test_the_upload_action_is_pinned_to_a_commit() -> None:
     assert "with" not in upload
 
 
+def test_every_publish_action_is_pinned_to_a_commit() -> None:
+    for job in _workflow(PUBLISH)["jobs"].values():
+        for step in job["steps"]:
+            if "uses" in step:
+                assert re.search(r"@[0-9a-f]{40}$", step["uses"]), step["uses"]
+
+
+def test_publish_build_disables_the_uv_cache() -> None:
+    steps = _workflow(PUBLISH)["jobs"]["build"]["steps"]
+    (setup_uv,) = [step for step in steps if step.get("uses", "").startswith("astral-sh/setup-uv@")]
+    assert setup_uv["with"]["enable-cache"] is False
+
+
+def test_publish_jobs_have_timeouts() -> None:
+    jobs = _workflow(PUBLISH)["jobs"]
+    assert jobs["build"]["timeout-minutes"] == 20
+    assert jobs["publish"]["timeout-minutes"] == 10
+
+
+def test_publish_downloads_dist_into_the_upload_directory() -> None:
+    steps = _workflow(PUBLISH)["jobs"]["publish"]["steps"]
+    (download,) = [
+        step for step in steps if step.get("uses", "").startswith("actions/download-artifact@")
+    ]
+    assert download["with"]["name"] == "dist"
+    assert download["with"]["path"] == "dist/"
+
+
 def test_no_workflow_reads_a_secret() -> None:
-    for workflow in (CI, PUBLISH):
-        assert "secrets." not in workflow.read_text(encoding="utf-8"), workflow
+    for workflow in WORKFLOWS.glob("*.yml"):
+        text = workflow.read_text(encoding="utf-8")
+        assert "secrets." not in text and "secrets[" not in text, workflow
 
 
 def test_publish_refuses_before_the_rename_and_on_a_wrong_tag() -> None:

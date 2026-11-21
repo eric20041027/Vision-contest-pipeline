@@ -172,6 +172,27 @@ def test_a_verify_that_reported_drift_is_still_a_verify_item(roots):
     )
 
 
+def test_a_fused_upload_whose_members_lack_the_sealed_subset_ingests_a_member_first(roots):
+    """The re-review's probe: a fused eval run uploaded while its members had only valA and
+    valB. `fuse build --subsets holdout` refuses then; the members' holdout comes first."""
+    write_dataset(roots)
+    for m in ("a", "b"):
+        write_run(roots, m)
+    write_fused_run(roots, "ens", ["a", "b"])
+    paths_t = write_profile(roots, TEST, eval_dataset="demo")
+    side = inputs_for(roots, test=TEST).test.profile
+    write_ledger_row(paths_t, side, "staged", "s1", eval_run="fuse-ens")
+    write_ledger_row(paths_t, side, "uploaded", "s1")
+    inputs = inputs_for(roots, test=TEST)
+    report = build_report(inputs)
+    (final,) = [i for i in report.items if i.step == "final"]
+    assert final.command.startswith("vcp eval ingest --run a --dataset demo ")
+    assert "--subset holdout " in final.command
+    for item in report.items:
+        assert "fuse build" not in item.command
+        assert refusals(item.command, inputs) == [], item.command
+
+
 def test_a_pass_whose_predictions_were_replaced_is_judged_again_not_staged(roots):
     paths = _contest(roots)
     _passed(roots, paths)

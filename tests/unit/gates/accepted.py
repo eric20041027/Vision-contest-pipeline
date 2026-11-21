@@ -60,6 +60,22 @@ def _stage(opts: dict[str, str | bool], inputs: GateInputs) -> list[str]:
     return found
 
 
+def _fuse_build(opts: dict[str, str | bool], inputs: GateInputs) -> list[str]:
+    """``vcp.fuse.build.resolve_subsets``: every member needs predictions on every subset named
+    (``check_members`` before it: and a run card on the recipe's plan)."""
+    record = inputs.fuse_records.get(str(opts.get("--run")))
+    if record is None:
+        return []
+    cards = {c.run_id: c for c in inputs.runs}
+    subsets = str(opts.get("--subsets", "")).split(",")
+    return [
+        f"member {m.run} has no predictions for subset {s}"
+        for s in subsets
+        for m in record.members
+        if m.run not in cards or s not in cards[m.run].predictions
+    ]
+
+
 def _combinations(tokens: list[str], inputs: GateInputs) -> list[str]:
     """Combinations the real command refuses."""
     opts = _options(tokens)
@@ -67,6 +83,8 @@ def _combinations(tokens: list[str], inputs: GateInputs) -> list[str]:
     found: list[str] = []
     if what == "submit stage":
         found += _stage(opts, inputs)
+    if what == "fuse build":
+        found += _fuse_build(opts, inputs)
     if what == "submit init":
         if "--writer" not in opts:
             found.append("a file profile needs --writer")

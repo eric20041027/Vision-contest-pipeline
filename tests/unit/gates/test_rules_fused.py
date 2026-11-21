@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from vcp.fuse.build import record_path
 from vcp.gates.rules_eval import claim_items
+from vcp.gates.rules_final import final_items
 from vcp.gates.rules_judge import judge_items
 from vcp.gates.rules_submit import stage_items
 from vcp.measure.anchors import anchor_key, set_anchor
@@ -17,11 +18,14 @@ from .builders import (
     write_dataset,
     write_fused_run,
     write_judgement,
+    write_ledger_row,
     write_prereg,
     write_profile,
     write_reading,
     write_run,
 )
+
+TEST = "demo-test"
 
 
 def _members(roots):
@@ -128,6 +132,82 @@ def test_a_fused_run_missing_a_subset_is_built_there_not_ingested(roots):
     (item,) = judge_items(inputs_for(roots))
     assert item.command == (
         "vcp fuse build --dataset demo --recipe ens --run fuse-ens --subsets valB"
+    )
+
+
+def test_a_fused_candidate_whose_member_lacks_an_eval_subset_ingests_the_member_first(roots):
+    """`fuse build --subsets valB` refuses while a member has no valB (`member 'c' has no
+    predictions for subset 'valB'`), so the member's ingest comes first."""
+    paths = _members(roots)
+    write_run(roots, "c", predictions=("valA",))
+    write_fused_run(roots, "ens", ["a", "c"], subsets=("valA",))
+    write_prereg(paths, "p1", baseline="baseline", candidate="fuse-ens")
+    (item,) = judge_items(inputs_for(roots))
+    assert item.command == (
+        "vcp eval ingest --run c --dataset demo --plan fixed-v1 --subset valB "
+        "--format <format> --src <predictions>"
+    )
+    assert "Member c" in item.why and "valB" in item.why and "fuse build" in item.why
+
+
+def test_a_fused_run_whose_member_has_no_card_ingests_that_member(roots):
+    paths = _members(roots)
+    write_fused_run(roots, "ens", ["a", "ghost"], subsets=("valA",))
+    write_prereg(paths, "p1", baseline="baseline", candidate="fuse-ens")
+    (item,) = judge_items(inputs_for(roots))
+    assert item.command.startswith("vcp eval ingest --run ghost --dataset demo ")
+    assert "--subset valB " in item.command
+    assert item.command.endswith("--trained-on train")  # a new run names what it trained on
+
+
+def test_a_fused_member_of_a_fused_run_is_followed_down_to_its_own_members(roots):
+    """`eval ingest` refuses the fused member too (fusion_run:); its own members come first."""
+    paths = _members(roots)
+    write_run(roots, "c", predictions=("valA",))
+    write_fused_run(roots, "inner", ["a", "c"], subsets=("valA",))
+    write_fused_run(roots, "outer", ["fuse-inner", "b"], subsets=("valA",))
+    write_prereg(paths, "p1", baseline="baseline", candidate="fuse-outer")
+    (item,) = judge_items(inputs_for(roots))
+    assert item.command.startswith("vcp eval ingest --run c ")
+    assert "--subset valB " in item.command
+
+
+def _fused_upload(roots, with_holdout: tuple[str, ...]):
+    """Fused run ``fuse-ens`` of ``a`` and ``b`` built on valA and valB, staged as s1 and
+    uploaded; the members in ``with_holdout`` also have holdout predictions."""
+    write_dataset(roots)
+    for m in ("a", "b"):
+        extra = ("holdout",) if m in with_holdout else ()
+        write_run(roots, m, predictions=("valA", "valB", *extra))
+    write_fused_run(roots, "ens", ["a", "b"])
+    paths_t = write_profile(roots, TEST, eval_dataset="demo")
+    profile = inputs_for(roots, test=TEST).test.profile
+    write_ledger_row(paths_t, profile, "staged", "s1", eval_run="fuse-ens")
+    write_ledger_row(paths_t, profile, "uploaded", "s1")
+
+
+def test_a_fused_run_whose_member_lacks_the_subset_ingests_the_member_first(roots):
+    _fused_upload(roots, with_holdout=())
+    (item,) = final_items(inputs_for(roots, test=TEST))
+    assert item.command.startswith("vcp eval ingest --run a ")
+    assert "--subset holdout " in item.command
+    assert "fuse build" not in item.command
+    assert "--trained-on" not in item.command  # a keeps the trained_on on its card
+    assert "Member a" in item.why and "holdout" in item.why and "fuse build" in item.why
+
+
+def test_the_first_member_lacking_the_subset_in_member_order_is_ingested(roots):
+    _fused_upload(roots, with_holdout=("a",))
+    (item,) = final_items(inputs_for(roots, test=TEST))
+    assert item.command.startswith("vcp eval ingest --run b ")
+    assert "--subset holdout " in item.command
+
+
+def test_a_fused_run_whose_members_all_have_the_subset_is_rebuilt(roots):
+    _fused_upload(roots, with_holdout=("a", "b"))
+    (item,) = final_items(inputs_for(roots, test=TEST))
+    assert item.command == (
+        "vcp fuse build --dataset demo --recipe ens --run fuse-ens --subsets holdout"
     )
 
 

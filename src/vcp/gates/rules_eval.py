@@ -145,18 +145,47 @@ def _measured_by_default(plan: SplitPlan, card: RunCard) -> list[str]:
         return [s for s in eval_subsets(plan, "eval") if s not in card.trained_on]
 
 
-def predictions_command(inputs: GateInputs, card: RunCard, subset: str) -> str:
-    """What writes ``card``'s predictions on ``subset``: ``fuse build`` for a fused run (``eval
-    ingest`` refuses one with ``fusion_run:``), ``eval ingest`` into the existing run otherwise."""
+def predictions_command(inputs: GateInputs, card: RunCard, subset: str) -> tuple[str, str]:
+    """(command, note): what writes ``card``'s predictions on ``subset``. ``eval ingest`` into
+    the existing run; for a fused run (``eval ingest`` refuses one with ``fusion_run:``) ``fuse
+    build``, once every member has ``subset`` -- ``vcp.fuse.build.resolve_subsets`` refuses
+    otherwise, so the first member in recipe order without it is ingested first (a member with
+    no card on P is a new run; a fused member is followed down to its own members). ``note`` is
+    empty, or a sentence (with a leading space) naming that member and the build after it."""
+    return _predictions(inputs, card, subset, frozenset())
+
+
+def _member_note(member: str, run: str, lacks: str) -> str:
+    return (
+        f" Member {member} of {run} has {lacks}; add them there first, fuse build of {run} "
+        "comes after."
+    )
+
+
+def _predictions(
+    inputs: GateInputs, card: RunCard, subset: str, seen: frozenset[str]
+) -> tuple[str, str]:
     if card.source.framework != FUSE_FRAMEWORK:
-        return ingest_command(inputs, card.run_id, subset, existing=True)
+        return ingest_command(inputs, card.run_id, subset, existing=True), ""
     record = inputs.fuse_records.get(card.run_id)
+    if record is not None and card.run_id not in seen:
+        cards = {c.run_id: c for c in inputs.runs}
+        for m in record.members:
+            member = cards.get(m.run)
+            if member is None:  # `fuse build` fails to load it (check_members)
+                lacks = f"no run card on this plan and so no predictions on {subset}"
+                note = _member_note(m.run, card.run_id, lacks)
+                return ingest_command(inputs, m.run, subset), note
+            if subset not in member.predictions:
+                command, deeper = _predictions(inputs, member, subset, seen | {card.run_id})
+                lacks = f"no predictions on {subset} either"
+                return command, deeper + _member_note(m.run, card.run_id, lacks)
     recipe = quote(record.recipe_id) if record is not None else "<recipe-id>"
     command = (
         f"vcp fuse build --dataset {quote(inputs.dataset)} --recipe {recipe} "
         f"--run {quote(card.run_id)} --subsets {quote(subset)}"
     )
-    return with_plugins(command, inputs)
+    return with_plugins(command, inputs), ""
 
 
 def measure_or_ingest(
@@ -172,12 +201,13 @@ def measure_or_ingest(
     lacking = [s for s in _measured_by_default(plan, card) if s not in card.predictions]
     if not lacking:
         return item
+    command, note = predictions_command(inputs, card, lacking[0])
     return Item(
         item.step,
         item.subject,
-        predictions_command(inputs, card, lacking[0]),
+        command,
         f"{card.run_id} has no predictions on {', '.join(lacking)}, which eval measure reads; "
-        "add them first.",
+        f"add them first.{note}",
     )
 
 

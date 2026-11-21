@@ -42,12 +42,13 @@ def _sealed_item(inputs: GateInputs, test: TestSide, run: str, card: RunCard | N
     recorded unseal."""
     profile = test.profile
     if card is not None and profile.sealed_subset not in card.predictions:
+        command, note = predictions_command(inputs, card, profile.sealed_subset)
         return Item(
             "final",
             run,
-            predictions_command(inputs, card, profile.sealed_subset),
+            command,
             f"The final pick ranks by sealed readings, and {run} has no predictions on "
-            f"{profile.sealed_subset} yet.",
+            f"{profile.sealed_subset} yet.{note}",
         )
     command = (
         f"vcp eval measure --run {quote(run)} --subsets {quote(profile.sealed_subset)} "

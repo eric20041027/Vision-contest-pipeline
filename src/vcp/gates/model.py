@@ -61,3 +61,5 @@ class TestSide:
     ledger: SubmissionLedger | None  # None exactly when adopt_needed
     adopt_needed: bool
     backup: BackupLedger
+    # params key of the profile metric's effective params: the one a sealed reading must carry
+    sealed_params_key: str

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from vcp.core.time import parse_stamp
-from vcp.gates.rules_eval import _ingest_command, judge_items
+from vcp.gates.rules_eval import ingest_command, judge_items
 from vcp.gates.rules_submit import stage_items
 
 from .builders import (
@@ -163,12 +163,12 @@ def test_a_plan_without_a_train_subset_uses_a_placeholder(roots):
     inputs = inputs_for(roots)
     kept = [x for x in inputs.plan.subsets if x.role != "train"]
     plan = inputs.plan.model_copy(update={"subsets": kept})
-    command = _ingest_command(replace(inputs, plan=plan), "r")
+    command = ingest_command(replace(inputs, plan=plan), "r")
     assert command.endswith("--trained-on <train-subsets>")
 
 
 def test_ids_from_records_are_shell_quoted(roots):
     write_dataset(roots)
-    command = _ingest_command(inputs_for(roots), "my run;x")
+    command = ingest_command(inputs_for(roots), "my run;x")
     assert "--run 'my run;x' " in command
-    assert _ingest_command(inputs_for(roots), "<run>").startswith("vcp eval ingest --run <run> ")
+    assert ingest_command(inputs_for(roots), "<run>").startswith("vcp eval ingest --run <run> ")

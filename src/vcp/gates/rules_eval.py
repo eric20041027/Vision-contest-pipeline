@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 import shlex
+from collections.abc import Mapping
 
 from vcp.data.split import SplitPlan
 from vcp.gates.inputs import GateInputs
@@ -92,18 +93,30 @@ def data_items(inputs: GateInputs) -> list[Item]:
     return items
 
 
-def _ingest_command(inputs: GateInputs, run: str) -> str:
+def ingest_command(
+    inputs: GateInputs, run: str, subset: str | None = None, *, existing: bool = False
+) -> str:
+    """``eval ingest`` of one subset (default: the plan's first eval subset). A new run names
+    the subsets it trained on; an existing one does not -- ``ingest`` refuses a ``--trained-on``
+    that differs from the card's, and keeps the card's when it is left out."""
     plan = inputs.plan
     assert plan is not None
     evals = eval_subsets(plan, "eval")
-    first = evals[0] if evals else "<eval-subset>"
-    trained = ",".join(quote(t) for t in eval_subsets(plan, "train")) or "<train-subsets>"
+    first = subset or (evals[0] if evals else "<eval-subset>")
     command = (
         f"vcp eval ingest --run {quote(run)} --dataset {quote(inputs.dataset)} "
         f"--plan {quote(plan.plan_id)} --subset {quote(first)} --format <format> "
-        f"--src <predictions> --trained-on {trained}"
+        "--src <predictions>"
     )
+    if not existing:
+        trained = ",".join(quote(t) for t in eval_subsets(plan, "train")) or "<train-subsets>"
+        command += f" --trained-on {trained}"
     return with_plugins(command, inputs)
+
+
+def params_suffix(params: Mapping[str, str]) -> str:
+    """`` --params k=v`` per metric param, in key order (the form measure / anchor take)."""
+    return "".join(f" --params {quote(f'{k}={params[k]}')}" for k in sorted(params))
 
 
 def _anchor_item(inputs: GateInputs, readings: list[Reading]) -> Item | None:
@@ -118,7 +131,7 @@ def _anchor_item(inputs: GateInputs, readings: list[Reading]) -> Item | None:
         f"vcp eval anchor --run {quote(first.run_id)} --subset {quote(first.subset)} "
         f"--metric {quote(first.metric)}"
     )
-    command += "".join(f" --params {quote(f'{k}={v}')}" for k, v in first.params.items())
+    command += params_suffix(first.params)
     return Item(
         "baseline",
         first.run_id,
@@ -151,7 +164,7 @@ def baseline_items(inputs: GateInputs) -> list[Item]:
         Item(
             "baseline",
             inputs.dataset,
-            _ingest_command(inputs, "<run>"),
+            ingest_command(inputs, "<run>"),
             f"There is no run yet; ingest one per eval subset ({evals}), "
             "or wrap the training in vcp train run.",
         )
@@ -214,7 +227,7 @@ def _judge_item(inputs: GateInputs, pr: PreRegistration) -> Item:
         return Item(
             "judge",
             pr.prereg_id,
-            _ingest_command(inputs, candidate),
+            ingest_command(inputs, candidate),
             f"The claim's run ({candidate}) has no run card on this plan and no readings yet.",
         )
     done = measured_subsets(inputs.readings, pr, inputs.prereg_params[pr.prereg_id])

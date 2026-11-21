@@ -290,6 +290,7 @@ def _scenarios(tmp_path: Path) -> dict[str, SimpleNamespace]:
     write_ledger_row(paths_t, profile, "uploaded", "s1")
     r = new("uploaded-sealed")
     paths = write_dataset(r)
+    write_run(r, "cand", predictions=("valA", "valB", "holdout"))
     paths_t = write_profile(r, TEST, eval_dataset="demo")
     profile = _staged(r, paths_t, eval_run="cand")
     write_ledger_row(paths_t, profile, "uploaded", "s1")

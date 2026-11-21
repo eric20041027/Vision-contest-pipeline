@@ -136,6 +136,9 @@ def _test_side(paths: DatasetPaths, name: str, profile: PlatformProfile) -> Test
         ledger=ledger,
         adopt_needed=adopt_needed,
         backup=BackupLedger(paths_t.backup_log),
+        sealed_params_key=params_key(
+            effective_params(get_metric(profile.metric), profile.metric_params)
+        ),
     )
 
 

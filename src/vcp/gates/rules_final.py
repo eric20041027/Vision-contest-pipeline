@@ -1,0 +1,262 @@
+"""The rules of `vcp next` for the end of a contest: the final pick (gate 6) and the backup of
+the evidence behind it (gate 7).
+
+Gate 6 asks for what ``vcp submit final`` will check: a usable sealed reading for every upload
+it ranks (``sealed_reading``), then the dry run. Every rule is a pure function of
+``GateInputs``: nothing is read from disk here.
+"""
+
+from __future__ import annotations
+
+from vcp.backup.schema import BackupRow
+from vcp.backup.status import local_ok
+from vcp.core.time import parse_stamp
+from vcp.gates.inputs import GateInputs
+from vcp.gates.model import Item, TestSide
+from vcp.gates.rules_eval import ingest_command, params_suffix, quote, with_plugins
+from vcp.gates.rules_submit import past_deadline, ready
+from vcp.measure.schema import RunCard
+from vcp.submit.final import (
+    RESEND_REASON,
+    _differing_selection,
+    _errored,
+    _reupload_target,
+    sealed_reading,
+)
+from vcp.submit.ledger import SubmissionLedger
+
+# --- gate 6: final ----------------------------------------------------------------------------
+
+
+def _sealed_size(inputs: GateInputs, test: TestSide) -> int:
+    """How many samples the plan puts in the sealed subset: what a full sealed reading counts
+    (``vcp.submit.final._rank_candidates`` reads it from the same plan)."""
+    plan = inputs.plan
+    if plan is None or plan.plan_id != test.profile.plan_id:
+        return 0
+    return len(plan.ids_in(test.profile.sealed_subset))
+
+
+def _sealed_item(inputs: GateInputs, test: TestSide, run: str, card: RunCard | None) -> Item:
+    """What gets ``run`` a usable sealed reading: its sealed predictions first, then the
+    recorded unseal."""
+    profile = test.profile
+    if card is not None and profile.sealed_subset not in card.predictions:
+        return Item(
+            "final",
+            run,
+            ingest_command(inputs, run, profile.sealed_subset, existing=True),
+            f"The final pick ranks by sealed readings, and {run} has no predictions on "
+            f"{profile.sealed_subset} yet.",
+        )
+    command = (
+        f"vcp eval measure --run {quote(run)} --subsets {quote(profile.sealed_subset)} "
+        f'--metrics {quote(profile.metric)} --unseal --reason "<why now>"'
+    )
+    command += params_suffix(profile.metric_params)
+    return Item(
+        "final",
+        run,
+        with_plugins(command, inputs),
+        "The final pick ranks by sealed readings. Opening the holdout is logged and counted at "
+        "the final pick, so measure it right before the final.",
+    )
+
+
+def _unsealed_items(inputs: GateInputs, test: TestSide) -> list[Item]:
+    """One step per uploaded submission ``final`` ranks (not a probe, not errored on the
+    platform) whose eval run has no usable sealed reading: none, a stale one or a partial one."""
+    ledger = test.ledger
+    assert ledger is not None
+    cards = {c.run_id: c for c in inputs.runs}
+    size = _sealed_size(inputs, test)
+    items: list[Item] = []
+    seen: set[str] = set()
+    for sid in ledger.ids():
+        row = ledger.staged(sid)
+        if row is None or row.kind == "probe" or not ledger.uploads(sid) or _errored(ledger, sid):
+            continue
+        run = row.eval_run
+        if run is None or run in seen:
+            continue
+        card = cards.get(run)
+        if card is not None:
+            _, why = sealed_reading(
+                inputs.readings, card, test.profile, test.sealed_params_key, size
+            )
+            if why == "":
+                continue
+        seen.add(run)
+        items.append(_sealed_item(inputs, test, run, card))
+    return items
+
+
+def _uploaded_since(ledger: SubmissionLedger, ts: str) -> bool:
+    """Whether any upload was recorded after ``ts`` (the latest final's)."""
+    return any(parse_stamp(r.ts) > parse_stamp(ts) for r in ledger.of("uploaded"))
+
+
+def _final_item(test: TestSide) -> Item:
+    name = quote(test.name)
+    return Item(
+        "final",
+        test.name,
+        f"vcp submit final --dataset {name} --dry-run",
+        "Check the pick with the dry run first; the real final locks the ledger, so it belongs "
+        "to the end of the contest.",
+        f"vcp submit final --dataset {name}",
+    )
+
+
+def _resend_item(inputs: GateInputs, test: TestSide, chosen: list[str]) -> Item | None:
+    """``board_rule: last``: the final pick sent again when another upload is the last one.
+    Mirrors ``vcp.submit.final.resend_hint``, which says it in prose for a person."""
+    ledger = test.ledger
+    assert ledger is not None
+    target = _reupload_target(test.profile, ledger, chosen) if chosen else None
+    if target is None or past_deadline(inputs, test.profile):
+        return None
+    name, sid = quote(test.name), quote(target)
+    why = f"The board counts the last upload, and the last one is not the final pick {target}; "
+    if test.profile.platform == "manual":
+        command = f'vcp submit record --dataset {name} --id {sid} --at "<YYYY-MM-DD HH:MM>"'
+        why += f"upload {target} again by hand, then record it."
+    else:
+        command = f'vcp submit upload --dataset {name} --id {sid} --force "{RESEND_REASON}"'
+        why += f"send {target} again."
+    return Item("final", target, command, why)
+
+
+def _selection_item(test: TestSide, chosen: list[str]) -> Item | None:
+    """``board_rule: best``: the selection recorded on the platform, until the newest
+    ``selected`` row is the final pick (``vcp.submit.final._differing_selection``). Its time
+    does not matter: recording the same set again writes no row."""
+    ledger = test.ledger
+    assert ledger is not None
+    if test.profile.board_rule != "best" or not chosen:
+        return None
+    selected = ledger.latest_selected()
+    if selected is not None and _differing_selection(ledger, chosen) is None:
+        return None
+    record = ",".join(quote(c) for c in chosen)
+    why = "Tick these on the platform, then record what you actually ticked."
+    if selected is not None:
+        said = ",".join(selected.chosen or []) or "nothing"
+        why = (
+            f"The recorded selection ({said}) is not the final pick; tick the pick on the "
+            "platform, then record it again."
+        )
+    return Item(
+        "final", test.name, f"vcp submit select --dataset {quote(test.name)} --record {record}", why
+    )
+
+
+def final_items(inputs: GateInputs) -> list[Item]:
+    """Gate 6: sealed readings, the final pick, then the re-send (``last`` boards) or the
+    recorded selection (``best`` boards)."""
+    test = ready(inputs)
+    if test is None or test.ledger is None:
+        return []
+    ledger = test.ledger
+    final = ledger.latest_final()
+    lock = ledger.lock_state()
+    if final is None and lock is not None:
+        return [
+            Item(
+                "final",
+                test.name,
+                f'vcp submit unlock --dataset {quote(test.name)} --reason "<why>"',
+                f"The ledger is locked since {lock.ts} ({lock.reason}) without a final pick; "
+                "stage, upload and final are refused until it is unlocked.",
+            )
+        ]
+    if final is None or (lock is None and _uploaded_since(ledger, final.ts)):
+        if not any(ledger.uploads(sid) for sid in ledger.ids()):
+            return []
+        return _unsealed_items(inputs, test) or [_final_item(test)]
+    chosen = list(final.chosen or [])
+    item = _resend_item(inputs, test, chosen) or _selection_item(test, chosen)
+    return [item] if item is not None else []
+
+
+# --- gate 7: backup ---------------------------------------------------------------------------
+
+
+def _after(ts: str, than: str) -> bool:
+    return parse_stamp(ts) > parse_stamp(than)
+
+
+def _good_verify(row: BackupRow, pushes: list[BackupRow]) -> bool:
+    """A verify row that found nothing wrong at a destination, over at least the tiers the
+    latest push there sent. ``local_ok`` (``vcp.backup.status``) is the drift / stamps /
+    completeness half; the copies half is read from ``copies`` the way ``backup verify`` counts
+    them. Unlike ``backup status``'s ``passed`` it does not ask for tier 3: a tier-1 push
+    verified at tier 1 is a finished backup of what was pushed."""
+    if row.dest is None or row.error or row.copies is None or not local_ok(row):
+        return False
+    if row.copies.get("missing", 0) or row.copies.get("mismatch", 0):
+        return False
+    there = [p for p in pushes if p.dest == row.dest]
+    return bool(there) and (row.tier or 0) >= (there[-1].tier or 0)
+
+
+def _manifest_item(test: TestSide, older: bool) -> Item:
+    why = "The final pick is locked; list the evidence behind it."
+    if older:
+        why = (
+            "Every manifest was written before the final pick, so none covers it; list the "
+            "evidence again."
+        )
+    return Item(
+        "backup",
+        test.name,
+        f"vcp backup manifest --dataset {quote(test.name)} --conclusion all",
+        why,
+    )
+
+
+def backup_items(inputs: GateInputs) -> list[Item]:
+    """Gate 7: manifest, push, verify, once the final pick is locked. Only a manifest written
+    after the latest ``final`` covers it."""
+    test = ready(inputs)
+    final = test.ledger.latest_final() if test is not None and test.ledger is not None else None
+    if test is None or final is None:
+        return []
+    name = quote(test.name)
+    every = [m for m in test.backup.of("manifest") if m.manifest_id]
+    manifests = [m for m in every if _after(m.ts, final.ts)]
+    if not manifests:
+        return [_manifest_item(test, older=bool(every))]
+    manifest = str(manifests[-1].manifest_id)
+    mid = quote(manifest)
+    pushes = test.backup.of("push", manifest)
+    if not pushes:
+        return [
+            Item(
+                "backup",
+                manifest,
+                f"vcp backup push --dataset {name} --manifest {mid} --dest <dest>",
+                "Copy the evidence somewhere else.",
+            )
+        ]
+    if any(_good_verify(v, pushes) for v in test.backup.of("verify", manifest)):
+        return []
+    last = pushes[-1]
+    where = f"--dest {quote(last.dest or '<dest>')} --tier {last.tier or 1}"
+    if last.failed:
+        return [
+            Item(
+                "backup",
+                manifest,
+                f"vcp backup push --dataset {name} --manifest {mid} {where}",
+                f"The last push did not verify {len(last.failed)} file(s); push again.",
+            )
+        ]
+    return [
+        Item(
+            "backup",
+            manifest,
+            f"vcp backup verify --dataset {name} --manifest {mid} {where}",
+            "Check the copy file by file, over the tiers the push sent.",
+        )
+    ]

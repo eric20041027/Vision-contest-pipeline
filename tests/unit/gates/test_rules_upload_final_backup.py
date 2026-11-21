@@ -7,10 +7,14 @@ from dataclasses import replace
 import pytest
 
 from vcp.gates.rules_eval import judge_items, quote
-from vcp.gates.rules_submit import backup_items, final_items, upload_items
+from vcp.gates.rules_final import backup_items, final_items
+from vcp.gates.rules_submit import upload_items
 
 from .builders import (
+    LATER,
+    TS,
     inputs_for,
+    replace_predictions,
     write_backup_row,
     write_dataset,
     write_final,
@@ -121,40 +125,142 @@ def test_uploads_after_an_unlock_ask_for_the_final_again(roots):
     assert item.command.startswith("vcp submit final --dataset demo-test")
 
 
-def test_final_first_needs_a_sealed_reading(roots):
-    _, paths_t = _side(roots)
-    _stage(roots, paths_t, eval_run="cand")
+SEALED_PREDS = ("valA", "valB", "holdout")
+FINAL_DRY = "vcp submit final --dataset demo-test --dry-run"
+
+
+def _uploaded_cand(roots, kind="candidate", **profile):
+    """A test side with s1 staged from run ``cand`` (predictions on the sealed subset too) and
+    uploaded."""
+    paths, paths_t = _side(roots, **profile)
+    write_run(roots, "cand", predictions=SEALED_PREDS)
+    _stage(roots, paths_t, eval_run="cand", kind=kind)
     _upload(roots, paths_t)
+    return paths, paths_t
+
+
+def test_final_first_needs_a_sealed_reading(roots):
+    _uploaded_cand(roots)
     (item,) = final_items(_inputs(roots))
     assert item.step == "final"
     assert item.subject == "cand"
-    assert "--subsets holdout --metrics accuracy --unseal --reason" in item.command
+    assert item.command == (
+        "vcp eval measure --run cand --subsets holdout --metrics accuracy "
+        '--unseal --reason "<why now>"'
+    )
+    assert "right before the final" in item.why
 
 
-def test_with_sealed_readings_the_final_pick_is_next(roots):
-    paths, paths_t = _side(roots)
-    _stage(roots, paths_t, eval_run="cand")
-    _upload(roots, paths_t)
+def test_with_sealed_readings_the_dry_run_of_the_final_is_next(roots):
+    paths, _ = _uploaded_cand(roots)
     write_reading(paths, "cand", "holdout")
     (item,) = final_items(_inputs(roots))
-    assert item.command == "vcp submit final --dataset demo-test"
+    assert item.command == FINAL_DRY
+    assert item.then == "vcp submit final --dataset demo-test"
+    assert "locks the ledger" in item.why
 
 
 def test_probes_do_not_need_sealed_readings(roots):
-    _, paths_t = _side(roots)
-    _stage(roots, paths_t, kind="probe", eval_run="cand")
+    _uploaded_cand(roots, kind="probe")
+    (item,) = final_items(_inputs(roots))
+    assert item.command == FINAL_DRY
+
+
+def test_baselines_need_sealed_readings_too(roots):
+    _uploaded_cand(roots, kind="baseline")
+    (item,) = final_items(_inputs(roots))
+    assert "--unseal" in item.command
+
+
+def test_an_errored_upload_is_not_unsealed_for(roots):
+    _, paths_t = _uploaded_cand(roots)
+    write_ledger_row(paths_t, _profile_of(roots), "errored", "s1")
+    (item,) = final_items(_inputs(roots))
+    assert item.command == FINAL_DRY
+
+
+def test_a_stale_sealed_reading_is_measured_again(roots):
+    paths, _ = _uploaded_cand(roots)
+    write_reading(paths, "cand", "holdout")
+    replace_predictions(roots, "cand", "holdout")
+    (item,) = final_items(_inputs(roots))
+    assert "--unseal" in item.command
+
+
+def test_a_partial_sealed_reading_is_measured_again(roots):
+    paths, _ = _uploaded_cand(roots)
+    write_reading(paths, "cand", "holdout", n_samples=1)
+    (item,) = final_items(_inputs(roots))
+    assert "--unseal" in item.command
+
+
+def test_a_run_without_sealed_predictions_ingests_them_first(roots):
+    paths, paths_t = _side(roots)
+    write_run(roots, "cand")
+    _stage(roots, paths_t, eval_run="cand")
     _upload(roots, paths_t)
     (item,) = final_items(_inputs(roots))
-    assert item.command == "vcp submit final --dataset demo-test"
+    assert item.command.startswith(
+        "vcp eval ingest --run cand --dataset demo --plan fixed-v1 --subset holdout"
+    )
+    assert "--trained-on" not in item.command  # an existing run keeps its trained_on
+
+
+def test_the_unseal_carries_the_profiles_metric_params(roots, param_metric):
+    paths, _ = _uploaded_cand(roots, metric=param_metric, metric_params={"k": "2"})
+    write_reading(paths, "cand", "holdout", metric=param_metric)  # default k=1: not this key
+    (item,) = final_items(_inputs(roots))
+    assert item.command.endswith(
+        f'--metrics {param_metric} --unseal --reason "<why now>" --params k=2'
+    )
+    write_reading(paths, "cand", "holdout", metric=param_metric, params={"k": "2"})
+    (item,) = final_items(_inputs(roots))
+    assert item.command == FINAL_DRY
 
 
 def test_best_boards_ask_for_the_selection_after_final(roots):
     _, paths_t = _side(roots, board_rule="best")
     _stage(roots, paths_t)
+    _stage(roots, paths_t, sid="s2")
     _upload(roots, paths_t)
+    _upload(roots, paths_t, sid="s2")
     _final(roots, paths_t, chosen=("s1", "s2"))
     (item,) = final_items(_inputs(roots))
     assert item.command == "vcp submit select --dataset demo-test --record s1,s2"
+
+
+def _best_final(roots):
+    _, paths_t = _side(roots, board_rule="best")
+    _stage(roots, paths_t)
+    _stage(roots, paths_t, sid="s2")
+    _upload(roots, paths_t)
+    _upload(roots, paths_t, sid="s2")
+    return paths_t
+
+
+def test_a_selection_that_differs_from_the_final_is_asked_for_again(roots):
+    paths_t = _best_final(roots)
+    _final(roots, paths_t, chosen=("s1",))
+    profile = _profile_of(roots)
+    write_ledger_row(paths_t, profile, "selected", None, chosen=["s2"], ts=LATER)
+    (item,) = final_items(_inputs(roots))
+    assert item.command == "vcp submit select --dataset demo-test --record s1"
+    assert "not the final pick" in item.why
+    write_ledger_row(paths_t, profile, "selected", None, chosen=[], ts=LATER)  # --none
+    (item,) = final_items(_inputs(roots))
+    assert item.command == "vcp submit select --dataset demo-test --record s1"
+    write_ledger_row(paths_t, profile, "selected", None, chosen=["s1"], ts=LATER)
+    assert final_items(_inputs(roots)) == []
+
+
+def test_a_selection_recorded_before_the_final_closes_it_when_it_is_the_same(roots):
+    """`select --record` of the set already recorded writes no row, so a time rule could never
+    close the gate; what counts is that the platform holds the final pick."""
+    paths_t = _best_final(roots)
+    profile = _profile_of(roots)
+    write_ledger_row(paths_t, profile, "selected", None, chosen=["s1"], ts=TS)
+    _final(roots, paths_t, chosen=("s1",))
+    assert final_items(_inputs(roots)) == []
 
 
 def test_last_boards_need_no_selection(roots):
@@ -163,6 +269,33 @@ def test_last_boards_need_no_selection(roots):
     _upload(roots, paths_t)
     _final(roots, paths_t)
     assert final_items(_inputs(roots)) == []
+
+
+@pytest.mark.parametrize(
+    ("platform", "command"),
+    [
+        ("kaggle", 'vcp submit upload --dataset demo-test --id s1 --force "final re-send"'),
+        ("manual", 'vcp submit record --dataset demo-test --id s1 --at "<YYYY-MM-DD HH:MM>"'),
+    ],
+)
+def test_last_boards_resend_the_pick_when_another_upload_is_last(roots, platform, command):
+    _, paths_t = _side(roots, board_rule="last", platform=platform)
+    profile = _profile_of(roots)
+    _stage(roots, paths_t)
+    _stage(roots, paths_t, sid="s2")
+    write_ledger_row(paths_t, profile, "uploaded", "s1", at=TS)
+    write_ledger_row(paths_t, profile, "uploaded", "s2", at=LATER)
+    _final(roots, paths_t, chosen=("s1",))
+    (item,) = final_items(_inputs(roots))
+    assert item.subject == "s1"
+    assert item.command == command
+    past = replace(_inputs(roots), now="2027-01-01T00:00:00.000Z")
+    assert final_items(replace(past, test=_with_deadline(past.test))) == []
+
+
+def _with_deadline(test):
+    profile = test.profile.model_copy(update={"deadline": "2026-12-01T00:00:00Z"})
+    return replace(test, profile=profile)
 
 
 def test_after_final_the_manifest_is_next(roots):

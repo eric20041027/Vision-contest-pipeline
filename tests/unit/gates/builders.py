@@ -268,11 +268,16 @@ def fuse_ablate(
     return claims
 
 
-def _metric_version(metric: str) -> str:
+def _metric_version_and_params(
+    metric: str, params: dict[str, str] | None
+) -> tuple[str, dict[str, str]]:
+    """The version and effective params ``measure`` records; a metric nobody registered (a test
+    of an unknown metric) keeps what was given."""
     try:
-        return get_metric(metric).version
+        m = get_metric(metric)
     except RegistryError:
-        return "1"
+        return "1", dict(params or {})
+    return m.version, effective_params(m, params or {})
 
 
 def write_reading(
@@ -285,9 +290,11 @@ def write_reading(
     plan_id: str = "fixed-v1",
     value: float = 0.5,
     params: dict[str, str] | None = None,
+    n_samples: int | None = None,
 ) -> Reading:
     """One reading appended to the dataset's readings ledger, as ``vcp eval measure`` writes it:
-    the prediction sha the run card holds now for that subset and the subset's sample count."""
+    the prediction sha the run card holds now for that subset, the subset's sample count and
+    the metric's effective params."""
     sha = "a" * 64
     if (run_dir(paths.data_root, run_id) / "run.yaml").is_file():
         entry = load_run(paths.data_root, run_id).predictions.get(subset)
@@ -295,8 +302,9 @@ def write_reading(
     n = 10
     if paths.plan_json(plan_id).is_file():
         n = len(load_plan(paths, plan_id).ids_in(subset))
-    pk = params_key(params or {})
-    version = _metric_version(metric)
+    n = n if n_samples is None else n_samples
+    version, params = _metric_version_and_params(metric, params)
+    pk = params_key(params)
     reading = Reading(
         reading_id=reading_id(run_id, plan_id, subset, metric, version, pk, sha),
         ts=ts,
@@ -307,7 +315,7 @@ def write_reading(
         subset=subset,
         metric=metric,
         metric_version=version,
-        params=params or {},
+        params=params,
         value=value,
         per_class=None,
         n_samples=n,
@@ -419,10 +427,13 @@ def write_profile(
     sealed: str = "holdout",
     deadline: str | None = None,
     require_code: str = "declared",
+    metric: str = "accuracy",
     metric_params: dict[str, str] | None = None,
 ) -> DatasetPaths:
-    """``configs/datasets/<test>/submit.yaml`` for a test dataset; returns the test's paths."""
+    """``configs/datasets/<test>/submit.yaml`` for a test dataset, as ``vcp submit init`` writes
+    it (``metric_params`` are the metric's effective params); returns the test's paths."""
     paths_t = paths_of(roots, test)
+    _, metric_params = _metric_version_and_params(metric, metric_params)
     profile = PlatformProfile(
         dataset=test,
         eval_dataset=eval_dataset,
@@ -434,8 +445,8 @@ def write_profile(
         board_rule=board_rule,  # type: ignore[arg-type]
         deadline=deadline,
         writer="csv" if kind == "file" else None,
-        metric="accuracy",
-        metric_params=metric_params or {},
+        metric=metric,
+        metric_params=metric_params,
         require_code=require_code,  # type: ignore[arg-type]
         ledger=ledger,  # type: ignore[arg-type]
         created_at=TS,

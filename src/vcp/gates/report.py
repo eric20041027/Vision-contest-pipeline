@@ -8,7 +8,8 @@ from typing import Literal
 from vcp.gates.inputs import GateInputs
 from vcp.gates.model import GATE_NAMES, Item
 from vcp.gates.rules_eval import baseline_items, baseline_of, claim_items, data_items, judge_items
-from vcp.gates.rules_submit import backup_items, final_items, stage_items, upload_items
+from vcp.gates.rules_final import backup_items, final_items
+from vcp.gates.rules_submit import stage_items, upload_items
 
 GateStateName = Literal["ok", "pending", "not_yet"]
 ALSO_LIMIT = 5

@@ -88,8 +88,9 @@
 - 關卡 5 只能回報「已 stage」，`verify` 不留台帳事件，所以 `next` 分不出 stage 出來的檔驗過了沒。
 - `deadline` 只用來擋 stage 與上傳；`next` 不會因為 deadline 還遠就先不建議 `submit final`（它只把決選放在 `--dry-run` 之後，並在 why 說真正的 final 屬於比賽結尾）。
 - 還沒有判決的主張不依 plan 篩選（判決引用的讀數才看得出主張屬於哪個 plan）：別的 plan 上還沒判決的主張仍會讓第 3 關不建議新主張、產生第 4 關的待辦；它的 candidate 在別的 plan 上有 run 卡卻沒有讀數時，建議的 `eval ingest --plan P` 會以 plan 不同被拒絕。
-- PASS 引用的讀數的 run 卡不見了（run 目錄被刪）時，那份判決是 unchecked：不重判、不 stage，第 4 關可能顯示 `ok`；卡讀不動時 VERDICT 至少帶 `unreadable_runs` 而是 WARN。
-- 融合 run 的 `fuse.json` 不存在或讀不動時找不到成員，仍建議 `fuse build`（`<recipe-id>`），成員缺子集時它會被拒絕。
+- PASS 引用的讀數的 run 卡不見了（run 目錄被刪）時，那份判決是 unchecked：不重判、不 stage，也不產生任何待辦，所以有測試資料集時整份報告可能是 `gate=done step=done`，而那個 PASS 其實 stage 不了（重審在 1895861 上實測）。能用的指令其實存在：把那個 run 重新 `eval ingest` 成新 run，同樣的位元組會讓判決重新變成 fresh，不同的位元組會變成 stale、走重量重判。卡讀不動時 VERDICT 至少帶 `unreadable_runs` 而是 WARN。同一個情況下，anchor 過的 baseline 的卡不見了時第 2、3 關也顯示 `ok`（那段程式這一輪沒動）。
+- 融合 run 的 `fuse.json` 不存在或讀不動時找不到成員，仍建議 `fuse build`（`<recipe-id>`）。不帶 `--replace` 時它一定被拒絕（卡上已有別的子集時，`build.py` 要 `fuse.json` 才能補建，否則 `not_found: … pass --replace`），而 `--replace` 會重建每一個子集、要每個成員都有全部子集。`tests/unit/gates/accepted.py` 的 `_fuse_build` 在 `fuse_records` 沒有那個 run 時不檢查，所以選項測試抓不到這種被拒絕的指令。
+- 融合成員在 P 上沒有 run 卡時，建議的新 run ingest 用 plan 的 train 子集當 `--trained-on`；成員原本的 `trained_on`（`GateInputs.fuse_records` 裡的 `MemberRecord.trained_on`）不同時，之後的 `fuse build` 會拒絕。應該改用成員記錄的值。
 - manual 平台過了 deadline 之後，deadline 之前就上傳、但還沒 `record` 的 id 不會被建議（`record --at` 比的是 `--at` 的時間，其實會接受）。
 - 好的 verify 只要求 tier 不低於 push 的 tier；`backup status` 的「已驗證」要求 tier 3，兩者會不一致，直到推完三個 tier。
 - `stage` 對 candidate 還檢查 provenance（`observed_sealed`、`provenance_required`）與 `code_required`，`final` 排名時也會；那些要讀 receipts 與快照，`next` 沒有照抄，所以它可能建議一個會被這些理由拒絕的 stage。

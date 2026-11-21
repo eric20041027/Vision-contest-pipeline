@@ -4,10 +4,10 @@ import tomllib
 from pathlib import Path
 
 import vcp
-from vcp.core.build import RELEASE_VERSION
+from vcp.core.build import RELEASE_PATTERN, RELEASE_VERSION
 
 ROOT = Path(__file__).resolve().parents[2]
-CHANGELOG_HEAD = re.compile(rf"^## \[({RELEASE_VERSION.pattern[1:-1]})\]", re.M)
+CHANGELOG_HEAD = re.compile(rf"^## \[({RELEASE_PATTERN})\]", re.M)
 EXPECTED_CANDIDATE_VERSION = "0.18.0"
 
 

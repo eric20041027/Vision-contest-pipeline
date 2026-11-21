@@ -24,10 +24,10 @@ from pathlib import Path
 import vcp
 from vcp.core.proc import git_environment
 
-_RELEASE_PATTERN = r"\d+\.\d+\.\d+(?:rc[1-9]\d*)?"
-RELEASE_VERSION: re.Pattern[str] = re.compile(rf"^{_RELEASE_PATTERN}$")
+RELEASE_PATTERN = r"\d+\.\d+\.\d+(?:rc[1-9]\d*)?"
+RELEASE_VERSION: re.Pattern[str] = re.compile(rf"^{RELEASE_PATTERN}\Z")
 _BUILD = re.compile(
-    rf"^(?P<version>{_RELEASE_PATTERN})(?:\+g(?P<commit>[0-9a-f]{{40}})(?P<dirty>\.dirty)?)?$"
+    rf"^(?P<version>{RELEASE_PATTERN})(?:\+g(?P<commit>[0-9a-f]{{40}})(?P<dirty>\.dirty)?)?$"
 )
 
 

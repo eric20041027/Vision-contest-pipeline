@@ -44,6 +44,12 @@ def test_version_is_semver() -> None:
     assert RELEASE_VERSION.match(vcp.__version__), vcp.__version__
 
 
+def test_only_build_strings_accept_a_trailing_newline() -> None:
+    assert RELEASE_VERSION.match("1.0.0rc1\n") is None
+    assert RELEASE_VERSION.match("1.0.0rc1")
+    assert parse_build_string("1.0.0rc1\n") == BuildInfo("1.0.0rc1", None, None)
+
+
 def test_probe_from_a_clean_tracked_checkout(repo):
     root, pkg = repo
     info = probe_build(pkg)

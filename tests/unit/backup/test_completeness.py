@@ -6,6 +6,7 @@ judge any manifest by that one rule, whatever its conclusion."""
 import json
 import shutil
 import time
+from types import SimpleNamespace
 
 import pytest
 from typer.testing import CliRunner
@@ -21,7 +22,7 @@ from vcp.backup.ledger import BackupLedger
 from vcp.backup.manifest import entry_key, load_manifest
 from vcp.backup.push import push
 from vcp.backup.schema import BackupRow
-from vcp.backup.status import local_ok, status
+from vcp.backup.status import BEFORE_COMPLETE, Completeness, gaps_of, local_ok, status
 from vcp.backup.verify import verify
 from vcp.cli import app
 from vcp.core.errors import ValidationFailed
@@ -221,6 +222,24 @@ def test_status_without_the_run_records_cannot_check_a_manifest_older_than_010(w
     assert by_id["old"].completeness == "unchecked" and not by_id["old"].verified
     assert by_id["new"].completeness == "complete"
     assert view.unchecked == ["old"]
+
+
+@pytest.mark.parametrize(
+    ("version", "expected"),
+    [
+        ("1.0.0rc1", Completeness(0)),
+        (f"1.0.0rc1+g{'c' * 40}", Completeness(0)),
+        ("0.9.0", Completeness(None, BEFORE_COMPLETE)),
+    ],
+)
+def test_completeness_uses_the_release_when_run_records_are_missing(
+    world: SimpleNamespace, version: str, expected: Completeness
+) -> None:
+    manifest = write_old_manifest(world, EVAL, "run:good", "m", drop=set(), version=version)
+    train_yaml(world.roots.data, "good").unlink()
+    paths = _paths(world)
+    assert not checkable(manifest, paths)
+    assert gaps_of(manifest, paths, []) == expected
 
 
 def test_status_reports_a_run_record_that_does_not_load_and_goes_on(world, monkeypatch):

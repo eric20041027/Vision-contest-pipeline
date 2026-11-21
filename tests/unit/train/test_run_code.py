@@ -322,6 +322,17 @@ def test_the_child_vcp_must_share_the_minor(roots, work, tmp_path, monkeypatch):
     assert train_run(_spec(roots, work, run_id="r2", venv=venv)).attempt.status == "finished"
 
 
+def test_a_release_candidate_checks_the_child_vcp_minor(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(vcp, "__version__", "1.0.0rc1")
+    report = envmod.probe(None)
+    coderun.check_child_vcp(_with_vcp(report, "1.0.0"), tmp_path)
+    with pytest.raises(ValidationFailed, match="^vcp_mismatch:") as ei:
+        coderun.check_child_vcp(_with_vcp(report, "0.18.0"), tmp_path)
+    assert ei.value.fields["child_vcp"] == "0.18.0"
+
+
 def test_the_old_name_in_the_venv_is_a_mismatch(monkeypatch, tmp_path):
     new = "mlverify"
     old = DISTRIBUTION_RENAMED[new]  # the table's: the rename leaves it as it is

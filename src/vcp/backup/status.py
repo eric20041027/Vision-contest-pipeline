@@ -23,13 +23,13 @@ from vcp.backup.ledger import BackupLedger
 from vcp.backup.manifest import load_manifest
 from vcp.backup.push import TIERS
 from vcp.backup.schema import BackupRow, Manifest
-from vcp.core.build import parse_build_string
+from vcp.core.build import parse_build_string, release_key
 from vcp.core.errors import ValidationFailed
 from vcp.core.paths import DatasetPaths
 from vcp.core.proc import Runner
 
 # The first release whose manifests list every checkpoint path (VCP-035).
-COMPLETE_SINCE = (0, 10, 0)
+COMPLETE_SINCE = release_key("0.10.0")
 
 # Why this machine cannot tell whether a manifest is complete, in the words of the status note.
 BEFORE_COMPLETE = "written before vcp 0.10.0, no run records here"
@@ -116,13 +116,12 @@ def _load(paths: DatasetPaths, manifest_id: str) -> Manifest | None:
         return None  # gone or unreadable: nothing about it can be verified
 
 
-def _release(build: str) -> tuple[int, ...] | None:
+def _release(build: str) -> tuple[int, int, int, int, int] | None:
     """The release a manifest's ``vcp_version`` names; None when it does not parse."""
     try:
-        version = parse_build_string(build).version
+        return release_key(parse_build_string(build).version)
     except ValueError:
         return None
-    return tuple(int(part) for part in version.split("."))
 
 
 def _record_error(e: ValidationFailed) -> str:

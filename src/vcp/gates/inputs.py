@@ -17,6 +17,8 @@ from vcp.core.paths import DatasetPaths
 from vcp.core.time import stamp
 from vcp.data.schema import DatasetCard
 from vcp.data.split import SplitPlan, load_plan
+from vcp.fuse.build import load_record, record_path
+from vcp.fuse.schema import FuseRecord
 from vcp.gates.model import TestSide
 from vcp.measure.anchors import load_anchors
 from vcp.measure.ledger import READINGS_LEDGER, ReadingsLedger
@@ -50,6 +52,21 @@ class GateInputs:
     unreadable_profiles: int
     plugins: tuple[str, ...]
     now: str  # when the records were read (a stamp); the rules compare deadlines with it
+    # run_id -> its fuse.json, for every run of `runs` that has one (what `submit stage` calls a
+    # fusion); None when the file is there but does not load
+    fuse_records: Mapping[str, FuseRecord | None]
+
+
+def _fuse_records(paths: DatasetPaths, runs: Sequence[RunCard]) -> dict[str, FuseRecord | None]:
+    out: dict[str, FuseRecord | None] = {}
+    for card in runs:
+        if not record_path(paths.data_root, card.run_id).is_file():
+            continue
+        try:
+            out[card.run_id] = load_record(paths.data_root, card.run_id)
+        except (ValidationFailed, OSError, UnicodeDecodeError):
+            out[card.run_id] = None  # `submit stage` fails on it; `next` stages nothing
+    return out
 
 
 def _scan_profiles(paths: DatasetPaths) -> tuple[dict[str, PlatformProfile], int]:
@@ -204,4 +221,5 @@ def load_inputs(
         unreadable_profiles=unreadable_profiles,
         plugins=loaded,
         now=stamp(),
+        fuse_records=_fuse_records(paths, runs),
     )

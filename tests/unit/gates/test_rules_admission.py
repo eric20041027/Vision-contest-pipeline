@@ -22,10 +22,27 @@ from .builders import (
 
 
 def _claim(roots, candidate="candidate"):
+    """A measured baseline and a claim on ``candidate``."""
     paths = write_dataset(roots)
     write_run(roots, "baseline")
+    write_reading(paths, "baseline", "valA")
+    write_reading(paths, "baseline", "valB")
     pr = write_prereg(paths, "p1", baseline="baseline", candidate=candidate)
     return paths, pr
+
+
+def test_a_claim_whose_baseline_is_unmeasured_measures_the_baseline_first(roots):
+    paths = write_dataset(roots)
+    write_run(roots, "baseline")
+    write_run(roots, "candidate")
+    write_reading(paths, "baseline", "valA")
+    write_prereg(paths, "p1", baseline="baseline", candidate="candidate")
+    (item,) = judge_items(inputs_for(roots))
+    assert item.command == "vcp eval measure --run baseline --metrics accuracy"
+    assert "valB" in item.why and "missing_readings" in item.why
+    write_reading(paths, "baseline", "valB")
+    (item,) = judge_items(inputs_for(roots))
+    assert item.command == "vcp eval measure --run candidate --metrics accuracy"
 
 
 def _passed(roots, **profile):

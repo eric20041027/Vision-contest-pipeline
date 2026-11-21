@@ -1,0 +1,127 @@
+"""Fused runs in `vcp next`: admitted member by member through `vcp fuse ablate`."""
+
+from __future__ import annotations
+
+from vcp.fuse.build import record_path
+from vcp.gates.rules_eval import claim_items, judge_items
+from vcp.gates.rules_submit import stage_items
+from vcp.measure.anchors import anchor_key, set_anchor
+from vcp.measure.metrics import params_key
+from vcp.measure.schema import Anchor
+
+from .builders import (
+    TS,
+    fuse_ablate,
+    inputs_for,
+    write_dataset,
+    write_fused_run,
+    write_judgement,
+    write_prereg,
+    write_profile,
+    write_reading,
+    write_run,
+)
+
+
+def _members(roots):
+    """A dataset with an anchored baseline and two measured members ``a`` and ``b``."""
+    paths = write_dataset(roots)
+    write_run(roots, "baseline")
+    reading = write_reading(paths, "baseline", "valA")
+    write_reading(paths, "baseline", "valB")
+    set_anchor(
+        paths,
+        anchor_key("fixed-v1", "valA", "accuracy", params_key({})),
+        Anchor(
+            run_id="baseline",
+            reading_id=reading.reading_id,
+            value=reading.value,
+            tolerance=0.01,
+            set_at=TS,
+        ),
+    )
+    for m in ("a", "b"):
+        write_run(roots, m)
+        for s in ("valA", "valB"):
+            write_reading(paths, m, s)
+    return paths
+
+
+def test_a_fused_run_is_claimed_through_fuse_ablate(roots):
+    _members(roots)
+    write_fused_run(roots, "ens", ["a", "b"])
+    (item,) = claim_items(inputs_for(roots))
+    assert item.step == "claim"
+    assert item.subject == "fuse-ens"
+    assert item.command == (
+        "vcp fuse ablate --dataset demo --recipe ens --preregister --metric accuracy "
+        "--bases valA,valB"
+    )
+
+
+def test_a_fused_run_without_its_record_uses_a_recipe_placeholder(roots):
+    _members(roots)
+    write_fused_run(roots, "ens", ["a", "b"])
+    record_path(roots.data, "fuse-ens").unlink()
+    (item,) = claim_items(inputs_for(roots))
+    assert "--recipe <recipe-id>" in item.command
+
+
+def test_after_ablate_the_variants_are_measured_first_and_never_claimed(roots):
+    _members(roots)
+    write_fused_run(roots, "ens", ["a", "b"])
+    fuse_ablate(roots, "ens", ["a", "b"])
+    inputs = inputs_for(roots)
+    assert claim_items(inputs) == []  # variants are baselines, the full recipe a candidate
+    items = judge_items(inputs)
+    assert [i.subject for i in items] == ["ens-admit-a", "ens-admit-b"]
+    assert [i.command for i in items] == [
+        "vcp eval measure --run fuse-ens-minus-a --metrics accuracy",
+        "vcp eval measure --run fuse-ens-minus-b --metrics accuracy",
+    ]
+
+
+def test_variants_built_without_preregister_are_not_ablated_themselves(roots):
+    _members(roots)
+    write_fused_run(roots, "ens", ["a", "b"])
+    write_fused_run(roots, "ens-minus-a", ["b"])
+    write_fused_run(roots, "ens-minus-b", ["a"])
+    items = claim_items(inputs_for(roots))
+    assert [i.subject for i in items] == ["fuse-ens"]
+
+
+def _ablated_and_measured(roots):
+    paths = _members(roots)
+    write_fused_run(roots, "ens", ["a", "b"])
+    claims = fuse_ablate(roots, "ens", ["a", "b"])
+    for run in ("fuse-ens", "fuse-ens-minus-a", "fuse-ens-minus-b"):
+        for s in ("valA", "valB"):
+            write_reading(paths, run, s, ts="2026-11-03T00:00:00.000Z")
+    write_profile(roots, "demo-test", eval_dataset="demo")
+    return paths, claims
+
+
+def test_a_fused_candidate_is_staged_only_when_every_member_passed(roots):
+    paths, _ = _ablated_and_measured(roots)
+    write_judgement(paths, "ens-admit-a", "PASS")
+    write_judgement(paths, "ens-admit-b", "FAIL")
+    assert stage_items(inputs_for(roots)) == []  # stage would say member_not_admitted
+    write_judgement(paths, "ens-admit-b", "PASS")
+    (item,) = stage_items(inputs_for(roots))
+    assert item.subject == "fuse-ens"
+
+
+def test_a_fused_candidate_with_an_unreadable_record_is_not_staged(roots):
+    paths, _ = _ablated_and_measured(roots)
+    write_judgement(paths, "ens-admit-a", "PASS")
+    write_judgement(paths, "ens-admit-b", "PASS")
+    record_path(roots.data, "fuse-ens").write_text("{ not json", encoding="utf-8", newline="\n")
+    assert stage_items(inputs_for(roots)) == []
+
+
+def test_a_run_that_is_a_claims_baseline_is_not_a_new_candidate(roots):
+    paths = _members(roots)
+    write_run(roots, "older")
+    write_run(roots, "newer")
+    write_prereg(paths, "p1", baseline="older", candidate="newer")
+    assert claim_items(inputs_for(roots)) == []

@@ -10,7 +10,7 @@ from vcp.core.time import parse_stamp
 from vcp.gates.inputs import GateInputs
 from vcp.gates.model import Item, TestSide
 from vcp.gates.rules_eval import eval_subsets, quote
-from vcp.measure.schema import PreRegistration
+from vcp.measure.schema import Judgement, PreRegistration
 from vcp.submit.ledger import SubmissionLedger
 from vcp.submit.schema import PlatformProfile
 
@@ -46,6 +46,31 @@ def _passed(inputs: GateInputs) -> list[PreRegistration]:
         for pr in inputs.preregs
         if (j := inputs.judgements.get(pr.prereg_id)) is not None and j.verdict == "PASS"
     ]
+
+
+def admitting(inputs: GateInputs, run: str) -> list[Judgement] | None:
+    """The PASS judgements ``submit stage`` would admit ``run`` on, or None when it would refuse
+    (mirrors ``vcp.submit.gate.admit``, which loads the claims and the fuse record itself): the
+    newest PASS naming the run; for a fusion, one PASS per member whose claim's component is
+    that member (``member_not_admitted`` otherwise)."""
+    passing = [
+        j for j in inputs.judgements.values() if j.candidate_run == run and j.verdict == "PASS"
+    ]
+    if not passing:
+        return None
+    if run not in inputs.fuse_records:
+        return [passing[-1]]
+    record = inputs.fuse_records[run]
+    if record is None:
+        return None  # stage's load_record fails on it
+    components = {pr.prereg_id: pr.component for pr in inputs.preregs}
+    used: list[Judgement] = []
+    for member in record.members:
+        match = [j for j in passing if components.get(j.prereg_id) == member.run]
+        if not match:
+            return None
+        used.append(match[-1])
+    return used
 
 
 def _init_item(inputs: GateInputs, first: PreRegistration) -> Item | None:
@@ -92,7 +117,7 @@ def stage_items(inputs: GateInputs) -> list[Item]:
     seen: set[str] = set()
     for pr in passed:
         run = pr.candidate_run
-        if run in staged or run in seen:
+        if run in staged or run in seen or admitting(inputs, run) is None:
             continue
         seen.add(run)
         command = (

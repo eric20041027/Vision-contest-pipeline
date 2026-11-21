@@ -10,12 +10,14 @@ import shlex
 from collections.abc import Mapping
 
 from vcp.data.split import SplitPlan
+from vcp.fuse.ablate import variant_id
 from vcp.gates.inputs import GateInputs
 from vcp.gates.model import Item
 from vcp.measure.anchors import anchor_key
 from vcp.measure.metrics import params_key
 from vcp.measure.prereg import measured_subsets
-from vcp.measure.schema import PreRegistration, Reading
+from vcp.measure.runs import FUSE_FRAMEWORK
+from vcp.measure.schema import PreRegistration, Reading, RunCard
 
 PLACEHOLDER_CANDIDATE = "<candidate-run>"
 _PLACEHOLDER = re.compile(r"<[A-Za-z0-9_|./-]+>")
@@ -185,25 +187,68 @@ def preregister_command(inputs: GateInputs, baseline: str, metric: str, candidat
     return with_plugins(command, inputs)
 
 
+def _variant_recipes(inputs: GateInputs) -> set[str]:
+    """The recipe ids ``fuse ablate`` gives the variants of the fused runs here (the recipe
+    without one member): those are baselines-to-be, never candidates."""
+    return {
+        variant_id(rec.recipe_id, m.run)
+        for rec in inputs.fuse_records.values()
+        if rec is not None
+        for m in rec.members
+    }
+
+
+def _ablate_item(inputs: GateInputs, card: RunCard, metric: str) -> Item | None:
+    """A fused run is admitted member by member: ``fuse ablate --preregister`` writes one claim
+    per member (the recipe with it against the recipe without it). None for a variant, and for
+    a one-member recipe (``ablate`` refuses it with ``single_member``)."""
+    plan = inputs.plan
+    assert plan is not None
+    rec = inputs.fuse_records.get(card.run_id)
+    if rec is not None and (rec.recipe_id in _variant_recipes(inputs) or len(rec.members) < 2):
+        return None
+    recipe = quote(rec.recipe_id) if rec is not None else "<recipe-id>"
+    bases = ",".join(quote(e) for e in eval_subsets(plan, "eval"))
+    command = (
+        f"vcp fuse ablate --dataset {quote(inputs.dataset)} --recipe {recipe} --preregister "
+        f"--metric {quote(metric)} --bases {bases}"
+    )
+    return Item(
+        "claim",
+        card.run_id,
+        with_plugins(command, inputs),
+        "A fused run is admitted member by member: ablate writes one claim per member (the "
+        "recipe with it against the recipe without it) before the full recipe is measured.",
+    )
+
+
 def claim_items(inputs: GateInputs) -> list[Item]:
-    """Gate 3: write the claim before the candidate is measured."""
+    """Gate 3: write the claim before the candidate is measured. A run some claim already
+    names (as candidate or baseline) needs none; a fused run gets its claims from ablate."""
     base = baseline_of(inputs)
     if base is None:
         return []
     baseline, metric = base
     measured = {r.run_id for r in inputs.readings.rows}
-    claimed = {pr.candidate_run for pr in inputs.preregs}
-    items = [
-        Item(
-            "claim",
-            card.run_id,
-            preregister_command(inputs, baseline, metric, card.run_id),
-            "Write the claim before measuring this run; a claim written after the reading is "
-            "refused.",
+    named = {pr.candidate_run for pr in inputs.preregs} | {pr.baseline_run for pr in inputs.preregs}
+    items: list[Item] = []
+    for card in inputs.runs:
+        if card.run_id in measured or card.run_id in named:
+            continue
+        if card.source.framework == FUSE_FRAMEWORK:
+            item = _ablate_item(inputs, card, metric)
+            if item is not None:
+                items.append(item)
+            continue
+        items.append(
+            Item(
+                "claim",
+                card.run_id,
+                preregister_command(inputs, baseline, metric, card.run_id),
+                "Write the claim before measuring this run; a claim written after the reading "
+                "is refused.",
+            )
         )
-        for card in inputs.runs
-        if card.run_id not in measured and card.run_id not in claimed
-    ]
     if items:
         return items
     settled = all(pr.prereg_id in inputs.judgements for pr in inputs.preregs)
@@ -220,7 +265,18 @@ def claim_items(inputs: GateInputs) -> list[Item]:
     ]
 
 
+def _unmeasured(inputs: GateInputs, pr: PreRegistration, run: str) -> list[str]:
+    """The claimed subsets on which ``run`` has no reading for the claim's metric and params
+    (``measured_subsets`` asks it of the candidate; asked here of either side)."""
+    side = pr.model_copy(update={"candidate_run": run})
+    done = measured_subsets(inputs.readings, side, inputs.prereg_params[pr.prereg_id])
+    return [s for s in pr.subsets if s not in done]
+
+
 def _judge_item(inputs: GateInputs, pr: PreRegistration) -> Item:
+    """The claim's next step: both runs measured on every claimed subset -- the baseline first,
+    since ``eval judge`` without its readings appends a permanent FAIL (``missing_readings``)
+    -- then the judgement."""
     candidate = pr.candidate_run
     known = {c.run_id for c in inputs.runs} | {r.run_id for r in inputs.readings.rows}
     if candidate not in known:
@@ -230,16 +286,20 @@ def _judge_item(inputs: GateInputs, pr: PreRegistration) -> Item:
             ingest_command(inputs, candidate),
             f"The claim's run ({candidate}) has no run card on this plan and no readings yet.",
         )
-    done = measured_subsets(inputs.readings, pr, inputs.prereg_params[pr.prereg_id])
-    missing = [s for s in pr.subsets if s not in done]
-    if missing:
+    for run, role in ((pr.baseline_run, "baseline"), (candidate, "candidate")):
+        missing = _unmeasured(inputs, pr, run)
+        if not missing:
+            continue
+        why = f"Measure the {role} on the claimed subsets still missing: {', '.join(missing)}"
+        if role == "baseline":
+            why += "; judging without them appends a permanent FAIL (missing_readings)"
         return Item(
             "judge",
             pr.prereg_id,
             with_plugins(
-                f"vcp eval measure --run {quote(candidate)} --metrics {quote(pr.metric)}", inputs
+                f"vcp eval measure --run {quote(run)} --metrics {quote(pr.metric)}", inputs
             ),
-            f"Measure the candidate on the claimed subsets still missing: {', '.join(missing)}.",
+            why + ".",
         )
     return Item(
         "judge",

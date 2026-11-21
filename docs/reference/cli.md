@@ -11,16 +11,16 @@
 
 | 命令 | 作用 | 主要選項 |
 |---|---|---|
-| `vcp next` | 唯讀：七道關卡的狀態、下一個合法指令（`next:`）與最多 5 個可以並行的（`also:`） | `--dataset`、`--test`、`--plan`、`--plugin`、`--json` |
+| `vcp next` | 唯讀：七道關卡的狀態、下一個合法指令（`next:`）與接下來最多 5 個待辦（`also:`，依順序，不是可以並行的事） | `--dataset`、`--test`、`--plan`、`--plugin`、`--json` |
 
 - `--dataset` 是評估資料集 D（必填）；dataset card 不存在 → FAIL。
 - `--test` 是測試資料集 T。沒給就掃 `configs/datasets/*/submit.yaml`，收 `eval_dataset` 是 D 的：沒有就是沒有 T，一個就用它，兩個以上 → FAIL `ambiguous_test:`；給的 T 的 `eval_dataset` 不是 D → FAIL `mismatch:`。
 - `--plan` 是 split plan。沒給：D 只有一個 plan 就用它；沒有就是沒有 plan；兩個以上時，有 T 就用 T 的 `submit.yaml` 的 `plan_id`，否則 FAIL `ambiguous_plan:`。
-- `--plugin M` 可重複，先 import 比賽自己的模組以登記 metric；它也會附加到建議的 `eval measure`、`eval anchor`、`eval preregister`、`eval judge`、`eval ingest` 指令後面。
+- `--plugin M` 可重複，先 import 比賽自己的模組以登記 metric；它也會附加到建議的 `eval measure`、`eval anchor`、`eval preregister`、`eval judge`、`eval ingest`、`fuse ablate`、`fuse build` 指令後面。
 
 ### 七道關卡與步驟
 
-每道關卡的狀態：有待辦是 `pending`；沒有待辦而且前提成立是 `ok`；前提不成立是 `not_yet`。所有待辦依關卡順序排，同一關卡內依各檢查產生的順序；`next:` 是第一個，`also:` 是接下來最多 5 個。沒有任何待辦時 `gate=done`、`step=done`。
+每道關卡的狀態：有待辦是 `pending`；沒有待辦而且前提成立是 `ok`；前提不成立是 `not_yet`。所有待辦依關卡順序排，同一關卡內依各檢查產生的順序；`next:` 是第一個，`also:` 是接下來的待辦、依順序、最多 5 個。沒有任何待辦時 `gate=done`、`step=done`。`next:` 是建議、不是授權：`submit final`、`--unseal`、`submit upload` / `record` 與 `backup push --forget-remote` 仍要人點頭。
 
 | 關卡 | 名稱 | 步驟 | 前提（不成立時是 `not_yet`） |
 |---|---|---|---|
@@ -34,9 +34,20 @@
 
 第 4 關裡 `judge` 的待辦排在 `stage` 之前。建議的指令裡 `<…>` 是 `next` 不可能知道、要你填的值。
 
+### 每道關卡看什麼
+
+`next` 只建議真正的命令在當下狀態會接受的指令；它照著那些命令自己的檢查來判斷（重用 `vcp.submit`、`vcp.measure`、`vcp.backup` 的純函式，需要讀盤的就在 `vcp.gates` 裡照抄並註明出處）。
+
+- **量測之前先有預測**：建議 `eval measure --run R` 之前，先比對 R 的 run 卡與 `measure` 預設會讀的乾淨 eval 子集；缺預測的子集改建議 `eval ingest --run R --subset S …`（既有的 run 不帶 `--trained-on`）。融合 run 不能 ingest，改建議 `fuse build --subsets S`。`vcp train run` 剛建的 run 卡沒有預測，所以先 ingest。
+- **第 3 關（主張）**：已經是某個主張的 candidate 或 baseline 的 run 不再建議新主張。融合 run（`source.framework` 是 `vcp.fuse`）不走 `eval preregister`，改建議 `fuse ablate --recipe R --preregister --metric M --bases E`；`ablate` 產生的變體（少一個成員的配方）不會被建議。
+- **第 4 關（判決）**：主張的 baseline 與 candidate 都要在每個主張的子集上有「用現在的預測量出來」的讀數，baseline 先量（少了它 `eval judge` 會寫下永久的 FAIL `missing_readings`）。量 candidate 時帶上主張的 `--params`。PASS 引用的讀數若已不是 run 卡現在的預測（例如 `ingest --replace` 之後），那份 PASS 不能 stage：先重量、再重判（量測待辦的 `then:` 是 `eval judge`）。
+- **第 4 關（stage）**：照 `submit stage` 的准入規則：融合 candidate 要每個成員都有 PASS 的主張；kernel 提交是 `--kernel <user/notebook> --version <version>`、不帶 `--test-run`，`require_code` 是 `snapshot` 以上時加 `--code <code-snapshot-id>`。還沒有 `submit.yaml` 時建議 `submit init … --writer <writer>`；plan 沒有 sealed 子集時改建議用新 id 重新 `data split`（預設子集含 sealed holdout）。台帳鎖住（`final` 之後）或過了 `deadline` 時不建議 stage 與上傳。
+- **第 6 關（決選）**：每一筆會被排名的上傳（不含 probe、不含平台上 `errored` 的；baseline 也算）都要有可用的 sealed 讀數——沒有、過期或不完整都要重量，解封指令帶 `submit.yaml` 的 `--params`。之後先建議 `submit final --dry-run`，`then:` 才是真正的 `submit final`（它會鎖住台帳，屬於比賽結尾）。`final` 之後解鎖又有新上傳時，再建議一次 `final`。`board_rule: last` 的最後一筆上傳不是決選的那發時，建議重送；`best` 時直到最新一筆 `selected` 與決選相同為止都建議 `submit select`。台帳鎖住卻沒有 `final` 時建議 `submit unlock`。
+- **第 7 關（備份）**：只有比最新 `final` 晚寫的 manifest 才算涵蓋它；push 失敗就再 push；verify 要指定目的地、沒有錯誤、`drift`、`bad_stamps`、`incomplete` 都是 0、沒有缺少或不符的副本，而且 `tier` 不低於那個目的地最新一次 push 的 tier，建議的 verify 帶 `--tier`。
+
 ### VERDICT 與輸出
 
-VERDICT 欄位依序：`dataset`、`plan`（有才寫）、`test`（有才寫）、`gate`（1 到 7，或 `done`）、`step`、`pending`（待辦數）、`unreadable_runs`（> 0 才寫）、`unreadable_profiles`（> 0 才寫）。有任一個 unreadable（讀不動的 run 卡或 `submit.yaml`）時 `status=WARN`，否則 `OK`；exit 0，FAIL 時 exit 1。人看的第一行用 ASCII 的 `|` 分隔，繁體中文 Windows 的主控台（cp950）也印得出來。有 `then:` 時在 `why:` 下面多一行。`--json` 時 result 是 `{"dataset", "plan", "test", "gates", "next", "also", "pending"}`，stdout 只有 JSON、VERDICT 在 stderr。
+VERDICT 欄位依序：`dataset`、`plan`（有才寫）、`test`（有才寫）、`gate`（1 到 7，或 `done`）、`step`、`pending`（待辦數）、`unreadable_runs`（> 0 才寫）、`unreadable_profiles`（> 0 才寫）。有任一個 unreadable（讀不動的 run 卡或 `submit.yaml`）時 `status=WARN`，否則 `OK`；exit 0，FAIL 時 exit 1：預登記或 `submit.yaml` 的 metric 沒有登記 → `unknown_metric:`（用 `--plugin` 登記比賽自己的 metric），`submit.yaml` 指名的 plan 不存在 → `not_found:`。失敗的 VERDICT 仍帶命令列給的 `dataset`、`plan`、`test`。人看的第一行用 ASCII 的 `|` 分隔，繁體中文 Windows 的主控台（cp950）也印得出來。有 `then:` 時在 `why:` 下面多一行。`--json` 時 result 是 `{"dataset", "plan", "test", "gates", "next", "also", "pending"}`，stdout 只有 JSON、VERDICT 在 stderr。
 
 ```
 dataset demo | plan fixed-v1 | test none
@@ -49,7 +60,7 @@ gate 6 final      not_yet
 gate 7 backup     not_yet
 next: vcp eval preregister --dataset demo --id <claim-id> --claim "<what the candidate improves>" --component "<what changed>" --class <model|tuning> --baseline-run baseline --candidate-run trained --metric accuracy --subsets valA,valB
       why: Write the claim before measuring this run; a claim written after the reading is refused.
-also: vcp submit init --dataset <test-dataset> --eval-dataset demo --plan fixed-v1 --sealed <sealed-subset> --platform <manual|kaggle> --metric accuracy
+also: vcp data split --name demo --plan-id <new-plan-id>
 VERDICT cmd=next status=OK dataset=demo plan=fixed-v1 gate=3 step=claim pending=2
 ```
 

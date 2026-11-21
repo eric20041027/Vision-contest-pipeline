@@ -65,10 +65,24 @@
 - 第 4 關裡 `judge` 的待辦排在 `stage` 之前：先有判決才有東西可以 stage。
 - 人看的第一行用 ASCII 的 ` | ` 分隔，不用 `·`：繁體中文 Windows 的主控台（cp950）印不出 U+00B7。
 
+整條分支審查之後的修正（F0–F7，2026-11-20）：
+
+- F0 測試的 builder 改寫成真實命令寫下的樣子（`ingest` 的 run 卡帶雜湊過的預測檔、`train run` 的卡沒有預測、`fuse build` 的卡是 `FUSE_FRAMEWORK` 並有 `fuse.json`、讀數帶 run 卡的 sha 與子集樣本數、判決帶它引用的讀數、`final` 一定接一列 `lock`、`verify` 列沒有 `failed`）。原本的判斷規則表照理想化的紀錄寫成，下面的修正都是它與真實命令之間的落差。
+- F1 好的 verify = 有 `dest`、沒有 `error`、`vcp.backup.status.local_ok`（drift、bad_stamps、incomplete 都是 0）、`copies` 沒有 missing 與 mismatch、`tier` 不低於那個目的地最新 push 的 tier；建議的 verify 帶 `--tier <push 的 tier>`。**裁決**：不用 `backup status` 的 `passed`（它要求 tier 3），tier 1 的 push 在 tier 1 驗過就算完成，與 brief 一致；`backup status` 仍會把它列成未完整驗證。**裁決**：最新的 push 有 `failed` 時建議再 push 一次（同一個 dest 與 tier），不建議 verify——那個 verify 一定會報缺檔。只有比最新 `final` 晚寫的 manifest 算數。
+- F2 台帳鎖住時第 4、5 關不產生 stage 與上傳待辦（鎖住時只有決選選中的 id 能送，照 `assert_unlocked`）；`GateInputs.now` 由 `load_inputs` 以 `stamp()` 填入，過了 `deadline`（`now >= deadline`，照 `assert_before_deadline`）也不產生；`final` 之後解鎖又有新上傳時再建議一次 `final`。**裁決**：台帳鎖住卻沒有 `final`（手動 `submit lock`）時，第 6 關建議 `submit unlock --reason "<why>"`，否則每道關卡都會是 `ok`，`next` 會說「全部完成」。**裁決**：manual 平台的 `record --at` 用的是 `--at` 的時間比 deadline，所以 deadline 之前上傳、之後才記錄其實會被接受；`next` 照 brief 過期就不建議，見開放待辦。
+- F3 第 6 關照 `submit final` 的檢查：重用 `vcp.submit.final.sealed_reading`（`params_hash` 是 `TestSide.sealed_params_key`，`sealed_size` 是 P 分給 sealed 子集的樣本數），沒有、過期、不完整都要重量；`errored` 的上傳跳過（`_errored`）；baseline 也要 sealed 讀數、只有 probe 不用；解封指令帶 `metric_params` 的 `--params`；run 卡沒有 sealed 子集的預測時先 ingest。決選待辦是 `submit final --dry-run`、`then` 是真正的 `submit final`。`board_rule: last` 用 `_reupload_target`，重送指令照 `resend_hint` 寫成命令（kaggle 是 `upload --force "final re-send"`，manual 是 `record --at "<YYYY-MM-DD HH:MM>"`；`resend_hint` 本身回的是給人看的句子）。`board_rule: best` 用 `_differing_selection`。**裁決**：brief 說 `selected` 要比最新 `final` 晚才算，沒有照做：`select --record` 記的集合與最新一筆相同時不寫新列，時間條件會讓已經正確的選取永遠關不掉這道關卡；`final` 自己也只比集合不比時間。這三個私有函式（`_errored`、`_reupload_target`、`_differing_selection`）是純函式，直接 import。
+- F4 已經是某個主張的 candidate 或 baseline 的 run 不再建議新主張；融合 run 改建議 `fuse ablate --recipe <fuse.json 的 recipe_id> --preregister --metric M --bases E`。**裁決**：加了 `--bases E`（brief 的指令沒有）：`ablate` 預設 `valA,valB`，plan 的 eval 子集叫別的名字時沒有它就會失敗。**裁決**：`ablate` 沒有 `--preregister` 時建的變體（配方 id 是 `variant_id(別的融合配方, 成員)`）不建議，一個成員的配方也不建議（`single_member`）。判決前先確認 baseline 在每個主張的子集上都量過；融合 candidate 只在每個成員都有 component 是它的 PASS 時才 stage（照 `admit` 的 `member_not_admitted`），`fuse.json` 讀不動時不 stage。`load_inputs` 多讀 P 上每個 run 的 `fuse.json`（`GateInputs.fuse_records`）。
+- F5 建議 `eval measure --run R` 之前先比對 run 卡與 `vcp.measure.measure.default_subsets`（receipts 需要讀盤，略過）；缺預測的子集改建議 ingest（既有的 run 不帶 `--trained-on`，`ingest` 會拒絕與卡上不同的值）。**裁決**：融合 run 不能 ingest（`fusion_run:`），改建議 `fuse build --run R --subsets S`。量 candidate 與 baseline 都帶主張的 `--params`。「量過」改成「最新一筆讀數是用現在的預測量的」（`vcp.measure.judge._latest` 加上 `_assert_reading_matches_card` 的比對），否則 `eval judge` 會拒絕。PASS 引用的讀數不新鮮（照 `vcp.submit.gate._assert_fresh`）時不 stage，判決待辦先重量（`then` 是 `eval judge`）再重判。
+- F6 kernel 的 stage 是 `--kernel <user/notebook> --version <version>`、不帶 `--test-run`，`require_code` 是 `snapshot` 以上時加 `--code <code-snapshot-id>`；`submit init` 加 `--writer <writer>`，why 提醒先匯入測試資料集、kaggle 還要 `--competition`；plan 沒有 sealed 子集時不建議 `submit init`，改建議用新 id 重新 `data split`；稽核建議帶 `--against`。**裁決**：已經有 `submit.yaml`、但它的 `sealed_subset` 不是 P 的 sealed 子集時，stage 也會被拒絕（`sealed_subset:`），同樣改建議新的 plan。`test_every_suggested_command_uses_real_options` 多檢查幾個組合（kernel 不帶 `--test-run`、file 一定帶、`init` 帶 `--writer`、不對融合 run ingest、既有 run 不帶 `--trained-on`、第二次上傳帶 `--force`）。
+- 規則檔分成 `rules_eval.py`（第 1–3 關與共用的指令組合）、`rules_judge.py`（第 4 關的判決）、`rules_submit.py`（stage 與上傳）、`rules_final.py`（決選與備份），每個都在 330 行以內。
+
 ### 開放待辦
 
-- 關卡 5 只能回報「已 stage」，`verify` 不留台帳事件，所以 `next` 分不出「驗過了沒」。
-- 「比賽快結束」`next` 不知道：只要有上傳、沒有 final，就會建議 `submit final`；`deadline` 欄位目前沒有用到。
+- 關卡 5 只能回報「已 stage」，`verify` 不留台帳事件，所以 `next` 分不出 stage 出來的檔驗過了沒。
+- `deadline` 只用來擋 stage 與上傳；`next` 不會因為 deadline 還遠就先不建議 `submit final`（它只把決選放在 `--dry-run` 之後，並在 why 說真正的 final 屬於比賽結尾）。
+- 主張與判決沒有依 plan 篩選：別的 plan 上的主張也會讓第 3 關不建議新主張，或產生第 4 關的待辦。
+- manual 平台過了 deadline 之後，deadline 之前就上傳、但還沒 `record` 的 id 不會被建議（`record --at` 比的是 `--at` 的時間，其實會接受）。
+- 好的 verify 只要求 tier 不低於 push 的 tier；`backup status` 的「已驗證」要求 tier 3，兩者會不一致，直到推完三個 tier。
+- `stage` 對 candidate 還檢查 provenance（`observed_sealed`、`provenance_required`）與 `code_required`，`final` 排名時也會；那些要讀 receipts 與快照，`next` 沒有照抄，所以它可能建議一個會被這些理由拒絕的 stage。
 - 備份只在 `final` 之後建議；沒有測試資料集的比賽永遠到不了關卡 7。
-- `board_rule: best` 的比賽，`final` 什麼都沒選（`chosen` 是空的）時 `next` 不給選取建議，雖然 `vcp submit select --none` 存在。
 - 關卡 6 的前提只看已 stage 的 id 的上傳；對不是 stage 出來的上傳（例如 `foreign:`）它看不到。

@@ -139,7 +139,22 @@ def test_an_unadopted_shared_ledger_is_recorded_not_raised(roots):
 def test_an_unknown_metric_in_a_claim_fails(roots):
     paths = write_dataset(roots)
     write_prereg(paths, "c1", baseline="a", candidate="b", metric="no-such-metric")
-    with pytest.raises(Exception, match="no-such-metric"):
+    with pytest.raises(ValidationFailed, match=r"^unknown_metric: .*no-such-metric"):
+        inputs_for(roots)
+
+
+def test_an_unknown_metric_in_the_test_profile_fails(roots):
+    write_dataset(roots)
+    write_profile(roots, "demo-test", eval_dataset="demo", metric="no-such-metric")
+    with pytest.raises(ValidationFailed, match=r"^unknown_metric: .*no-such-metric"):
+        inputs_for(roots)
+
+
+def test_a_test_profile_naming_a_plan_that_does_not_exist_is_not_found(roots):
+    paths = write_dataset(roots)
+    add_plan(paths, "fixed-v2")
+    write_profile(roots, "demo-test", eval_dataset="demo", plan_id="fixed-v9")
+    with pytest.raises(ValidationFailed, match=r"^not_found: .*fixed-v9"):
         inputs_for(roots)
 
 

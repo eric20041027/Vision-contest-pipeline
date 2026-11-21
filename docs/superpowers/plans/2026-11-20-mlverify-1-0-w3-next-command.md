@@ -52,42 +52,57 @@
 | 讀數 | `ReadingsLedger(paths.measure_dir / READINGS_LEDGER)` 整份 |
 | anchors | `load_anchors(paths)` |
 | 預登記 | `list_preregs` + `load_prereg`，依 `prereg_time`（沒有就排最後）、id 排序 |
-| 預登記的參數鍵 | `params_key(effective_params(get_metric(pr.metric), pr.params))`。不認得的 metric 讓 `get_metric` 的錯誤直接成為 FAIL；`--plugin` 可以先登記比賽自己的 metric |
+| 預登記的參數鍵 | `params_key(effective_params(get_metric(pr.metric), pr.params))`。不認得的 metric → FAIL `unknown_metric:`（不是 registry 的 ABORT）；`--plugin` 可以先登記比賽自己的 metric |
 | 判決 | `vcp.submit.gate.latest_judgements(paths)` |
 | 提交台帳 | `vcp.submit.location.read_only(paths_T, profile)`。丟出訊息以 `not_adopted:` 開頭的 `ValidationFailed` 時不 FAIL，記成「要 adopt」 |
+| sealed 讀數的參數鍵 | `params_key(effective_params(get_metric(profile.metric), profile.metric_params))`，存在 `TestSide.sealed_params_key`；metric 不認得 → FAIL `unknown_metric:`。`submit.yaml` 指名的 plan 不存在 → FAIL `not_found:` |
+| 融合紀錄 | P 上每個有 `runs/<id>/fuse.json` 的 run：`load_record`；讀不動記成 None（`submit stage` 會在它上面失敗） |
+| 現在 | `GateInputs.now = stamp()`；規則用它比 `deadline`，自己不讀時鐘 |
 | 備份台帳 | `BackupLedger(paths_T.backup_log)`；沒有 T 就不讀 |
 | 稽核 | `cache/audit/summary.json` 存在 = 跑過稽核；`cache/audit/groups.json` 存在且至少一個鍵 = 有重複群組 |
 
 ### 每道關卡產生哪些待辦
 
-下表的 `B` 是 baseline run、`M` 是 baseline 的 metric：有 anchor 時取第一個符合 P 的 anchor 的 run 與它讀數的 metric，否則取 P 上最早的一筆 eval 子集讀數。`<…>` 是 `next` 不可能知道、要使用者填的值。`E` 是 P 的 eval 子集（逗號分隔），`TR` 是 train 子集，`S` 是 sealed 子集。
+> 本表在 2026-11-20 的整條分支審查之後修訂：原表依理想化的紀錄寫成，真實命令寫下與要求的比它多；修訂後的規則照真實命令自己的檢查（見後記 `## W3 next 指令` 的執行期裁決）。
+
+下表的 `B` 是 baseline run、`M` 是 baseline 的 metric：有 anchor 時取第一個符合 P 的 anchor 的 run 與它讀數的 metric，否則取 P 上最早的一筆 eval 子集讀數。`<…>` 是 `next` 不可能知道、要使用者填的值。`E` 是 P 的 eval 子集（逗號分隔），`TR` 是 train 子集，`S` 是 sealed 子集。「量 R」一律指**量之前先有預測**：R 的 run 卡缺 `default_subsets(P, R)`（`measure` 預設會讀的乾淨 eval 子集）中某個子集的預測時，改成 `vcp eval ingest --run R --dataset D --plan P --subset <缺的那個> --format <format> --src <predictions>`（既有的 run 不帶 `--trained-on`）；R 是融合 run 時改成 `vcp fuse build --dataset D --recipe <配方> --run R --subsets <缺的那個>`。「讀數新鮮」指該格最新一筆讀數的 `prediction_sha` 等於 run 卡現在的預測 sha（`eval judge` 只接受這種）。「鎖住」是 `lock_state()` 不是 None；「過期」是 `now >= deadline`。
 
 | 關卡 | 條件 | 待辦（step · subject · command） | why |
 |---|---|---|---|
-| 1 | 沒有 P 且沒有稽核 | `audit` · D · `vcp data audit --name D` | 先找近似重複與測試集重疊，再寫切分 |
+| 1 | 沒有 P 且沒有稽核 | `audit` · D · `vcp data audit --name D --against <T，沒有就 <test-dataset>>` | 先找近似重複與測試集重疊，再寫切分 |
 | 1 | 沒有 P | `split` · D · `vcp data split --name D --plan-id <plan-id>`，有重複群組時加 ` --group-from-audit` | 切分只寫一次，之後不能改 |
-| 2 | 有 P、P 上沒有任何 eval 子集讀數、有 run | `baseline` · 最早的 run R · `vcp eval measure --run R` | 第一個量過的 run 就是之後每個主張比較的 baseline |
+| 2 | 有 P、P 上沒有任何 eval 子集讀數、有 run | `baseline` · 最早的 run R · 量 R：`vcp eval measure --run R` | 第一個量過的 run 就是之後每個主張比較的 baseline |
 | 2 | 同上但沒有 run | `baseline` · D · `vcp eval ingest --run <run> --dataset D --plan P --subset <E 的第一個> --format <format> --src <predictions> --trained-on TR` | 還沒有任何 run；每個 eval 子集各 ingest 一次（列出 E），或用 `vcp train run` 包住訓練 |
-| 2 | 有讀數，但沒有任何讀數 r 使 `anchor_key(P, r.subset, r.metric, params_key(r.params))` 在 anchors 裡 | `baseline` · 最早讀數的 run · `vcp eval anchor --run R --subset <該讀數的子集> --metric <該讀數的 metric>`，參數非空時每個鍵加 ` --params k=v` | 把 baseline 的讀數凍結成之後每個 run 的護欄 |
-| 3 | 有 baseline；某個 run 沒有任何讀數、也不是任何預登記的 candidate | `claim` · 該 run · 預登記指令（見下），`--candidate-run` 是該 run | 先寫主張再量；量過才寫的主張會被拒絕 |
-| 3 | 有 baseline、上一列沒有產生待辦，而且「沒有預登記」或「每份預登記都判決過且沒有 PASS」 | `claim` · D · 預登記指令，`--candidate-run <candidate-run>` | 先寫下一個主張，再訓練或量 candidate |
-| 4 | 預登記沒有判決，candidate run 不存在 | `judge` · 預登記 id · `vcp eval ingest --run C --dataset D --plan P --subset <E 的第一個> --format <format> --src <predictions> --trained-on TR` | 主張指名的 run 還沒有 |
-| 4 | 預登記沒有判決，`measured_subsets` 少了某些主張的子集 | `judge` · 預登記 id · `vcp eval measure --run C --metrics <pr.metric>` | 在主張的子集上量 candidate（列出缺的子集） |
-| 4 | 預登記沒有判決，主張的子集都量過 | `judge` · 預登記 id · `vcp eval judge --dataset D --prereg <id>` | candidate 在每個主張的子集上都有讀數 |
-| 4 | 有 PASS、沒有 T（只產生一筆） | `stage` · D · `vcp submit init --dataset <test-dataset> --eval-dataset D --plan P --sealed <S，沒有就 <sealed-subset>> --platform <manual\|kaggle> --metric <PASS 那份的 metric>` | 有 candidate 通過了；先設定在哪裡、怎麼提交 |
+| 2 | 有讀數，但沒有任何讀數 r 使 `anchor_key(P, r.subset, r.metric, params_key(r.params))` 在 anchors 裡 | `baseline` · 最早讀數的 run · `vcp eval anchor --run R --subset <該讀數的子集> --metric <該讀數的 metric>`，參數非空時每個鍵（依鍵排序）加 ` --params k=v` | 把 baseline 的讀數凍結成之後每個 run 的護欄 |
+| 3 | 有 baseline；某個一般 run 沒有任何讀數，也不是任何預登記的 candidate 或 baseline | `claim` · 該 run · 預登記指令（見下），`--candidate-run` 是該 run | 先寫主張再量；量過才寫的主張會被拒絕 |
+| 3 | 有 baseline；某個融合 run（`source.framework == FUSE_FRAMEWORK`）沒有讀數、不是任何預登記的 candidate 或 baseline、不是 `ablate` 的變體（配方 id 不是 `variant_id(別的融合配方, 成員)`），配方至少兩個成員 | `claim` · 該 run · `vcp fuse ablate --dataset D --recipe <fuse.json 的 recipe_id，讀不到就 <recipe-id>> --preregister --metric M --bases E` | 融合 run 逐個成員准入：ablate 為每個成員寫一份主張 |
+| 3 | 有 baseline、上兩列沒有產生待辦，而且「沒有預登記」或「每份預登記都判決過且沒有 PASS」 | `claim` · D · 預登記指令，`--candidate-run <candidate-run>` | 先寫下一個主張，再訓練或量 candidate |
+| 4 | 預登記沒有判決（或最新判決是 PASS 但引用的讀數已不新鮮，見下），candidate run 不存在 | `judge` · 預登記 id · `vcp eval ingest --run C --dataset D --plan P --subset <E 的第一個> --format <format> --src <predictions> --trained-on TR` | 主張指名的 run 還沒有 |
+| 4 | 同上，baseline B 在某些主張的子集上沒有新鮮讀數 | `judge` · 預登記 id · 量 B：`vcp eval measure --run B --metrics <pr.metric>`，主張的每個參數加 ` --params k=v` | 先量 baseline；少了它 `eval judge` 會寫下永久的 FAIL `missing_readings` |
+| 4 | 同上，B 都有，candidate C 在某些主張的子集上沒有新鮮讀數 | `judge` · 預登記 id · 量 C：`vcp eval measure --run C --metrics <pr.metric>`，主張的每個參數加 ` --params k=v` | 在主張的子集上量 candidate（列出缺的子集） |
+| 4 | 同上，兩邊都有新鮮讀數 | `judge` · 預登記 id · `vcp eval judge --dataset D --prereg <id>` | 每個主張的子集上兩邊都有讀數 |
+| 4 | 最新判決是 PASS，但它的某個 `reading_ids` 不在讀數台帳、或那筆讀數的 `prediction_sha` 不是 run 卡現在的預測 sha（照 `vcp.submit.gate._assert_fresh`） | 走上面三列（量測待辦的 `then` 是 `vcp eval judge --dataset D --prereg <id>`）；這份 PASS 不能 stage | 那份 PASS 建立在已被換掉的預測上 |
+| 4 | 有 PASS、沒有 T、P 有 sealed 子集（只產生一筆） | `stage` · D · `vcp submit init --dataset <test-dataset> --eval-dataset D --plan P --sealed S --platform <manual\|kaggle> --metric <PASS 那份的 metric> --writer <writer>` | 有 candidate 通過了；先設定在哪裡、怎麼提交。測試資料集要先匯入，kaggle 還要 `--competition` |
+| 4 | 有 PASS、沒有 T、P 沒有 sealed 子集（只產生一筆） | `stage` · D · `vcp data split --name D --plan-id <new-plan-id>`（有重複群組時加 ` --group-from-audit`） | P 沒有 sealed 子集，決選要用它；寫一個新 plan（預設子集含 sealed holdout） |
 | 4 | 有 PASS、T 要 adopt（只產生一筆） | `stage` · T · `vcp submit ledger adopt --dataset T` | `submit.yaml` 是 `ledger: shared`，但還沒有任何 checkout adopt |
-| 4 | PASS 的 candidate C 沒有任何 `staged` 列的 `eval_run == C` | `stage` · C · `vcp submit stage --dataset T --id <submission-id> --eval-run C --test-run <test-run>`；`submission_kind == "kernel"` 時加 ` --kernel <user/notebook>` | 主張 `<id>` 通過了；用 C 與預測 T 的那個 run 來 stage |
-| 5 | `staged` 但沒有 `uploaded` 的 id | `upload` · id · `vcp submit verify --dataset T --id <id>`；`then`：kaggle 是 `vcp submit upload --dataset T --id <id>`，manual 是 `vcp submit record --dataset T --id <id> --at "<YYYY-MM-DD HH:MM>"` | stage 了但還沒送出；先驗檔再送 |
-| 6 | 有上傳、沒有 `final`，某個上傳過的 `candidate` 的 eval run 在 (`profile.plan_id`, `profile.sealed_subset`, `profile.metric`) 上沒有讀數 | `final` · 該 run · `vcp eval measure --run C --subsets <sealed> --metrics <metric> --unseal --reason "<why now>"` | `final` 用 sealed 讀數排名；打開 holdout 會被記錄並在決選時計入 |
-| 6 | 有上傳、沒有 `final`，上一列沒有待辦 | `final` · T · `vcp submit final --dataset T` | 比賽快結束時：從 sealed 讀數選出最終提交並封住台帳 |
-| 6 | 有 `final`、`board_rule == "best"`、沒有 `selected` | `final` · T · `vcp submit select --dataset T --record <最新 final 的 chosen，逗號分隔>` | 在平台上勾這幾發，再記下你實際勾的 |
-| 7 | 有 `final`、沒有任何 `manifest` 列 | `backup` · T · `vcp backup manifest --dataset T --conclusion all` | 決選鎖住了；列出它背後的證據 |
-| 7 | 最新的 manifest M 沒有 `push` | `backup` · M · `vcp backup push --dataset T --manifest M --dest <dest>` | 把證據推到另一個地方 |
-| 7 | M 有 push，沒有 `failed` 為空的 `verify` | `backup` · M · `vcp backup verify --dataset T --manifest M --dest <最新 push 的 dest>` | 一個檔一個檔驗副本 |
+| 4 | T 的台帳鎖住或已過期 | 沒有 stage 待辦 | `submit stage` 會以 `locked:` / `past_deadline:` 拒絕 |
+| 4 | PASS 的 candidate C 沒有 `staged` 列的 `eval_run == C`，`submit stage` 會准入（照 `vcp.submit.gate.admit`：有 `fuse.json` 的 C 每個成員都要有一份 component 是該成員的 PASS；用到的 PASS 都新鮮），但 `profile.sealed_subset` 不是 P 的 sealed 子集（只產生一筆） | `stage` · D · `vcp data split --name D --plan-id <new-plan-id>` | `submit stage` 會以 `sealed_subset:` 拒絕 |
+| 4 | 同上，sealed 子集正確 | `stage` · C · file：`vcp submit stage --dataset T --id <submission-id> --eval-run C --test-run <test-run>`；kernel：`vcp submit stage --dataset T --id <submission-id> --eval-run C --kernel <user/notebook> --version <version>`，`require_code` 是 `snapshot` 以上時加 ` --code <code-snapshot-id>` | 主張 `<id>` 通過了；用 C 與預測 T 的那個 run 來 stage |
+| 5 | 已過期 | 沒有上傳待辦 | `submit upload` / `record` 會以 `past_deadline:` 拒絕 |
+| 5 | `staged` 但沒有 `uploaded` 的 id，台帳沒鎖住（鎖住時只有最新 `final` 選中的 id 能送，照 `assert_unlocked`） | `upload` · id · `vcp submit verify --dataset T --id <id>`；`then`：kaggle 是 `vcp submit upload --dataset T --id <id>`，manual 是 `vcp submit record --dataset T --id <id> --at "<YYYY-MM-DD HH:MM>"` | stage 了但還沒送出；先驗檔再送 |
+| 6 | 台帳鎖住、沒有 `final` | `final` · T · `vcp submit unlock --dataset T --reason "<why>"` | 台帳被手動鎖住、沒有決選；stage、上傳與 final 都會被拒絕 |
+| 6 | 有上傳，且「沒有 `final`」或「有 `final`、沒鎖住、有比它晚記下的上傳」；某個會被排名的上傳（不是 probe、最新上傳的結果不是 `errored`；baseline 也算）的 eval run 用 `vcp.submit.final.sealed_reading` 得不到可用的 sealed 讀數（沒有、過期、不完整；`sealed_size` 是 P 分給 S 的樣本數） | `final` · 該 run · run 卡沒有 S 的預測時是 S 的 ingest（融合 run 是 `fuse build`）；否則 `vcp eval measure --run C --subsets S --metrics <metric> --unseal --reason "<why now>"`，`metric_params` 每個鍵加 ` --params k=v` | `final` 用 sealed 讀數排名；打開 holdout 會被記錄並在決選時計入，所以放在決選前一刻 |
+| 6 | 同上條件，上一列沒有待辦 | `final` · T · `vcp submit final --dataset T --dry-run`；`then`：`vcp submit final --dataset T` | 先看 dry run 的選擇；真正的 final 會鎖住台帳，屬於比賽結尾 |
+| 6 | 有 `final`、`board_rule == "last"`、`_reupload_target` 說最後一筆上傳不是決選的第一發、沒過期 | `final` · 那個 id · kaggle：`vcp submit upload --dataset T --id <id> --force "final re-send"`；manual：`vcp submit record --dataset T --id <id> --at "<YYYY-MM-DD HH:MM>"`（照 `resend_hint`） | 平台算最後一筆上傳；把決選的那發再送一次 |
+| 6 | 有 `final`、`board_rule == "best"`，沒有 `selected`，或最新的 `selected` 與決選不同（`_differing_selection`，包括 `--none`） | `final` · T · `vcp submit select --dataset T --record <最新 final 的 chosen，逗號分隔>` | 在平台上勾這幾發，再記下你實際勾的 |
+| 7 | 有 `final`、沒有任何比最新 `final` 晚寫的 `manifest` 列 | `backup` · T · `vcp backup manifest --dataset T --conclusion all` | 決選鎖住了；列出它背後的證據（較早的 manifest 不涵蓋這次決選） |
+| 7 | 那些 manifest 中最新的 M 沒有 `push` | `backup` · M · `vcp backup push --dataset T --manifest M --dest <dest>` | 把證據推到另一個地方 |
+| 7 | M 沒有好的 verify，且最新的 push 有 `failed` | `backup` · M · `vcp backup push --dataset T --manifest M --dest <該 push 的 dest> --tier <該 push 的 tier>` | 上一次 push 有檔沒驗過；再推一次 |
+| 7 | M 沒有好的 verify（好的 = 有 `dest`、沒有 `error`、`drift`、`bad_stamps`、`incomplete` 都是 0（`vcp.backup.status.local_ok`）、`copies` 沒有 missing 與 mismatch、`tier` 不低於那個目的地最新 push 的 tier） | `backup` · M · `vcp backup verify --dataset T --manifest M --dest <最新 push 的 dest> --tier <最新 push 的 tier>` | 一個檔一個檔驗副本，涵蓋 push 推過的 tier |
 
 **預登記指令**：`vcp eval preregister --dataset D --id <claim-id> --claim "<what the candidate improves>" --component "<what changed>" --class <model|tuning> --baseline-run B --candidate-run <C> --metric M --subsets E`。
 
-**`--plugin`**：`next` 收到的每個 `--plugin X`，都附加到它建議的 `eval measure`、`eval anchor`、`eval preregister`、`eval judge`、`eval ingest` 指令後面（` --plugin X`）。
+**`--plugin`**：`next` 收到的每個 `--plugin X`，都附加到它建議的 `eval measure`、`eval anchor`、`eval preregister`、`eval judge`、`eval ingest`、`fuse ablate`、`fuse build` 指令後面（` --plugin X`）。
 
 ### 輸出
 

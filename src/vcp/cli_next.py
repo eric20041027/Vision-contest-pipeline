@@ -92,4 +92,9 @@ def next_cmd(
         warn = report.unreadable_runs or report.unreadable_profiles
         return ("WARN" if warn else "OK"), _fields(report), payload, _human(report)
 
-    run_command("next", json_mode, data_root, fn, context={"dataset": dataset})
+    context: dict[str, FieldValue] = {"dataset": dataset}
+    if plan is not None:
+        context["plan"] = plan
+    if test is not None:
+        context["test"] = test
+    run_command("next", json_mode, data_root, fn, context=context)

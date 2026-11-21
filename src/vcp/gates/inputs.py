@@ -12,7 +12,7 @@ from pathlib import Path
 
 from vcp.backup.ledger import BackupLedger
 from vcp.core.config import load_yaml_model
-from vcp.core.errors import ValidationFailed
+from vcp.core.errors import PlanMismatchError, RegistryError, ValidationFailed
 from vcp.core.paths import DatasetPaths
 from vcp.core.time import stamp
 from vcp.data.schema import DatasetCard
@@ -135,7 +135,23 @@ def _pick_plan(
         raise ValidationFailed(
             f"mismatch: plan {chosen!r} is not the test profile's plan {test_profile.plan_id!r}"
         )
-    return load_plan(paths, chosen)
+    try:
+        return load_plan(paths, chosen)
+    except PlanMismatchError as e:  # submit.yaml names a plan that was never written
+        raise ValidationFailed(f"not_found: split plan {chosen!r}: {e}") from e
+
+
+def _params_key(metric: str, params: Mapping[str, str], where: str) -> str:
+    """The params key of ``metric``'s effective params; an unknown metric is the user's to fix
+    (a typo, or a missing ``--plugin``), so a FAIL rather than the registry's ABORT."""
+    try:
+        found = get_metric(metric)
+    except RegistryError as e:
+        raise ValidationFailed(
+            f"unknown_metric: {where} names metric {metric!r}; pass --plugin with the module "
+            f"that registers it ({e})"
+        ) from e
+    return params_key(effective_params(found, dict(params)))
 
 
 def _test_side(paths: DatasetPaths, name: str, profile: PlatformProfile) -> TestSide:
@@ -153,8 +169,8 @@ def _test_side(paths: DatasetPaths, name: str, profile: PlatformProfile) -> Test
         ledger=ledger,
         adopt_needed=adopt_needed,
         backup=BackupLedger(paths_t.backup_log),
-        sealed_params_key=params_key(
-            effective_params(get_metric(profile.metric), profile.metric_params)
+        sealed_params_key=_params_key(
+            profile.metric, profile.metric_params, f"{name}'s submit.yaml"
         ),
     )
 
@@ -185,7 +201,9 @@ def load_inputs(
     plugins: Sequence[str] = (),
 ) -> GateInputs:
     """Everything the gate rules read, in one pass. Raises ``ValidationFailed`` for a missing
-    card, an ambiguous or mismatched plan or test dataset, and an unknown metric in a claim."""
+    card, an ambiguous, mismatched or missing plan or test dataset (``not_found:`` for a plan
+    submit.yaml names that was never written), and an unknown metric in a claim or in
+    submit.yaml (``unknown_metric:``)."""
     if not paths.card_yaml.is_file():
         raise ValidationFailed(f"dataset card not found: {paths.card_yaml}")
     load_yaml_model(paths.card_yaml, DatasetCard)
@@ -213,7 +231,7 @@ def load_inputs(
         anchors=load_anchors(paths),
         preregs=preregs,
         prereg_params={
-            pr.prereg_id: params_key(effective_params(get_metric(pr.metric), pr.params))
+            pr.prereg_id: _params_key(pr.metric, pr.params, f"claim {pr.prereg_id!r}")
             for pr in preregs
         },
         judgements=latest_judgements(paths),

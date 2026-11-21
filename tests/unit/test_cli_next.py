@@ -103,6 +103,23 @@ def test_a_missing_dataset_with_json_still_names_the_dataset(roots):
     assert doc["fields"]["dataset"] == "nope"
 
 
+def test_a_failure_keeps_the_plan_and_test_it_was_asked_about(roots):
+    r = _next(roots, "--dataset", "nope", "--plan", "fixed-v1", "--test", "nope-test", "--json")
+    assert r.exit_code == 1
+    fields = json.loads(r.stdout)["fields"]
+    assert (fields["dataset"], fields["plan"], fields["test"]) == ("nope", "fixed-v1", "nope-test")
+
+
+def test_an_unknown_metric_fails_not_aborts(roots):
+    paths = write_dataset(roots)
+    write_prereg(paths, "c1", baseline="a", candidate="b", metric="no-such-metric")
+    r = _next(roots, "--dataset", "demo")
+    assert r.exit_code == 1, r.output
+    v = _verdict(r.output)
+    assert "status=FAIL" in v
+    assert "unknown_metric:" in v
+
+
 def test_next_on_a_fresh_dataset_points_at_the_audit(roots):
     _bare_dataset(roots)
     r = _next(roots, "--dataset", "demo")

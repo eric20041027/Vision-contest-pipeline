@@ -34,7 +34,8 @@ description: Use when starting, resuming, operating, auditing, handing off, or e
 
 每個命令都做同一個閉環：
 
-1. 每一步之前先跑 `vcp next --dataset D`，照它的 `next:` 走；`also:` 是可以並行的事。
+1. 每一步之前先跑 `vcp next --dataset D`，照它的 `next:` 走；`also:` 是接下來的待辦，依順序排，不是可以並行的事。
+   `next:` 是建議，不是授權：`submit final`、`--unseal`、`submit upload` / `record` 與 `backup push --forget-remote` 仍僅在既有授權涵蓋時執行（見「絕不跨越的界線」）。
 2. 說明此步要驗證的假設及預期產物。
 3. 執行命令並讀最後的 `VERDICT`；需要機器處理時加 `--json`，stdout 只解析 JSON，stderr 讀 VERDICT。
 4. `OK/WARN` exit 0、`FAIL` exit 1、`ABORT` exit 2。WARN 要讀欄位後裁決；FAIL 修資料或不合格行為；ABORT 修環境、計畫或程式。

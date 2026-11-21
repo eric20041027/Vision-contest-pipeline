@@ -166,7 +166,7 @@ flowchart TD
 
 | 命令群 | 負責 | 主要命令 |
 |---|---|---|
-| `vcp next` | 讀完一場比賽的所有紀錄，印出下一個合法的指令；什麼都不寫。 | `next` |
+| `vcp next` | 讀完一場比賽的所有紀錄，印出下一個合法的指令；除了命令紀錄什麼都不寫。 | `next` |
 | `vcp data` | 資料卡、正規列、切分計畫、進場稽核、解碼快取、資料集差異 | `import`、`validate`、`split`、`audit`、`export`、`materialize`、`diff` |
 | `vcp eval` | 讀數、護欄、預登記、判決 | `ingest`、`measure`、`anchor`、`sigma`、`preregister`、`judge`、`status`、`report` |
 | `vcp fuse` | 融合配方和成員的審核 | `recipe`、`build`、`ablate` |

@@ -9,7 +9,7 @@ import tarfile
 import tempfile
 import tomllib
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from email.parser import Parser
 from functools import partial
@@ -25,8 +25,15 @@ SDIST_TOP_LEVEL = {
     "CHANGELOG.md",
     "src",
 }
-RELATIVE_LINK = re.compile(r"\]\((?!https?://|#|mailto:)([^)\r\n]+)\)")
-RELATIVE_IMAGE = re.compile(r'(?<![\w:-])src="(?!https?://|#|mailto:)([^"\r\n]+)"')
+ALLOWED_TARGET_PREFIXES = ("https://", "http://", "#", "mailto:")
+# The lookahead lets a linked image contribute both its own URL and the outer link URL.
+MARKDOWN_LINK = re.compile(
+    r"(?=(?:(?P<image>!)|(?<!!))\[(?:[^\[\]\r\n]|\[[^\[\]\r\n]*\])*\]\("
+    r"[ \t]*(?P<target>[^\s)]*)(?=\s|\)))"
+)
+MARKDOWN_REFERENCE = re.compile(r"^\[[^\]\r\n]+\]:[ \t]*(\S+)", re.MULTILINE)
+HTML_TAG = re.compile(r"""<([a-z][\w:-]*)(\s+(?:[^<>'"]|"[^"]*"|'[^']*')*)>""", re.IGNORECASE)
+HTML_ATTRIBUTE = re.compile(r"""\s+([^\s=/"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|[^\s"']+))?""")
 
 
 @dataclass(frozen=True)
@@ -76,11 +83,39 @@ def load_project(root: Path) -> Project:
     )
 
 
+def _description_targets(text: str) -> Iterator[tuple[str, str, bool]]:
+    """Yield each target with its markup kind and whether it needs to render as an image."""
+    for link in MARKDOWN_LINK.finditer(text):
+        image = link["image"] is not None
+        yield link["target"], "Markdown image" if image else "Markdown link", image
+    for target in MARKDOWN_REFERENCE.findall(text):
+        yield target, "Markdown reference", False
+    for tag, attributes in HTML_TAG.findall(text):
+        for attribute in HTML_ATTRIBUTE.finditer(attributes):
+            name, double, single = attribute.groups()
+            name = name.lower()
+            value = double if double is not None else single
+            if value is None or name not in {"src", "href", "srcset"}:
+                continue
+            if name == "srcset":
+                for candidate in value.split(","):
+                    parts = candidate.split(maxsplit=1)
+                    if parts:
+                        yield parts[0], "HTML srcset candidate", True
+            else:
+                yield value, f"HTML {name}", name == "src" and tag.lower() == "img"
+
+
 def long_description_problems(text: str) -> list[str]:
-    """List the relative Markdown links and HTML image sources in the description."""
-    return [f"relative Markdown link {target!r}" for target in RELATIVE_LINK.findall(text)] + [
-        f"relative HTML image source {target!r}" for target in RELATIVE_IMAGE.findall(text)
-    ]
+    """List unsupported URL targets and GitHub blob pages used as images."""
+    problems = []
+    for target, kind, image in _description_targets(text):
+        normalized = target.lower()
+        if not normalized.startswith(ALLOWED_TARGET_PREFIXES):
+            problems.append(f"unsupported {kind} target {target!r}")
+        elif image and "github.com/" in normalized and "/blob/" in normalized:
+            problems.append(f"{kind} target points to a GitHub blob page: {target!r}")
+    return problems
 
 
 def _distribution_stem(project: Project) -> str:
@@ -226,7 +261,7 @@ def smoke_problems(
     )
     problems = []
     try:
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as directory:
             workdir = Path(directory)
             venv = workdir / "venv"
             bin_dir = venv / ("Scripts" if os.name == "nt" else "bin")

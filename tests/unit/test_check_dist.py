@@ -10,6 +10,7 @@ import tarfile
 import tomllib
 import zipfile
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -17,6 +18,7 @@ import vcp
 from vcp.core.build import RELEASE_VERSION
 
 ROOT = Path(__file__).resolve().parents[2]
+BLOB_IMAGE = "https://github.com/o/r/blob/main/x.svg"
 SPEC = importlib.util.spec_from_file_location("check_dist", ROOT / "scripts" / "check_dist.py")
 assert SPEC is not None and SPEC.loader is not None
 check_dist = importlib.util.module_from_spec(SPEC)
@@ -89,14 +91,45 @@ def _write_sdist(tmp_path: Path, *, extra: str | None = None) -> Path:
     return sdist
 
 
-def test_relative_links_and_images_are_reported() -> None:
-    """Report each relative target and accept absolute URLs and anchors."""
-    problems = check_dist.long_description_problems('[a](docs/a.md) <img src="docs/h.svg">')
-    assert len(problems) == 2
-    assert any("docs/a.md" in problem for problem in problems)
-    assert any("docs/h.svg" in problem for problem in problems)
-    absolute = '[a](https://x/y) [b](#top) [c](mailto:x@y) <img src="https://x/h.svg">'
-    assert check_dist.long_description_problems(absolute) == []
+@pytest.mark.parametrize(
+    ("text", "target"),
+    [
+        ('[a](docs/a.md "Guide")', "docs/a.md"),
+        ("![d](docs/x.svg)", "docs/x.svg"),
+        ("[![d](docs/x.svg)](https://x/y)", "docs/x.svg"),
+        ("[![d](https://x/y)](docs/a.md)", "docs/a.md"),
+        (f"![d]({BLOB_IMAGE})", BLOB_IMAGE),
+        ('<source srcset="docs/dark.svg">', "docs/dark.svg"),
+        ('<source srcset="https://x/a.svg 1x, docs/b.svg 2x">', "docs/b.svg"),
+        (f'<source srcset="{BLOB_IMAGE} 2x">', BLOB_IMAGE),
+        ('<a href="docs/a.md">', "docs/a.md"),
+        ("<img src='docs/x.svg'>", "docs/x.svg"),
+        (f'<img src="{BLOB_IMAGE}">', BLOB_IMAGE),
+        ("Heading\n[g]: docs/guide.md", "docs/guide.md"),
+        ("[x](//host/y)", "//host/y"),
+    ],
+)
+def test_long_description_reports_each_bad_target(text: str, target: str) -> None:
+    problems = check_dist.long_description_problems(text)
+    assert len(problems) == 1
+    assert repr(target) in problems[0]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[x](HTTPS://example.com/y)",
+        "[x](#top)",
+        "[x](https://github.com/o/r/blob/main/README.md)",
+        "![d](https://raw.githubusercontent.com/o/r/main/x.svg)",
+        '<source srcset="https://x/a.svg 1x, HTTP://x/b.svg 2x">',
+        '<a href="mailto:a@b">',
+        "<img src='https://x/a.svg'>",
+        "[g]: HTTP://example.com/guide",
+    ],
+)
+def test_long_description_accepts_allowed_targets(text: str) -> None:
+    assert check_dist.long_description_problems(text) == []
 
 
 def test_a_matching_wheel_passes(tmp_path: Path, project: check_dist.Project) -> None:
@@ -189,10 +222,12 @@ def test_the_tag_must_be_v_plus_the_version(project: check_dist.Project) -> None
 
 
 def test_smoke_runs_help_and_version_outside_any_checkout(
-    tmp_path: Path, project: check_dist.Project
+    tmp_path: Path, project: check_dist.Project, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Install the wheel and run both CLI probes from a fresh directory."""
     calls: list[tuple[list[str], Path]] = []
+    temporary_directory = Mock(wraps=check_dist.tempfile.TemporaryDirectory)
+    monkeypatch.setattr(check_dist.tempfile, "TemporaryDirectory", temporary_directory)
 
     def run(args: list[str], *, cwd: Path, **kwargs: object) -> subprocess.CompletedProcess[str]:
         """Record each command and return the release VERDICT on stderr."""
@@ -202,6 +237,7 @@ def test_smoke_runs_help_and_version_outside_any_checkout(
 
     wheel = _write_wheel(tmp_path)
     assert check_dist.smoke_problems(wheel, project, "3.11", run=run) == []
+    temporary_directory.assert_called_once_with(ignore_cleanup_errors=True)
     venv, install, help_call, version = calls
     workdir = version[1]
     assert not workdir.is_relative_to(ROOT)
@@ -228,6 +264,40 @@ def test_smoke_rejects_a_checkout_build_string(tmp_path: Path, project: check_di
     assert "build=0.18.0" in problems[0]
 
 
+def test_main_reports_static_failures_and_skips_smoke(
+    tmp_path: Path,
+    project: check_dist.Project,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    calls: list[tuple[Path, check_dist.Project, str]] = []
+
+    def load_project(root: Path) -> check_dist.Project:
+        return project
+
+    def smoke_problems(wheel: Path, project: check_dist.Project, python: str) -> list[str]:
+        calls.append((wheel, project, python))
+        return []
+
+    monkeypatch.setattr(check_dist, "load_project", load_project)
+    monkeypatch.setattr(check_dist, "smoke_problems", smoke_problems)
+
+    _write_wheel(tmp_path)
+    (tmp_path / "extra.whl").write_bytes(b"")
+    _write_sdist(tmp_path)
+    assert check_dist.main([str(tmp_path), "--smoke", "3.11"]) == 1
+    assert capsys.readouterr().out == f"FAIL: expected one *.whl in {tmp_path}, found 2\n"
+    assert calls == []
+
+    single = tmp_path / "single"
+    single.mkdir()
+    _write_wheel(single, missing="example_pkg/py.typed")
+    _write_sdist(single)
+    assert check_dist.main([str(single), "--smoke", "3.11"]) == 1
+    assert capsys.readouterr().out == "FAIL: wheel missing package file example_pkg/py.typed\n"
+    assert calls == []
+
+
 def test_the_real_project_is_read_from_pyproject() -> None:
     """Read the same name and version as the installed project, and include its marker."""
     doc = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
@@ -241,14 +311,38 @@ def test_the_real_project_is_read_from_pyproject() -> None:
     assert f"{project.package}/py.typed" in project.package_files
 
 
-def test_the_pypi_readme_has_no_relative_targets() -> None:
-    """Apply the configured substitutions and preserve the original anchors."""
+def _render_description(text: str) -> str:
     doc = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     hook = doc["tool"]["hatch"]["metadata"]["hooks"]["fancy-pypi-readme"]
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    rendered = readme
     for substitution in hook["substitutions"]:
-        rendered = re.sub(substitution["pattern"], substitution["replacement"], rendered)
+        text = re.sub(substitution["pattern"], substitution["replacement"], text)
+    return text
+
+
+def test_pypi_substitutions_use_raw_images_and_blob_links() -> None:
+    sample = (
+        '![d](docs/x.svg) [a](docs/a.md) <img src="docs/h.svg"> [t](#top) [u](HTTPS://x/y)\n'
+        '[![badge](docs/b.svg)](docs/b.md "Guide")'
+    )
+    raw = "https://raw.githubusercontent.com/eric20041027/Vision-contest-pipeline/main/"
+    blob = "https://github.com/eric20041027/Vision-contest-pipeline/blob/main/"
+    rendered = _render_description(sample)
+    assert rendered == (
+        f'![d]({raw}docs/x.svg) [a]({blob}docs/a.md) <img src="{raw}docs/h.svg"> '
+        f'[t](#top) [u](HTTPS://x/y)\n[![badge]({raw}docs/b.svg)]({blob}docs/b.md "Guide")'
+    )
+    assert check_dist.long_description_problems(rendered) == []
+
+
+def test_pypi_substitutions_preserve_protocol_relative_markdown_targets() -> None:
+    sample = "![d](//host/image.svg) [a](//host/page)"
+    assert _render_description(sample) == sample
+
+
+def test_the_pypi_readme_has_no_relative_targets() -> None:
+    """Apply the configured substitutions and preserve the original anchors."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    rendered = _render_description(readme)
     anchors = re.compile(r"\]\(#[^)]+\)")
     assert check_dist.long_description_problems(rendered) == []
     assert anchors.findall(rendered) == anchors.findall(readme)

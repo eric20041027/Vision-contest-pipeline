@@ -87,8 +87,12 @@ content-type = "text/markdown"
 path = "README.md"
 
 [[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
-pattern = '\]\((?!https?://|#|mailto:)([^)\r\n]+)\)'
-replacement = '](https://github.com/eric20041027/Vision-contest-pipeline/blob/main/\1)'
+pattern = '(?i)(!\[(?:[^\[\]\r\n]|\[[^\[\]\r\n]*\])*\]\([ \t]*)(?!https?://|#|mailto:|//)([^\s)]+)(?=\s|\))'
+replacement = '\1https://raw.githubusercontent.com/eric20041027/Vision-contest-pipeline/main/\2'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '(?i)((?<!!)\[(?:[^\[\]\r\n]|\[[^\[\]\r\n]*\])*\]\([ \t]*)(?!https?://|#|mailto:|//)([^\s)]+)(?=\s|\))'
+replacement = '\1https://github.com/eric20041027/Vision-contest-pipeline/blob/main/\2'
 
 [[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
 pattern = '(?<![\w:-])src="(?!https?://|#|mailto:)([^"\r\n]+)"'

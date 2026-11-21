@@ -96,3 +96,55 @@
 - `stage` 對 candidate 還檢查 provenance（`observed_sealed`、`provenance_required`）與 `code_required`，`final` 排名時也會；那些要讀 receipts 與快照，`next` 沒有照抄，所以它可能建議一個會被這些理由拒絕的 stage。
 - 備份只在 `final` 之後建議；沒有測試資料集的比賽永遠到不了關卡 7。
 - 關卡 6 的前提只看已 stage 的 id 的上傳；對不是 stage 出來的上傳（例如 `foreign:`）它看不到。
+
+## W4 舊名字的讀取
+
+計畫：`docs/superpowers/plans/2026-11-21-mlverify-1-0-w4-legacy-name-reading.md`。分支 `feat/legacy-name-reading`，疊在 `feat/next-command`（898a69f）上。
+
+### 各版本的全套測試結果
+
+最終審查的修正之後（2026-11-21，commit `04e859c`；數字取自 pytest 的摘要列）：
+
+| 版本 | passed | skipped | failed | 時間 |
+|---|---|---|---|---|
+| 3.12（`.venv`） | 4091 | 98 | 0 | 17 分 22 秒 |
+| 3.11（`--isolated`） | 4091 | 98 | 0 | 16 分 29 秒 |
+| 3.13（`--isolated`） | 4091 | 98 | 0 | 16 分 48 秒 |
+| 3.14（`--isolated`） | 4091 | 98 | 0 | 18 分 50 秒 |
+
+修正前（`5e1544b`）3.12 與 3.11 各是 4084 passed、98 skipped、0 failed。W3 結束時是 3992 passed。都在 Windows 上跑；Linux 要等 12/7 之後的 CI。
+
+### 執行期的裁決
+
+- 讀取端為了認「另一個名字」的字面值只放在 `src/vcp/core/legacy.py`（只放常數、不 import `vcp`，W6 不改它）。寫入端現行的名字（`FUSE_FRAMEWORK`、`MARKER`、`VCP_CODE_DIR`、`ENV_*`、命令紀錄的檔名）留在原處，由 W6 改。對照表的鍵是新名字，所以改名前查不到、行為不變；改名後才生效。
+- 計畫原稿的 `STAGED_ROW_0180` 改名為 `STAGE_JSON_0180`：`Staged` 是 `stage.json` 的 model，台帳的 `staged` 列沒有版本欄位。每份 0.18.0 fixture 都與 0.18.0 的寫入函式輸出逐位元相同（縮排、分隔、結尾換行）。
+- 訓練子程序裡只設了舊的 trace 變數時，`renamed:` 會從 `trace.arm` 與 `Session.current` 往外拋，與只設了舊的 run id 時一樣（spec §4.3：指令 FAIL）。trace 的其他失敗仍然只跳過、印一行。判斷用共用的 `vcp.core.paths.is_renamed`；沒有另開例外類別，因為 `reason=` 是「例外類別名: 訊息」，換類別會改到 VERDICT 的文字。
+- `vcp.code.schema` 的 import 守門測試多允許 `vcp.core` 與 `vcp.core.legacy` 兩個模組，不再多。`legacy` 不 import `vcp`，不會形成循環。這個回歸是 Task 2 留下的（實作者沒跑 `tests/unit/code`），在 Task 5 時發現。
+- 授權比對時，名字完全相同的先比，找不到才找 `dist-vcp` 與 `dist-mlverify` 互換的那一個；`differs=` 列授權裡的名字。同時有兩個 root 時不合併。
+- PostgreSQL：database 裡還有舊 schema 時，`install` 在任何 DDL 之前就以 `mismatch:` 拒絕；`validate` 只在失敗路徑上多給同樣的提示。兩種 schema 都在的 database 也會被 `install` 拒絕（一個 database 對一個 index）。`WRITER_LOCK_KEY` 不動，留給 W6。
+- 最終審查（在一份副本上模擬 W6 的替換）發現產品程式碼的讀取端都經得起替換，測試卻不行：約 15 個測試在替換後會失敗或變成什麼都沒測到。修正的規則，W6 也照這條：W6 會改寫的檔案裡不寫舊名字的字面值；程式碼自己的名字從它的模組常數取；另一個名字從 `vcp.core.legacy` 取，算法是「表裡不是自己的那一個」。共用的輔助在 `tests/legacy_names.py`。修正後在副本上模擬替換，只剩 8 個是副本環境造成的失敗（`-I` 子程序找不到改名後的套件；venv 裡裝的仍是 `vcp-0.18.0.dist-info`），真正改名並 `uv sync` 之後就不會出現。
+- §9 第 3 項的驗收改寫成改名前後都成立的形式：載入沒動過的舊紀錄；dump 出來的內容，只有版本欄位的名字和原文不同（把名字換回原文的那個之後，位元組相同）；dump 再載入得到相同的 model；融合 run 的卡 `is_fused`；授權裡以 `dist-vcp` 結尾的 claim 由 `twin_name` 對上。`tests/compat_v0180.py` 只剩字面值，W6 不必改它；model 的對照移到 `tests/unit/test_compat_v0180.py`。計畫第 59、68 行說的位置與「dump 等於原文」已經不準，以本節為準。
+- `tests/unit/core/test_legacy.py` 多一個不受改名影響的檢查：每個寫入端常數（五個環境變數、`TOOL_DISTRIBUTION`、`SCHEMA_NAME`、預設資料根目錄的名字、`FUSE_FRAMEWORK`、`MARKER`、`VCP_CODE_DIR`、命令紀錄實際開的檔名、本專案 editable root 的 `dist-` 標籤）都在對應的對照表裡。對照表的鍵打錯字時，檢查會一直不生效，而環境變數那一項是放行方向的失敗。
+
+### W6 要接手的事
+
+- 手改清單（機械替換會把它們變成錯的話）：`src/vcp/artifact/authorization.py:519`、`src/vcp/code/roots.py:148-149`、`src/vcp/core/paths.py:32`、`src/vcp/train/env.py` 的 `child_tool` docstring、`src/vcp/code/bundle.py` 的 docstring 與 `not_found` 措辭、`docs/reference/cli.md` 那句 `renamed:` 的說明，以及 `src/vcp/core/legacy.py:3-6,13` 說「寫入用舊名字」「一律 dump 成 `vcp_version`」的 docstring（W6 不替換這個檔，要另外手改這兩句）。
+- 契約字串要先決定：`vcp_mismatch:`、VERDICT 的 `child_vcp=`、`cli_artifact.py:246` 的 `--json` 鍵 `vcp_version`；`WRITER_LOCK_KEY`（"VCPPROV1" 的十六進位，文字替換碰不到）。
+- 改名後要有一次性的檢查：每個寫入端常數現在都是新名字（W4 的測試接受新舊兩邊，所以它們不會告訴你這件事）。
+- 跑全套前先重建核心 venv，每個訓練 venv 裡的 editable 也要重裝，否則探測讀到的是舊的 `vcp-0.18.0.dist-info`。
+- `tests/integration/conftest.py:17-18` 寫死 `C:/vcp-data`：替換後變成 `C:/mlverify-data` 與 `MLVERIFY_REALDATA_ROOT`，這台機器上的真實資料測試會默默 skip。要寫搬移說明，或在只剩舊目錄時給明確的 skip 理由。
+- 機器上全域設了 `VCP_CONFIGS_ROOT`（或 `VCP_RUN_ID`、`VCP_CODE_TRACE` 等）時，改名後幾個測試會以 `renamed:` 失敗（CI 與這台都沒設）。可以在 `tests/conftest.py` 加一個 autouse fixture，把每個自己名字的「另一個名字」都 unset。
+- spec §4.3 把 `tests/backup_fixtures.py` 列為代表舊紀錄的字面值，但它是用現在的 model 組出紀錄（`vcp_version=`、`framework="vcp.fuse"`），W6 必須改它；逐行怎麼處理在 W6 計畫裡決定。
+- 模擬替換的腳本留在 `%TEMP%\w4-sim\simulate_w6.py`（不在 repo、可能被清掉），可以當 W6 腳本的起點。
+- `train/run.py` 給子程序設的環境變數是字面值，沒接到讀取端的常數；W6 之後兩者才對得上表，可以順便接起來。
+
+### 開放待辦
+
+- `Session.current` 裡把 `renamed:` 往外拋的那幾行沒有測試：沒有任何測試讓 `trace.arm` 經 `Session.current` 拋出 `renamed:`，刪掉那幾行也不會有測試失敗。
+- `twin_name` 換的是 claim 名字最後一段，`input:evidence.x.dist-vcp` 這種名字也會被換；只有精確名字找不到時才走到。
+- `vcp artifact authorize --free input:code_snapshot.dist-mlverify` 對上 claim 是 `…dist-vcp` 的舊 basis 時是 `invalid: --free … not among the claims`，`--free` 不做互換。寫進 1.0 的升級說明。
+- 使用者自己的訓練腳本讀 `VCP_SEED` 時，vcp 看不到，不會 FAIL（vcp 自己不讀它）。
+- 有 `--data-root` / `--configs-root` 時，只設了舊環境變數也不 FAIL：明確的選項優先。
+- `.vcp-code` 與 `.mlverify-code` 的判斷只看 `index.jsonl` 在不在；兩邊各缺一半的混合目錄沒有測試。
+- `MaterializedReader` 與 `Session.current` 改名後只設了舊 run id 會 FAIL，不再當成「不在 run 底下」；舊版 0.18 的父程序配新版的子程序也會在子程序裡失敗（照 spec）。
+- 任務審查留下、最終審查判為可以等的小項目：`test_compat_v0180.py` 的註解；`coderun.py` 的 `_MINOR` 別名；`evidence.py` 重用變數名 `name`；`_is_runtime_name` 只認 `VCP_` 前綴（W6 後自然變成 `MLVERIFY_`）；`fuse` 比對的 AST 守門只抓 `==` / `!=`；`twin_name` 反方向與 `got=none` 沒有 consume 層級的測試。

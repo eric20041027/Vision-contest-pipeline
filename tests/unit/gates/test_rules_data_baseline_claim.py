@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from vcp.gates.rules_eval import baseline_items, claim_items, data_items
+from vcp.gates.rules_eval import baseline_items, baseline_of, claim_items, data_items
 from vcp.measure.anchors import anchor_key, set_anchor
 from vcp.measure.metrics import params_key
 from vcp.measure.schema import Anchor
@@ -132,6 +132,25 @@ def test_a_measured_baseline_is_anchored_next(roots):
     write_reading(paths, "baseline", "valA")
     (item,) = baseline_items(inputs_for(roots))
     assert item.command == "vcp eval anchor --run baseline --subset valA --metric accuracy"
+
+
+def test_the_baseline_is_the_first_anchor_not_an_earlier_reading(roots):
+    paths = write_dataset(roots)
+    write_run(roots, "early")
+    write_run(roots, "anchored")
+    write_reading(paths, "early", "valA", ts="2026-10-01T00:00:00.000Z", metric="macro_f1")
+    _anchor(paths, write_reading(paths, "anchored", "valA", ts=TS))
+    assert baseline_of(inputs_for(roots)) == ("anchored", "accuracy")
+
+
+def test_the_anchor_command_carries_the_readings_params(roots, param_metric):
+    paths = write_dataset(roots)
+    write_run(roots, "baseline")
+    write_reading(paths, "baseline", "valA", metric=param_metric, params={"k": "3"})
+    (item,) = baseline_items(inputs_for(roots))
+    assert item.command == (
+        f"vcp eval anchor --run baseline --subset valA --metric {param_metric} --params k=3"
+    )
 
 
 def test_an_anchor_closes_gate_2(roots):

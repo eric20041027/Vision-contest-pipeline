@@ -9,7 +9,7 @@ import shlex
 from pathlib import Path
 from types import SimpleNamespace
 
-import typer.main
+from gates.accepted import refusals
 from gates.builders import (
     LATER,
     TS,
@@ -39,7 +39,6 @@ from vcp.gates import build_report, load_inputs
 from vcp.gates.model import STEP_GATE
 from vcp.measure.anchors import anchor_key, set_anchor
 from vcp.measure.metrics import params_key
-from vcp.measure.runs import FUSE_FRAMEWORK
 from vcp.measure.schema import Anchor
 
 runner = CliRunner()
@@ -411,59 +410,7 @@ def out_roots(paths_t) -> SimpleNamespace:
     return SimpleNamespace(data=paths_t.data_root, configs=paths_t.configs_root)
 
 
-def _options(tokens: list[str]) -> dict[str, str | bool]:
-    out: dict[str, str | bool] = {}
-    for i, token in enumerate(tokens):
-        if token.startswith("--"):
-            nxt = tokens[i + 1] if i + 1 < len(tokens) else None
-            out[token] = nxt if nxt is not None and not nxt.startswith("--") else True
-    return out
-
-
-def _refusals(tokens: list[str], inputs) -> list[str]:
-    """Combinations the real command refuses, checked without running it."""
-    opts = _options(tokens)
-    what = " ".join(tokens[1:3])
-    profile = inputs.test.profile if inputs.test is not None else None
-    found: list[str] = []
-    if what == "submit stage" and profile is not None:
-        kernel = profile.submission_kind == "kernel"
-        if kernel and "--test-run" in opts:
-            found.append("a kernel stage takes no --test-run")
-        if kernel and not {"--kernel", "--version"} <= set(opts):
-            found.append("a kernel stage needs --kernel and --version")
-        if kernel and profile.require_code in ("snapshot", "traced") and "--code" not in opts:
-            found.append("this profile needs the notebook's --code")
-        if not kernel and ("--test-run" not in opts or {"--kernel", "--version"} & set(opts)):
-            found.append("a file stage needs --test-run and no kernel options")
-    if what == "submit init":
-        if "--writer" not in opts:
-            found.append("a file profile needs --writer")
-        if opts.get("--sealed") == "<sealed-subset>":
-            found.append("the plan has no sealed subset to name")
-    if what == "eval ingest":
-        card = next((c for c in inputs.runs if c.run_id == opts.get("--run")), None)
-        if card is not None and card.source.framework == FUSE_FRAMEWORK:
-            found.append("ingest refuses a fused run")
-        if card is not None and "--trained-on" in opts:
-            found.append("an existing run keeps its trained_on")
-    if what == "submit upload" and inputs.test is not None and inputs.test.ledger is not None:
-        if inputs.test.ledger.uploads(str(opts.get("--id"))) and "--force" not in opts:
-            found.append("a second upload of an id needs --force")
-    return found
-
-
-def _walk(root, tokens: list[str]):
-    """Follow the subcommand names down the command tree; return the command and what is left."""
-    cmd = root
-    rest = list(tokens)
-    while hasattr(cmd, "commands") and rest and rest[0] in cmd.commands:
-        cmd = cmd.commands[rest.pop(0)]
-    return cmd, rest
-
-
 def test_every_suggested_command_uses_real_options(tmp_path):
-    root = typer.main.get_command(app)
     commands: list[tuple[str, str, object]] = []
     steps: set[str] = set()
     for name, scenario in _scenarios(tmp_path).items():
@@ -486,12 +433,4 @@ def test_every_suggested_command_uses_real_options(tmp_path):
     seen = {" ".join(shlex.split(c)[1:3]) for _, c, _ in commands}
     assert {"fuse ablate", "fuse build", "submit unlock", "submit upload", "submit record"} <= seen
     for name, command, inputs in commands:
-        tokens = shlex.split(command)
-        assert tokens[0] == "vcp", command
-        cmd, rest = _walk(root, tokens[1:])
-        assert not hasattr(cmd, "commands"), f"no such subcommand: {command}"
-        names = {o for p in cmd.params for o in getattr(p, "opts", []) if o.startswith("--")}
-        for token in rest:
-            if token.startswith("--"):
-                assert token in names, f"{token} is not an option of {cmd.name}: {command}"
-        assert _refusals(tokens, inputs) == [], f"{name}: {command}"
+        assert refusals(command, inputs) == [], f"{name}: {command}"

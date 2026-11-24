@@ -52,6 +52,70 @@
 - `data materialize --workers N` 在 Linux 的 3.14 上會用 forkserver 當預設啟動方式，沒有跑過。
 - README 寫「需要 Python 3.11 以上」，但 `uv sync` 會依 `.python-version` 使用 3.12。留到重寫 README 的工作流處理。
 
+## W2 契約項：使用者的裁決（2026-11-24）
+
+附錄 A.2 的 13 項，加上 W7 查核時發現的兩類，先由三個唯讀代理對照程式碼複核。我另外親手確認了兩處：判決是最後一筆算數（`submit/gate.py:17-22`），`SealedSubsetError` 沒有自己的 status，所以落在 `VcpError` 預設的 ABORT（`core/errors.py:66`）。使用者四題都選了建議的選項。
+
+### 承諾的範圍
+
+1.0 不承諾「1.0 接受的輸入，1.x 不會改成拒絕」。1.x 可以新增擋捷徑的拒絕，一律帶新的 `reason=` 字；既有的 `reason=` 字、exit code 類別與欄位的意思不變。spec §4.9 已照改。
+
+### rc1 前要做（附錄 A.1 的 19 件之外）
+
+擋捷徑的四條路：
+
+1. 預登記時，如果候選 run 在主張子集上的預測 sha 已經在別的 run 被量過，就 FAIL `already_measured:`（沿用既有的字）。只比對完全相同的 sha。位置在 `measure/prereg.py:107-157`。
+2. 判決時，如果候選在主張的子集上出現兩種以上的 `prediction_sha`，就判 INVALID，用新的 reason 字（暫名 `prediction_replaced`），exit 0，跟 `measured_before_prereg` 一樣。正當的修正要改用新的預登記 id。位置在 `measure/judge.py:103`。
+3. 同一批 `reading_ids` 用不同的 `--seed` 或 `--resamples` 重判，就 FAIL，用新的字（暫名 `already_judged:`）。參數相同的重判照舊可以。
+4. 最新判決是 FAIL 或 INVALID 的 run 不能用 `--kind baseline` stage，否則 FAIL。要沿用 `not_admitted:` 還是開新字，寫計畫時決定。訊息要指向 `--kind probe`。位置在 `submit/gate.py:54-59`、`submit/stage.py:295-302`。
+
+exit code：
+
+5. `SealedSubsetError` 改成 FAIL（exit 1）。`RegistryError`（名字打錯與重複登記共用這個類別）、`GuardrailError`、`InvariantError`、`PlanMismatchError` 維持 ABORT。大約要改 17 個測試斷言，分布在 6 個檔案。
+
+A.2 複核後留下來要做的：
+
+6. 存取器拒絕空的 `subsets`，用新的字 `subsets:`，跟現有的 `roles:` 對稱。
+7. `eval ingest --receipt` 拒絕用途是 measure 或 submit 的收據（`mismatch:`）。已經掛上的收據照舊載入。
+8. `eval ingest` 的名稱檢查也要比對 `train.yaml` 的 evidence（`evidence_conflict:`）。現在只比對 `run.yaml`，所以同一個名字可能被掛成兩種 kind。
+9. 寫入交易遇到「最後一列是完整的 JSON，但沒有換行」時 FAIL。要沿用 `bad ledger row` 還是用 `invalid:`，寫計畫時決定。現在的寫法會把兩列黏成一列，之後每次讀都 FAIL；讀取端本來就會略過這種列。
+10. `submit ledger adopt --from`：來源台帳裡每個 staged id 都要在本 dataset 的 `submit/<test>/<id>/stage.json` 找得到，否則 FAIL `invalid:`。adopt 只能做一次，混進別的比賽的台帳就改不回來。
+11. 台帳路徑是資料夾時，`locate` 與 `adopt` 都改報 `invalid:`。現在分別報 `not_adopted:` 與 `exists:`。
+12. `record --platform-ref` 拒絕空字串、前後有空白與含控制字元的 ref（`invalid:`）；平台回應也做同樣的檢查（`platform_response:`）。只檢查寫入端，讀取端保持寬鬆，舊台帳照舊載入。
+13. 讀過封存子集的 baseline，在 stage 與 final 時 WARN。
+14. `rclone_conf=present` 不再讓 `backup status` 變成 WARN，欄位照舊印出。
+
+順便做的純新增（不是契約改動）：打錯選項時也印出 VERDICT 行（`status=ABORT reason=usage:`，exit 仍是 2）。跟 W6 換 entry point 一起做。
+
+### 移到 1.0 之後（附錄 A.3）
+
+- 存取器檢查 gold：要讀 plan 的 `eval_gold_only`，不能寫死 `== "gold"`，因為 submit 的 profile 把它設成 False。這個檢查只抓得到手改過的 plan。
+- judge 與 sigma 改走存取器。anchor 根本不讀資料集，所以這半項不成立。改走存取器時要補回 `assert_plan_invariants`，因為存取器不跑它。
+- 驗證 `unseal_event_sha256`：結果只會降低等級（WARN）。做之前先用真實資料確認 Windows 換行下的 sha 一致。
+- 落單台帳的 WARN；10 分鐘的綁定窗（讀取端已經是最近優先配對，寫入端還不是）；`backup pull --overwrite` 上鎖（只加鎖，不改成拒絕）；`outcome_for_ref` 平手時取哪一列。
+
+### 留到 2.0 或不做
+
+- `board_rule=last` 遇到 errored：要先知道平台在最後一發 errored 時算哪一發，repo 裡沒有這個證據。
+- `validate` 預設解析 views：改預設會讓圖片已經搬走的舊資料集 FAIL。之後改成加選用的 `--resolve-views`（MINOR）。
+- 遠端 key 的佈局（VCP-021）：push 的 key 本來就是 `data|configs|external/<相對路徑>`，不會撞名，`train upload` 的撞名已由 VCP-039 修好。剩下的「key 不含 sha、覆寫時不拒絕」搭配只寫一次的清單是合理的，不做。
+
+### 已經修好
+
+- VCP-016 的 `submit status`：`foreign` 已經不會讓它 WARN。`submit sync` 第一次看到 foreign 時仍然 WARN，那是刻意要人去看，留著。
+
+### W7 要接手的事
+
+W2 合併之後，兩份 README 有三處要跟著改：
+
+- 開頭第二段「擋不住的只留紀錄」舉的例子（第二次判決、換掉的預測檔、在豁免下 stage 的提交）會變成被拒絕，要改寫。
+- 「How it works」表格的 ABORT 列：封存子集的拒絕改成 FAIL，刪掉「A few refusals end here too」那一句。
+- Status 一節的承諾：補上「minor 版本可以新增擋捷徑的拒絕，每種各帶新的 `reason=` 字」。
+
+### 下一步
+
+寫 W2 的實作計畫。附錄 A.1 的 19 件還沒逐項對照原文複核，照 spec 的安排，計畫的第一個任務就是這件。
+
 ## W3 next 指令
 
 ### 判斷規則的來源

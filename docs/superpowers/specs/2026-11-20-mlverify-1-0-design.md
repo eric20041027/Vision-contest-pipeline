@@ -155,10 +155,10 @@ ruff 的 `target-version` 降到 `py311`，讓 lint 關卡以後擋住同類語�
 2026-11-20 掃過全部 24 份後記、兩份交接文件與稽核文件，仍然開放、會動到上述契約的項目約 38 件，比 Wave 1c 後記點名的 4 件多很多。分三類處理，逐項清單在附錄 A：
 
 - **做**（19 件）：現有行為違反已寫下的規格或字彙規則，或寫入的內容不具決定性。修正都很小。
-- **要使用者決定**（13 件）：把現在接受的輸入改成拒絕，或改變 status 的語意。這類改動 1.0 之後再做就是 MAJOR，所以是現在做或留到 2.0。
+- **要使用者決定**（13 件）：把現在接受的輸入改成拒絕，或改變 status 的語意。2026-11-24 已經複核並決定，結果見附錄 A.2。
 - **留到 1.0 之後**（19 組）：純新增（新欄位、新事件、新選項），或已經有自己的版本機制（`rules` 升版）。寫明留到之後即可。
 
-**1.0 承諾的範圍**要寫進 CHANGELOG 的 1.0.0 條目：既有欄位的意思、既有的 VERDICT 欄位、既有的 `reason=` 字、exit code 類別不變。MINOR 版本可以新增欄位、事件、指令與 `reason=` 字；舊版讀到新版寫的紀錄仍然可能 FAIL，這點跟 0.x 一樣。
+**1.0 承諾的範圍**要寫進 CHANGELOG 的 1.0.0 條目：既有欄位的意思、既有的 VERDICT 欄位、既有的 `reason=` 字、exit code 類別不變。MINOR 版本可以新增欄位、事件、指令與 `reason=` 字；舊版讀到新版寫的紀錄仍然可能 FAIL，這點跟 0.x 一樣。MINOR 版本也可以新增擋捷徑的拒絕：1.0 接受的輸入，到 1.x 可能被拒絕，但一律用新的 `reason=` 字，不改既有字的意思（使用者 2026-11-24 決定）。
 
 ## 5. 工作流與順序
 
@@ -231,8 +231,8 @@ W1 到 W5 互不依賴，都從 `main` 開分支。每個工作流開工時才�
 8. 訓練 venv 裡名字是 `vcp` 的套件，依版本是否低於 1.0 判斷是不是本專案的舊版。
 9. 版本字串只多收 `rcN`。
 10. CI 矩陣是七組，不是 4 × 2 的全組合。
-11. 契約項的三分法，以及附錄 A 每一項的建議處置。
-12. 4.9 節那段「1.0 承諾的範圍」的寫法。
+11. 契約項的三分法，以及附錄 A 每一項的建議處置。（A.2 已由使用者 2026-11-24 決定；A.1、A.3 仍待 W2 複核。）
+12. 4.9 節那段「1.0 承諾的範圍」的寫法。（使用者 2026-11-24 決定：MINOR 版本可以新增擋捷徑的拒絕。）
 13. 4.6 節的 trusted publishing。
 
 ## 附錄 A：契約項清單與建議處置
@@ -265,21 +265,25 @@ W1 到 W5 互不依賴，都從 `main` 開分支。每個工作流開工時才�
 
 ### A.2 要使用者決定（現在做，或留到 2.0）
 
-| # | 來源 | 內容 |
-|---|---|---|
-| 1 | plan9:38 | 存取器檢查 `label_source == "gold"`（新的 FAIL） |
-| 2 | plan9:39 | `subsets=set()` 應該被拒絕 |
-| 3 | plan9:40 | `attach_receipts` 拒絕用途是 measure 或 submit 的收據 |
-| 4 | plan9:37、41、42 | judge、sigma、anchor 走存取器並驗 `unseal_event_sha256`；baseline 讀過 sealed 要 WARN |
-| 5 | run-evidence:62 | ingest 的名稱檢查也涵蓋 `train.yaml` |
-| 6 | shared-ledger:83 | 台帳最後一列沒有換行時應 FAIL，不接著寫 |
-| 7 | shared-ledger:82、85、86、87、90 | 落單者的 WARN、10 分鐘綁定窗、`backup pull --overwrite` 上鎖、adopt `--from` 的檢查、`invalid:` 取代兩個字 |
-| 8 | 048:77 | `outcome_for_ref` 平手時取最後一列 |
-| 9 | 048:72 | `board_rule=last` 時現行的一發可能是 errored |
-| 10 | HANDOVER:132 | 驗平台 `ref` 的格式 |
-| 11 | 稽核 VCP-016、VCP-019 | `foreign` 與 `rclone_conf` 不該讓 status 變成 WARN |
-| 12 | 稽核 VCP-010 | `validate` 預設解析 views |
-| 13 | 稽核 VCP-021 | 遠端 key 的佈局（部分已由 VCP-039 涵蓋） |
+2026-11-24 對照程式碼複核，由使用者決定。第 14、15 項是 W7 查核時新發現的。理由與位置記在 followups 的 W2 一節。
+
+| # | 來源 | 內容 | 決定 |
+|---|---|---|---|
+| 1 | plan9:38 | 存取器檢查 `label_source == "gold"`（新的 FAIL） | 1.0 之後；要讀 plan 的 `eval_gold_only` |
+| 2 | plan9:39 | `subsets=set()` 應該被拒絕 | rc1 前做 |
+| 3 | plan9:40 | `attach_receipts` 拒絕用途是 measure 或 submit 的收據 | rc1 前做 |
+| 4 | plan9:37、42 | judge、sigma、anchor 走存取器並驗 `unseal_event_sha256`；baseline 讀過 sealed 要 WARN | baseline 的 WARN 在 rc1 前做；其餘 1.0 之後（anchor 不讀資料集） |
+| 5 | run-evidence:62 | ingest 的名稱檢查也涵蓋 `train.yaml` | rc1 前做 |
+| 6 | shared-ledger:83 | 台帳最後一列沒有換行時應 FAIL，不接著寫 | rc1 前做 |
+| 7 | shared-ledger:82、85、86、87、90 | 落單者的 WARN、10 分鐘綁定窗、`backup pull --overwrite` 上鎖、adopt `--from` 的檢查、`invalid:` 取代兩個字 | adopt 的檢查與 `invalid:` 在 rc1 前做；其餘 1.0 之後 |
+| 8 | 048:77 | `outcome_for_ref` 平手時取最後一列 | 1.0 之後 |
+| 9 | 048:72 | `board_rule=last` 時現行的一發可能是 errored | 2.0，缺平台事實 |
+| 10 | HANDOVER:132 | 驗平台 `ref` 的格式 | rc1 前做，只檢查寫入端的通用規則 |
+| 11 | 稽核 VCP-016、VCP-019 | `foreign` 與 `rclone_conf` 不該讓 status 變成 WARN | `rclone_conf` 在 rc1 前做；`foreign` 已修好 |
+| 12 | 稽核 VCP-010 | `validate` 預設解析 views | 2.0；之後加選用旗標 |
+| 13 | 稽核 VCP-021 | 遠端 key 的佈局（部分已由 VCP-039 涵蓋） | 不做，撞名已不成立 |
+| 14 | W7 查核 | 規則拒絕落在 ABORT（封存子集、名字打錯等） | 封存子集改 FAIL，rc1 前做；其餘維持 ABORT |
+| 15 | W7 查核 | 擋不住的四條路：換 run id 重新 ingest、`ingest --replace` 後重判、`judge --seed` 換種子、`stage --kind baseline` | 四條都在 rc1 前擋 |
 
 ### A.3 留到 1.0 之後
 

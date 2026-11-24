@@ -1,7 +1,7 @@
 {
   "name": "mlverify",
   "version": "0.18.0",
-  "description": "Skills that teach an agent to run a vision contest with mlverify: orientation, the contest lifecycle, data, measurement and fusion admission, training / submission / backup, provenance and its graph, releases and environments, registry extensions.",
+  "description": "Skills that teach a coding agent the rules of an image-recognition contest run with MLverify: orientation, the contest lifecycle, data, measurement and fusion admission, training / submission / backup, provenance and its graph, releases and environments, registry extensions.",
   "author": {
     "name": "eric20041027",
     "url": "https://github.com/eric20041027"
@@ -9,5 +9,5 @@
   "homepage": "https://github.com/eric20041027/Vision-contest-pipeline",
   "repository": "https://github.com/eric20041027/Vision-contest-pipeline",
   "license": "MIT",
-  "keywords": ["vision", "contest", "kaggle", "provenance", "evaluation", "skills"]
+  "keywords": ["image-recognition", "contest", "kaggle", "coding-agent", "provenance", "evaluation", "skills"]
 }

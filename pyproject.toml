@@ -1,7 +1,7 @@
 [project]
 name = "mlverify"
 dynamic = ["version", "readme"]
-description = "vision contest pipeline: reusable data / eval / submission framework for image competitions"
+description = "Your agent trains. MLverify decides which score counts: leak checks, sealed holdouts and pre-registered claims for image-recognition contests."
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -10,6 +10,9 @@ keywords = [
   "machine-learning",
   "computer-vision",
   "kaggle",
+  "ai-agents",
+  "claude-code",
+  "data-leakage",
   "reproducibility",
   "provenance",
   "mlops",

@@ -479,9 +479,14 @@ class Collector:
         its own, ``submission:<name>/<sid>``."""
         profile, _ = load_profile(dpaths)
         for sid in read_only(dpaths, profile).ids():
-            if stage_json(dpaths, sid).is_file():
-                label = f"submission:{sid}" if conclusion else f"submission:{dpaths.name}/{sid}"
-                self.attempt(label, self.walk_submission, dpaths, sid, conclusion or label)
+            label = f"submission:{sid}" if conclusion else f"submission:{dpaths.name}/{sid}"
+            self.attempt(label, self._walk_one_submission, dpaths, sid, conclusion or label)
+
+    def _walk_one_submission(self, dpaths: DatasetPaths, sid: str, conclusion: str) -> None:
+        """One ledger id: an id that is not a valid name (``submission_dir`` refuses it) fails
+        only itself; an id with no ``stage.json`` is not this walk's concern."""
+        if stage_json(dpaths, sid).is_file():
+            self.walk_submission(dpaths, sid, conclusion)
 
 
 @dataclass(frozen=True)

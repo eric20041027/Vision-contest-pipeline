@@ -381,6 +381,26 @@ def test_a_cwd_that_cannot_be_examined_is_reported_unreadable(world, monkeypatch
     assert refs.unreadable == ["w"] and refs.checkpoint_dirs == [world.weights.resolve()]
 
 
+def test_a_symlink_loop_is_one_unreadable_reference(world, monkeypatch):
+    """Python 3.12 raises ``RuntimeError`` from ``Path.resolve`` on a link loop (this machine
+    cannot make symlinks, so the loop is faked for one path)."""
+    looped = world.vault / "good" / "best.pt"
+    real = Path.resolve
+
+    def resolve(self, *args, **kwargs):
+        if self == looped:
+            raise RuntimeError(f"Symlink loop from {self}")
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "resolve", resolve)
+
+    refs = _collect(world)
+
+    assert any(s.startswith("run:good: ") and "loop" in s for s in refs.skipped)
+    assert refs.files[path_key(world.weights / "best.pt")].referrers
+    assert refs.counts["datasets"] == 2
+
+
 def test_an_event_log_that_cannot_be_read_is_unreadable_and_the_run_still_counts(
     world, monkeypatch
 ):

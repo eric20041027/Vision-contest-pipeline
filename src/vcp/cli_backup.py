@@ -339,9 +339,11 @@ def status_cmd(
                 "no verify covered every tier's copies at a destination: "
                 f"{', '.join(view.unverified)}"
             )
-        if view.rclone_conf == "present":
-            notes.append("an rclone config file is still on this machine (push --forget-remote)")
         status: Status = "WARN" if notes else "OK"
+        if view.rclone_conf == "present":  # not a warning: only worth knowing
+            notes.append(
+                "info: an rclone config file is still on this machine (push --forget-remote)"
+            )
         human = [
             f"{m.manifest_id}  {m.conclusion}  files={m.files}  "
             f"pushed_tiers={','.join(map(str, m.pushed_tiers)) or '-'}  "

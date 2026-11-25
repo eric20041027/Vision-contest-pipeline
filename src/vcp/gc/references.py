@@ -12,6 +12,7 @@ a scan WARN.
 
 from __future__ import annotations
 
+import errno
 import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -39,6 +40,16 @@ from vcp.train.schema import TrainRecord
 from vcp.train.status import checkpoint_dirs
 
 COUNTED = ("runs", "datasets", "backup_manifests", "artifacts")
+
+
+def safe_resolve(path: Path) -> Path:
+    """``Path.resolve()``, with a link loop reported as ``OSError(ELOOP)``. Python 3.12 raises a
+    bare ``RuntimeError`` for it, which the scan rightly does not tolerate: this turns it into
+    the one kind of failure a walk unit may be stepped over for."""
+    try:
+        return path.resolve()
+    except RuntimeError as e:
+        raise OSError(errno.ELOOP, f"symlink loop: {e}", str(path)) from e
 
 
 @dataclass(frozen=True)
@@ -72,7 +83,7 @@ class ReferenceRecorder:
         key = Path(path)
         resolved = self._resolved.get(key)
         if resolved is None:
-            resolved = self._resolved[key] = key.resolve()
+            resolved = self._resolved[key] = safe_resolve(key)
         return resolved
 
     def add(
@@ -214,9 +225,15 @@ def _read_run_dirs(data_root: Path) -> _RunDirs:
         if record.attempts and record.attempts[-1].status == "running":
             running.append(run_id)
         try:
-            dirs |= {d.resolve() for d in checkpoint_dirs(data_root, record, examine_failed)}
+            found = checkpoint_dirs(data_root, record, examine_failed)
         except (OSError, ValueError):
             failed.append(events_path(data_root, run_id))
+            continue
+        for found_dir in found:
+            try:
+                dirs.add(safe_resolve(found_dir))
+            except OSError:
+                failed.append(found_dir)  # a link loop: this directory only, not the run's others
     unreadable = sorted({_shown(path, data_root) for path in failed})
     return _RunDirs(sorted(dirs, key=str), running, unreadable)
 

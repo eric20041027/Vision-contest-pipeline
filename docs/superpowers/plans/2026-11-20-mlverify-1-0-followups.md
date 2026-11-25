@@ -106,11 +106,12 @@ A.2 複核後留下來要做的：
 
 ### W7 要接手的事
 
-W2 合併之後，兩份 README 有四處要跟著改：
+W2 合併之後，兩份 README 有五處要跟著改：
 
 - 開頭第二段「擋不住的只留紀錄」舉的例子（第二次判決、換掉的預測檔、在豁免下 stage 的提交）會變成被拒絕，要改寫。
 - 「How it works」表格的 ABORT 列：封存子集的拒絕改成 FAIL，刪掉「A few refusals end here too」那一句。
 - Status 一節的承諾：補上「minor 版本可以新增擋捷徑的拒絕，每種各帶新的 `reason=` 字」。
+- `next` 的輸出多了 `held:` 的行與 `held=N` 欄位，判決全部 FAIL 之後第 4 關是 `not_yet`（以前是 `ok`）。README 引用的 `next` 輸出（quickstart 第 15 步是 PASS 的情況）不受影響，但 0.80 的 FAIL 那一版若有引用第 4 關要重跑；W7 後記裡「FAIL 之後顯示 `admission ok`」那一項已在這條分支修掉。
 - 「recorded, not refused」那句話要照實際行為重寫：換 run id 重新 ingest、換掉量過的預測檔、換 seed 重判現在都被拒絕；失敗的候選當 baseline 只在同一個 run id 上被拒絕，開放待辦列的兩條繞道還在，README 要照這個說法寫 baseline 這一關；有融合紀錄的融合候選不適用「換 run id」的規則，同一個配方換個新 id 仍然只是被記錄、不被拒絕。
 
 ### 執行結果
@@ -159,6 +160,49 @@ W5 結束時是 4176 個，這個工作流多了 67 個測試。Linux 上的結�
 - 最終審查找到的四條新繞道不在這一輪加拒絕，全部列進開放待辦。
 - `not_found:` 前綴還有大約 22 處沒補，留給使用者決定要不要在 rc1 前全部補上。
 - 判決 `reasons` 的項目分隔維持現狀：新的兩種用「字: 項目」，跟 `missing_readings:`、`below_sigma_p:` 一致；`contaminated:<項目>` 是舊台帳已有的寫法，不動。
+
+### `next` 提示的修正（2026-11-25）
+
+W2 執行完之後，使用者點名先修開放待辦裡「rc1 前必修」的那一項。修正依賴 W2 的 `prediction_replaced` 規則，所以放在這條分支（`fix/pre-1.0-contract`），不放 W3 的分支。程式、測試與命令參考在 commit `1e3c511`。
+
+改了什麼：
+
+- 主張寫下之後、量過的預測檔被換掉時，`next` 不再建議「重量、再重判」（照做會把 PASS 變成 INVALID，還沒判的主張也一樣；量了新檔就收不回來）。待辦改成把檔放回去：一般 run 是 `eval ingest … --replace`，融合 run 是 `fuse build … --replace`，或先放回成員的檔。還沒判的主張新舊兩個檔都量過時，待辦是用來結案的 `eval judge`。換檔在主張之前、或 `history.jsonl` 沒有那筆紀錄時，照舊先重量再判。
+- `next` 與 `eval judge` 用同一個純函式 `vcp.measure.judge.replaced_shas` 判斷哪些換檔算數。它從 `_replaced_after_measuring` 抽出來，判決的行為不變。`GateInputs` 多了 `claimed_at`（主張生效的時間）與 `replacements`（主張點名的 run 的換檔紀錄）。
+- 新增 `held:`：沒有安全的指令可以建議時，那份主張不產生待辦，改列在 `held:`。人看的輸出一份一行，JSON 的 result 多 `held`，VERDICT 多 `held=N`（大於 0 才寫），有 held 時 `status=WARN`。
+- 第 4 關的 `ok` 改成「有 candidate 是 `submit stage` 現在會准入的」。主張全部 FAIL 或 INVALID、PASS 過期或無從比對、融合 run 還有成員沒通過時，是 `not_yet`。W7 的事實查核記下的「FAIL 之後顯示 `admission ok`」就是這一項。
+- 規則檔再分出兩個：`claims.py`（判決新不新鮮、哪些格子被換過）與 `rules_replaced.py`（放回去、試算、held）。
+
+怎麼驗證的：
+
+- 真的 CLI 走一遍（quickstart 判成 PASS 之後，用 `eval ingest --replace` 換掉 candidate 的 valB）：`next` 列出放回去的指令；在副本上照舊提示做（量、再判），`eval judge` 記下 `INVALID prediction_replaced: candidate/valB`，之後第 4 關是 `not_yet`；在原本那份把檔放回去，PASS 恢復有效，待辦回到 stage。
+- `tests/unit/gates` 有一個測試直接呼叫真的 `judge_prereg`：`next` 說會 INVALID 的三種狀態，判決都是 `prediction_replaced`，格子也相同。
+- 獨立審查三輪，審查者用測試的 builder 寫腳本實際重現：
+  - 第一輪找到一個重要問題：兩份主張共用同一個 baseline、而 baseline 在兩份主張之間修正過時，照 `next` 放回去會讓另一份主張只剩 INVALID，兩份都 PASS 時還會輪流要求放回去、沒完沒了。另外融合 run 的 `fuse build --replace` 照字面執行不會有任何變化。
+  - 第二輪確認上面兩點修好，又找到兩個中等問題：融合 run 經由成員放回去時沒有檢查成員自己的主張；`next` 決定不建議時完全不出聲，那份主張就從報告裡消失。
+  - 第三輪確認這兩點修好，找到成員規則太寬（沒換過檔的成員身上有主張也被擋）。這一點修完之後只用審查者的兩支腳本與新測試確認，沒有再送審。
+- 四個 Python 版本的全套測試（2026-11-25，程式與測試的最終狀態；四個版本同時跑，都在 Windows 上）：
+
+| 版本 | passed | skipped | failed | 時間 |
+|---|---|---|---|---|
+| 3.11（`--isolated`） | 4263 | 98 | 0 | 18 分 25 秒 |
+| 3.12（`.venv`） | 4263 | 98 | 0 | 18 分 50 秒 |
+| 3.13（`--isolated`） | 4263 | 98 | 0 | 18 分 32 秒 |
+| 3.14（`--isolated`） | 4263 | 98 | 0 | 18 分 42 秒 |
+
+  比 W2 執行完時（4243）多 20 個測試。
+
+這一輪的裁決：
+
+1. 主要的待辦是「放回去」，不是「改用新主張」。理由：放回去是唯一能保住既有判決的指令；改用新主張要新的 run id、新的預登記，而且只在新檔沒被量過的子集上可行，寫在 why 裡。
+2. 還沒判的主張新舊兩個檔都量過時，建議用 `eval judge` 結案。代價：那個 run 之後算失敗的候選，不能當 baseline stage。
+3. 放回去會讓另一份主張變差時不建議，改列 `held:`。代價：那份 PASS 一直不能 stage，直到人決定保哪一份；要保哪一份 `next` 不替人選。
+4. `held:` 是 `next` 輸出契約的新增（一行、一個 JSON 鍵、一個 VERDICT 欄位、WARN）。代價：把 WARN 當失敗的腳本，在有 held 時會停下來。
+5. PASS 過期、卻沒有檔能救回來時也列 `held:`：`next` 不建議把 PASS 重判成 INVALID。
+6. 第 4 關的 `ok` 照 `submit stage` 的准入來算。代價：只有豁免的 baseline 被 stage 時，第 4 關是 `not_yet` 而第 5 關有待辦。
+7. `history.jsonl` 讀不動時，`next` 當成沒有換檔紀錄（跟 `fuse.json` 讀不動時的處理一致），不讓整個命令失敗。代價：那時它可能建議重量，而 `eval judge` 會以 `bad ledger row` 失敗、什麼都不寫。
+8. 融合 run：`fuse.json` 只記最後一次 build，`next` 說不出要放回哪個成員的檔，指令裡是 `<member-run>`。對被別的主張點名、而且那個子集換過檔的成員，`next` 用它「上一個被換掉的檔」試算後果。代價：成員換過兩次以上時，試算的檔可能不是當時那一個。
+9. 兩個行為（放回去與第 4 關的狀態）放在同一個 commit。理由：只做前者時，列在 `held:` 的 PASS 仍會讓第 4 關顯示 `ok`，中間狀態是錯的。
 
 ### 給 W9 的變更清單
 
@@ -215,6 +259,7 @@ VERDICT 值的變更：
 - `eval judge` 開始嚴格讀 `judgements.jsonl`（讀不動的一列是 `bad ledger row`）；INVALID 四種原因依 `contaminated`、`measured_before_prereg`、`measured_as_another_run`、`prediction_replaced` 的順序，只記第一種適用的。
 - 兩個內容逐位元相同的程式碼 root 不再誤報 `code_outside:`。
 - `gc scan`：被引用的路徑有符號連結迴圈時，指到它的單元整個退回、列進 `skipped=`（狀態 WARN）；只有迴圈在 checkpoint 目錄時才記成 `unreadable`；迴圈在 data root、configs root 或 `--root` 是 `not_found:`。
+- `vcp next`（1.0 新增的命令，寫它的條目時要含這些）：量過的預測檔在主張之後被換掉時，待辦是把檔放回去，不是重量或重判；沒有安全指令的主張列在 `held:`，VERDICT 多 `held=N`、狀態 WARN，JSON 的 result 多 `held`；第 4 關的 `ok` 表示有 candidate 是 `submit stage` 現在會准入的。
 
 ### 開放待辦
 
@@ -223,14 +268,18 @@ VERDICT 值的變更：
 - 從沒量過的基準，在候選的分數已知之後仍可被換檔，不被拒絕。
 - 預測檔改一個位元組就能繞過所有 sha 比對。
 - σ_p 可以換 seed 重估，`judge` 取最新一筆，這條路還沒擋。
-- `vcp next` 對「判決過期」與 INVALID 的提示要跟新規則對一次，併入 W3 對關卡 4 的那一輪修正。
+- `vcp next` 對換過檔的主張已經照新規則改了（見上面「`next` 提示的修正」）。還沒對的 INVALID 種類：`eval judge` 依序先看 `contaminated`、`measured_before_prereg`、`measured_as_another_run`，前面任何一種成立時，`next` 仍會建議量測或判決（或在 why 裡寫 `prediction_replaced`），而真正記下的是那一種。
+- `submit stage` 的 `stale_judgement:` 訊息一律建議把判決當時的檔放回去；它看不到別的主張，所以放回去會傷到另一份主張時（`next` 會列進 `held:`），這句話是錯的方向。
+- `next` 放回去的待辦還缺的：`also:` 那幾行只有指令、沒有 why，待辦排在第二個以後時，人看的輸出看不到要放回哪個檔（`--json` 有）；`--format` 與 `--src` 是佔位符，`next` 只知道那個檔的 sha256，不知道原始檔在哪裡。
+- `next` 的融合 run：說不出要放回哪個成員的檔；成員在 P 上沒有 run 卡時仍建議 `fuse build --replace`（會被 `check_members` 拒絕）；被換掉的成員本身是融合 run 時，`eval ingest --run <member-run>` 會被拒絕（why 有說明要用 build）；成員是融合 run 時，不會再往下檢查它的成員身上的主張；成員換過兩次以上時，試算用的是最後一個被換掉的檔。
+- `next` 讀不動某個 run 的 `history.jsonl` 時當成沒有換檔紀錄，VERDICT 沒有任何欄位提到它；對放回去的試算則偏保守（可能多列一份 `held:`）。
+- 過期的 PASS 在沒有測試資料集時，仍會讓 `next` 建議 `submit init`（`stage_items` 只看有沒有 PASS）。
 - `submit/writers/base.py` 的 `output_ids` 可能把空白的 meta 值當成輸出 id。
 - A.1 第 18 項：`train status` 加 `local_only=` 欄位（純新增）；1.0 的 `backed=` 仍把只在本機的副本算進去。
 - `train run` 的 `drift:` 失敗會留下 `running` 的 attempt 與已複製的 evidence 產物（不像 `unauthorized:` 什麼都不寫）。
 - 相容性測試的固定檔裡沒有 0.18 寫的 `judgements.jsonl` 列。
 - kernel 的 baseline：`stage` 只看 eval run 觀測過的子集就警告，`final` 另外把權重的 run 也算進去。
 - `submit final` 現在每次都讀判決台帳，連沒有 baseline 時也讀，所以判決台帳裡有一列壞掉會擋住 `final`。
-- **rc1 前必修**：`vcp next` 對過期的 PASS 提示「重新判」（`src/vcp/gates/rules_judge.py` 約 102–121、135–136）。照做會把 PASS 變成 INVALID，而且救不回來。`docs/reference/cli.md` 講第 4 關的那一句（約第 43 行）也寫著過期的 PASS 要「先重量、再重判」，是同一個問題，要一起改。併入 W3 的那一輪修正。
 - 擋住換檔的代價（等使用者確認）：候選量過之後才修正其中一個子集的檔，沒變的子集因為量過而不能重新主張；基準在候選量過之後才修正，候選就再也沒有能贏的主張；已經 PASS 的主張在基準修正後重判會變成 INVALID，接著被算成失敗的候選。
 - 可以考慮的緩解（純新增）：`eval ingest --replace` 與 `fuse build --replace` 換掉的是量過、而且有主張點名的預測檔時，當下就 WARN。
 - 失敗的候選繞過 `failed_candidate:` 的兩條路：把同一份預測與權重換個 run id 重新 ingest，再把新的 run 當 baseline stage；或者預登記、量測之後一直不判，直接當 baseline stage（`stage` 與 `final` 都只看判過的主張）。
@@ -275,6 +324,7 @@ VERDICT 值的變更：
 
 ### 開放待辦
 
+- 第 4 關對過期 PASS 的做法已在 W2 的分支改掉（見 W2 一節的「`next` 提示的修正」）：上面 F5、N2 寫的「先重量、再重判」現在只在沒有換檔紀錄、或換檔發生在主張之前時成立；`stale_judgement` 與 unchecked 的判斷沒變，搬到 `src/vcp/gates/claims.py`。第 4 關的前提也從「有屬於 P 的預登記」改成「有 `submit stage` 現在會准入的 candidate」。
 - 關卡 5 只能回報「已 stage」，`verify` 不留台帳事件，所以 `next` 分不出 stage 出來的檔驗過了沒。
 - `deadline` 只用來擋 stage 與上傳；`next` 不會因為 deadline 還遠就先不建議 `submit final`（它只把決選放在 `--dry-run` 之後，並在 why 說真正的 final 屬於比賽結尾）。
 - 還沒有判決的主張不依 plan 篩選（判決引用的讀數才看得出主張屬於哪個 plan）：別的 plan 上還沒判決的主張仍會讓第 3 關不建議新主張、產生第 4 關的待辦；它的 candidate 在別的 plan 上有 run 卡卻沒有讀數時，建議的 `eval ingest --plan P` 會以 plan 不同被拒絕。

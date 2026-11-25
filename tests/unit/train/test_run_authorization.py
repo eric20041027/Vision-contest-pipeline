@@ -206,7 +206,7 @@ def test_evidence_that_changes_between_its_claim_and_its_copy_is_drift(roots, pl
     _rewrite_evidence_before_its_copy(monkeypatch, plain.notes)
     with pytest.raises(IntegrityError, match="^drift: --evidence cfg changed") as seen:
         train_run(_spec(roots, plain, "R2", authorization="a1"))
-    assert seen.value.fields["evidence"] == "cfg"
+    assert seen.value.fields["evidence_name"] == "cfg"
     events = [e["event"] for e in read_events(roots.data, "R2")]
     assert "finished" not in events  # the child was never started
 

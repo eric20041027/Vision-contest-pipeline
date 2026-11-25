@@ -966,7 +966,7 @@ def _check_evidence_copy(p: _Prepared, digests: dict[str, str]) -> None:
         if digests[name] != sha:
             raise IntegrityError(
                 f"drift: --evidence {name} changed between its claim and its copy",
-                fields={"evidence": name},
+                fields={"evidence_name": name},
             )
 
 

@@ -104,7 +104,7 @@ def load_categories(value: str | None, base: Path) -> list[Category]:
     if not text.startswith("["):
         path = Path(text) if Path(text).is_absolute() else base / text
         if not path.is_file():
-            raise ValidationFailed(f"categories file not found: {path}")
+            raise ValidationFailed(f"not_found: categories file not found: {path}")
         text = path.read_text(encoding="utf-8")
     try:
         raw = json.loads(text)

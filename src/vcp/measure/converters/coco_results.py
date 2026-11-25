@@ -18,7 +18,7 @@ def image_id_map(ctx: ConvertContext) -> dict[int, str]:
     if ctx.options.get("id_map"):
         path = Path(ctx.options["id_map"])
         if not path.is_file():
-            raise ValidationFailed(f"id_map file not found: {path}")
+            raise ValidationFailed(f"not_found: id_map file not found: {path}")
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
             return {int(k): str(v) for k, v in raw.items()}

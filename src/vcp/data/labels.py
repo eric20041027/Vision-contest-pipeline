@@ -77,7 +77,8 @@ def _keys(sample: Sample, id_field: str) -> list[str]:
         return [Path(v.path).stem for v in sample.views]
     key = id_field.removeprefix("meta.")
     raw = sample.meta.get(key)
-    return [] if raw is None else [str(raw).strip()]  # stripped like the file's ids
+    value = "" if raw is None else str(raw).strip()  # stripped like the file's ids
+    return [value] if value else []  # a blank value names no sample
 
 
 def _check_id_field(id_field: str) -> None:

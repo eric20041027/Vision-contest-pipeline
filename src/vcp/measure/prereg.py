@@ -100,7 +100,7 @@ def prereg_time(paths: DatasetPaths, prereg_id: str) -> str | None:
 def _dataset_task(paths: DatasetPaths) -> str:
     """The task this dataset poses, read from its card alone (the samples are not needed)."""
     if not paths.card_yaml.is_file():
-        raise ValidationFailed(f"dataset card not found: {paths.card_yaml}")
+        raise ValidationFailed(f"not_found: dataset card not found: {paths.card_yaml}")
     return load_yaml_model(paths.card_yaml, DatasetCard).task
 
 

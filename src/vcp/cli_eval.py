@@ -62,7 +62,7 @@ def _read_only_paths(
     """
     paths = DatasetPaths.resolve(dataset, data_root=data_root, configs_root=configs_root)
     if not paths.card_yaml.is_file():
-        raise ValidationFailed(f"dataset card not found: {paths.card_yaml}")
+        raise ValidationFailed(f"not_found: dataset card not found: {paths.card_yaml}")
     return paths
 
 

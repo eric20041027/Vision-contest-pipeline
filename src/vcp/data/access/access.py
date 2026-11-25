@@ -186,7 +186,7 @@ class DatasetAccess:
                 f"subset {sealed_name!r} is sealed; pass unseal_reason to open it (recorded)"
             )
         if not paths.samples_jsonl.is_file():
-            raise ValidationFailed(f"samples file not found: {paths.samples_jsonl}")
+            raise ValidationFailed(f"not_found: samples file not found: {paths.samples_jsonl}")
         loaded = load_source_audit(paths, card, data_root=paths.data_root)
         index: dict[str, tuple[int, int, str | None]]
         if loaded is not None:

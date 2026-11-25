@@ -90,7 +90,7 @@ def test_jsonl_requires_task_and_validates_samples(roots, tmp_path):
 def test_jsonl_missing_files_reported(roots, tmp_path):
     src = tmp_path / "src"
     src.mkdir()
-    with pytest.raises(ValidationFailed, match="samples file not found"):
+    with pytest.raises(ValidationFailed, match="^not_found: samples file not found"):
         get_importer("jsonl").run(_spec(roots, src, task="det"))
     with pytest.raises(ValidationFailed, match="categories file not found"):
         load_categories("nope.json", src)

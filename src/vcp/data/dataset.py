@@ -109,7 +109,7 @@ class Dataset:
         """The card alone: no samples file is opened, hashed or parsed (spec 6.1)."""
         paths = DatasetPaths.resolve(name, data_root=data_root, configs_root=configs_root)
         if not paths.card_yaml.is_file():
-            raise ValidationFailed(f"dataset card not found: {paths.card_yaml}")
+            raise ValidationFailed(f"not_found: dataset card not found: {paths.card_yaml}")
         card = load_yaml_model(paths.card_yaml, DatasetCard)
         if card.name != name:
             raise ValidationFailed(
@@ -134,7 +134,7 @@ class Dataset:
         paths = DatasetPaths.resolve(name, data_root=data_root, configs_root=configs_root)
         card = cls.load_card(name, data_root=data_root, configs_root=configs_root)
         if not paths.samples_jsonl.is_file():
-            raise ValidationFailed(f"samples file not found: {paths.samples_jsonl}")
+            raise ValidationFailed(f"not_found: samples file not found: {paths.samples_jsonl}")
         if verify_hash:
             actual = sha256_file(paths.samples_jsonl)
             if actual != card.samples_hash:

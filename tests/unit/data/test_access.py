@@ -121,6 +121,13 @@ def test_unauthorized_subsets_fail_closed_and_are_counted(roots):
     assert set(r.accessed) == set()  # ids() alone is not a read
 
 
+def test_a_missing_samples_file_is_not_found(roots):
+    _, _, paths = _seed(roots)
+    paths.samples_jsonl.unlink()
+    with pytest.raises(ValidationFailed, match="^not_found: samples file not found"):
+        _open(roots)
+
+
 def test_reads_after_close_are_refused(roots):
     ds, plan, paths = _seed(roots)
     access = _open(roots, subsets={"train", "valA"})

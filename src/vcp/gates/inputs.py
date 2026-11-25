@@ -225,7 +225,7 @@ def load_inputs(
     submit.yaml names that was never written), and an unknown metric in a claim or in
     submit.yaml (``unknown_metric:``)."""
     if not paths.card_yaml.is_file():
-        raise ValidationFailed(f"dataset card not found: {paths.card_yaml}")
+        raise ValidationFailed(f"not_found: dataset card not found: {paths.card_yaml}")
     load_yaml_model(paths.card_yaml, DatasetCard)
     candidates, unreadable_profiles = _scan_profiles(paths)
     picked = _pick_test(paths, test, candidates)

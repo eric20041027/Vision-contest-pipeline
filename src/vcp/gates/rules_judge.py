@@ -1,6 +1,7 @@
 """The judge step of `vcp next` (gate 4, first half): each claim's runs measured on the
-predictions they hold now, then the judgement -- and a PASS whose readings went stale judged
-again.
+predictions they hold now, then the judgement. A claim whose measured predictions were replaced
+after it was written goes to ``rules_replaced`` instead: `eval judge` records INVALID for it,
+and judging a PASS again would turn it into one.
 
 Every rule is a pure function of ``GateInputs``: nothing is read from disk here.
 """
@@ -8,10 +9,10 @@ Every rule is a pure function of ``GateInputs``: nothing is read from disk here.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Literal
 
+from vcp.gates.claims import held_sha, judge_command, judgement_freshness, replaced_cells
 from vcp.gates.inputs import GateInputs
-from vcp.gates.model import Item
+from vcp.gates.model import Held, Item
 from vcp.gates.rules_eval import (
     ingest_command,
     measure_or_ingest,
@@ -19,37 +20,9 @@ from vcp.gates.rules_eval import (
     quote,
     with_plugins,
 )
+from vcp.gates.rules_replaced import replaced_step
 from vcp.measure.judge import _latest
-from vcp.measure.schema import Judgement, PreRegistration, RunCard
-
-Freshness = Literal["fresh", "stale", "unchecked"]
-
-
-def judgement_freshness(inputs: GateInputs, j: Judgement) -> Freshness:
-    """What ``vcp.submit.gate._assert_fresh`` would find in the readings ``j`` cites, as far as
-    ``next`` can check it (``_assert_fresh`` loads each reading's run card itself; ``next``
-    holds the cards of plan P).
-
-    ``stale`` -- ``submit stage`` refuses with ``stale_judgement:``: a cited reading is not in
-    the readings ledger, or its run's card, on the reading's own plan, holds other predictions
-    (or none) for the reading's subset now. ``unchecked`` -- a reading's run has no card here on
-    that plan (gone, unreadable, or another plan than P): nothing to compare with, so not
-    stale, and ``eval judge`` and ``submit stage`` would both fail loading the card. It wins
-    over ``stale``: re-judging cannot get past the missing card."""
-    cards = {c.run_id: c for c in inputs.runs}
-    found: Freshness = "fresh"
-    for rid in j.reading_ids:
-        r = inputs.readings.by_id.get(rid)
-        if r is None:
-            found = "stale"
-            continue
-        card = cards.get(r.run_id)
-        if card is None or card.plan_id != r.plan_id:
-            return "unchecked"
-        entry = card.predictions.get(r.subset)
-        if entry is None or entry.sha256 != r.prediction_sha:
-            found = "stale"
-    return found
+from vcp.measure.schema import PreRegistration, RunCard
 
 
 def _fresh(
@@ -66,21 +39,14 @@ def _fresh(
     card = cards.get(run)
     if card is None:
         return True
-    entry = card.predictions.get(subset)
-    return entry is not None and entry.sha256 == r.prediction_sha
-
-
-def _judge_command(inputs: GateInputs, pr: PreRegistration) -> str:
-    return with_plugins(
-        f"vcp eval judge --dataset {quote(inputs.dataset)} --prereg {quote(pr.prereg_id)}",
-        inputs,
-    )
+    return held_sha(card, subset) == r.prediction_sha
 
 
 def _judge_item(inputs: GateInputs, pr: PreRegistration, *, stale: bool) -> Item:
     """The claim's next step: both runs measured on every claimed subset -- the baseline first,
     since ``eval judge`` without its readings appends a permanent FAIL (``missing_readings``)
-    -- then the judgement. ``stale``: the claim's PASS cites readings of replaced predictions."""
+    -- then the judgement. ``stale``: the claim's PASS cites readings of predictions the cards
+    no longer hold, and no recorded replacement stands in the way of judging it again."""
     candidate = pr.candidate_run
     cards = {c.run_id: c for c in inputs.runs}
     known = set(cards) | {r.run_id for r in inputs.readings.rows}
@@ -113,25 +79,45 @@ def _judge_item(inputs: GateInputs, pr: PreRegistration, *, stale: bool) -> Item
             pr.prereg_id,
             with_plugins(command + params_suffix(pr.params), inputs),
             why + ".",
-            _judge_command(inputs, pr) if stale else None,
+            judge_command(inputs, pr) if stale else None,
         )
         return measure_or_ingest(inputs, cards.get(run), measure)
     why = "The candidate has a reading on every claimed subset."
     if stale:
         why = f"{lead}Judge it again on the new readings."
-    return Item("judge", pr.prereg_id, _judge_command(inputs, pr), why)
+    return Item("judge", pr.prereg_id, judge_command(inputs, pr), why)
+
+
+def judge_steps(inputs: GateInputs) -> tuple[list[Item], list[Held]]:
+    """Gate 4, first half: one step per claim of plan P that has no judgement yet, or whose
+    PASS no longer matches the runs' predictions (``judgement_freshness`` says ``stale``) --
+    and the claims held for a person, because the only steps there are cost another claim its
+    standing or a PASS its verdict (``rules_replaced.replaced_step``)."""
+    items: list[Item] = []
+    held: list[Held] = []
+    if inputs.plan is None:
+        return items, held
+    for pr in inputs.preregs:
+        j = inputs.judgements.get(pr.prereg_id)
+        stale = j is not None and j.verdict == "PASS" and judgement_freshness(inputs, j) == "stale"
+        if j is not None and not stale:
+            continue
+        cells = replaced_cells(inputs, pr)
+        step = (
+            replaced_step(inputs, pr, cells, j) if cells else _judge_item(inputs, pr, stale=stale)
+        )
+        if isinstance(step, Held):
+            held.append(step)
+        else:
+            items.append(step)
+    return items, held
 
 
 def judge_items(inputs: GateInputs) -> list[Item]:
-    """Gate 4, first half: one step per claim of plan P that has no judgement yet, or whose
-    PASS no longer matches the runs' predictions (``judgement_freshness`` says ``stale``)."""
-    if inputs.plan is None:
-        return []
-    items: list[Item] = []
-    for pr in inputs.preregs:
-        j = inputs.judgements.get(pr.prereg_id)
-        if j is None:
-            items.append(_judge_item(inputs, pr, stale=False))
-        elif j.verdict == "PASS" and judgement_freshness(inputs, j) == "stale":
-            items.append(_judge_item(inputs, pr, stale=True))
-    return items
+    """The steps of ``judge_steps``."""
+    return judge_steps(inputs)[0]
+
+
+def held_claims(inputs: GateInputs) -> list[Held]:
+    """The claims ``judge_steps`` holds for a person."""
+    return judge_steps(inputs)[1]

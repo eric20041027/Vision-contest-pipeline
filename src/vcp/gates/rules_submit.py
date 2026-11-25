@@ -8,10 +8,10 @@ from __future__ import annotations
 
 from vcp.code.schema import CODE_RANK
 from vcp.core.time import parse_stamp
+from vcp.gates.claims import judgement_freshness
 from vcp.gates.inputs import GateInputs
 from vcp.gates.model import Item, TestSide
 from vcp.gates.rules_eval import eval_subsets, quote, split_command
-from vcp.gates.rules_judge import judgement_freshness
 from vcp.measure.schema import Judgement, PreRegistration
 from vcp.submit.ledger import SubmissionLedger
 from vcp.submit.schema import PlatformProfile
@@ -76,6 +76,20 @@ def admitting(inputs: GateInputs, run: str) -> list[Judgement] | None:
     return used
 
 
+def admissible(inputs: GateInputs, run: str) -> bool:
+    """Whether ``submit stage`` would admit ``run`` as a candidate now: the PASS judgements
+    ``admit`` asks for, each of them fresh (it refuses a stale one with ``stale_judgement:``
+    and fails loading the card of an unchecked one)."""
+    used = admitting(inputs, run)
+    return used is not None and all(judgement_freshness(inputs, j) == "fresh" for j in used)
+
+
+def any_admissible(inputs: GateInputs) -> bool:
+    """Whether some candidate of plan P is admissible: what makes gate 4 `ok` once nothing is
+    left to do there."""
+    return any(admissible(inputs, pr.candidate_run) for pr in _passed(inputs))
+
+
 def _new_plan_item(inputs: GateInputs, why: str) -> Item:
     return Item("stage", inputs.dataset, split_command(inputs, "<new-plan-id>"), why)
 
@@ -134,12 +148,11 @@ def _to_stage(inputs: GateInputs, test: TestSide) -> list[tuple[PreRegistration,
     out: list[tuple[PreRegistration, str]] = []
     for pr in _passed(inputs):
         run = pr.candidate_run
-        used = admitting(inputs, run)
-        if run in staged or run in {r for _, r in out} or used is None:
+        if run in staged or run in {r for _, r in out}:
             continue
-        # `submit stage` refuses a stale PASS (stale_judgement:; the judge step re-judges it)
-        # and fails loading a card that is not there (an unchecked one)
-        if any(judgement_freshness(inputs, j) != "fresh" for j in used):
+        # not admitted, a stale PASS (the judge step says what brings it back, when something
+        # does) or an unchecked one
+        if not admissible(inputs, run):
             continue
         out.append((pr, run))
     return out

@@ -51,6 +51,15 @@ class Item:
 
 
 @dataclass(frozen=True)
+class Held:
+    """A claim `next` has no command for, and why: every step it could suggest costs something
+    that is a person's to give up (another claim, or a PASS)."""
+
+    subject: str
+    why: str
+
+
+@dataclass(frozen=True)
 class TestSide:
     """The test dataset of a contest: its platform profile and the two ledgers beside it."""
 

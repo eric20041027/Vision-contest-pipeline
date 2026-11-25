@@ -20,14 +20,14 @@
 
 ### 七道關卡與步驟
 
-每道關卡的狀態：有待辦是 `pending`；沒有待辦而且前提成立是 `ok`；前提不成立是 `not_yet`。所有待辦依關卡順序排，同一關卡內依各檢查產生的順序；`next:` 是第一個，`also:` 是接下來的待辦、依順序、最多 5 個。沒有任何待辦時 `gate=done`、`step=done`。`next:` 是建議、不是授權：`submit final`、`--unseal`、`submit upload` / `record` 與 `backup push --forget-remote` 仍要人點頭。
+每道關卡的狀態：有待辦是 `pending`；沒有待辦而且前提成立是 `ok`；前提不成立是 `not_yet`。第 4 關的 `ok` 表示有 candidate 是 `submit stage` 現在會准入的：主張全部 FAIL 或 INVALID、僅有的 PASS 已經過期、或融合 run 還有成員沒通過時，那一關沒有待辦，狀態是 `not_yet`，下一步在第 3 關（下一個主張）。所有待辦依關卡順序排，同一關卡內依各檢查產生的順序；`next:` 是第一個，`also:` 是接下來的待辦、依順序、最多 5 個。沒有任何待辦時 `gate=done`、`step=done`。`next:` 是建議、不是授權：`submit final`、`--unseal`、`submit upload` / `record` 與 `backup push --forget-remote` 仍要人點頭。
 
 | 關卡 | 名稱 | 步驟 | 前提（不成立時是 `not_yet`） |
 |---|---|---|---|
 | 1 | `data` | `audit`、`split` | 無 |
 | 2 | `baseline` | `baseline` | 有 split plan |
 | 3 | `claim` | `claim` | 有 baseline 讀數 |
-| 4 | `admission` | `judge`、`stage` | 至少一份屬於 P 的預登記（最新判決引用的讀數全在別的 plan 上的不算） |
+| 4 | `admission` | `judge`、`stage` | 至少一個 candidate 是 `submit stage` 現在會准入的：最新判決是 PASS、它引用的讀數仍是 run 卡現在的預測，融合 run 要每個成員都有這樣的 PASS（最新判決引用的讀數全在別的 plan 上的不算） |
 | 5 | `upload` | `upload` | 提交台帳裡至少一筆 `staged` |
 | 6 | `final` | `final` | 至少一筆 `final` 會排名的上傳（不是 probe、最新上傳不是 `errored`），或已經有 `final` |
 | 7 | `backup` | `backup` | 台帳裡有 `final` |
@@ -40,14 +40,20 @@
 
 - **量測之前先有預測**：建議 `eval measure --run R` 之前，先比對 R 的 run 卡與 `measure` 預設會讀的乾淨 eval 子集；缺預測的子集改建議 `eval ingest --run R --subset S …`（既有的 run 不帶 `--trained-on`）。融合 run 不能 ingest：`fuse.json` 的每個成員都有 S 的預測時建議 `fuse build --subsets S`；否則 `fuse build` 會拒絕（`member … has no predictions for subset …`），改建議把 S ingest 進依成員順序第一個缺 S 的成員（P 上沒有它的 run 卡時當成新 run，帶 `--trained-on`；成員本身是融合 run 時再往下找它的成員），why 會說之後才 `fuse build`。第 6 關缺 sealed 子集的預測時也一樣。`vcp train run` 剛建的 run 卡沒有預測，所以先 ingest。
 - **第 3 關（主張）**：已經是某個主張的 candidate 或 baseline 的 run 不再建議新主張。融合 run（`source.framework` 是 `vcp.fuse`）不走 `eval preregister`，改建議 `fuse ablate --recipe R --preregister --metric M --bases E`；`ablate` 產生的變體（少一個成員的配方）不會被建議。
-- **第 4 關（判決）**：主張的 baseline 與 candidate 都要在每個主張的子集上有「用現在的預測量出來」的讀數，baseline 先量（少了它 `eval judge` 會寫下永久的 FAIL `missing_readings`）。量 candidate 時帶上主張的 `--params`。PASS 引用的讀數若已不是 run 卡現在的預測（例如 `ingest --replace` 之後），那份 PASS 不能 stage：先重量、再重判（量測待辦的 `then:` 是 `eval judge`）。只比對讀數所在 plan 上的 run 卡：讀數的 run 在 P 上沒有 run 卡（不見了或讀不動）時無從比對，不算過期、不建議重判，也不 stage。最新判決引用的讀數全在別的 plan 上的主張屬於那個 plan：它不產生 P 的判決與 stage 待辦，也不算 P 上有 PASS（第 3 關照樣建議下一個主張）。
+- **第 4 關（判決）**：主張的 baseline 與 candidate 都要在每個主張的子集上有「用現在的預測量出來」的讀數，baseline 先量（少了它 `eval judge` 會寫下永久的 FAIL `missing_readings`）。量 candidate 時帶上主張的 `--params`。PASS 引用的讀數若已不是 run 卡現在的預測（例如 `ingest --replace` 之後），那份 PASS 不能 stage。只比對讀數所在 plan 上的 run 卡：讀數的 run 在 P 上沒有 run 卡（不見了或讀不動）時無從比對，不算過期、不建議重判，也不 stage。最新判決引用的讀數全在別的 plan 上的主張屬於那個 plan：它不產生 P 的判決與 stage 待辦，也不算 P 上有 PASS（第 3 關照樣建議下一個主張）。
+- **第 4 關（量過的預測檔被換掉）**：主張寫下之後，量過的預測檔被換成別的內容時，`eval judge` 會記下 INVALID `prediction_replaced`，新檔一旦量過也收不回來。`next` 用同一條規則判斷（換檔的時間讀 run 的 `history.jsonl`），這時不建議重量、也不建議重判：
+  - 待辦是把檔放回去：`eval ingest … --replace`。why 寫出要放回的是哪個 run 的哪個子集、那個檔 sha256 的前 12 碼，並說明新的預測要用新的 run id 與新的預登記，在它沒被量過的子集上主張。PASS 過期時放回判決當時的檔，判決照舊有效；還沒判的主張放回量過的檔再判。
+  - 融合 run 的檔來自 `fuse build`：成員現在的預測與上一次 build 用的相同時（照 `fuse.json`），重建不會有任何變化，待辦是先把被換掉的成員檔放回去（`eval ingest --run <member-run> … --replace`，`then:` 是 `fuse build … --replace`）；`fuse.json` 只記最後一次 build，所以 `next` 說不出是哪個成員。其餘情況（成員的預測已經不同，或 `fuse.json`、成員的 run 卡讀不到而無從比對）待辦是 `fuse build … --replace`。
+  - 還沒判的主張若新舊兩個檔都量過，沒有檔可以放回去，待辦是 `eval judge`，why 說明它只會記下 INVALID、用來結案。
+  - 沒有安全的指令可以建議時，那份主張列在 `held:`，不產生待辦：放回去會讓另一份主張變差時（主張共用 run，例如同一個 baseline：放回 p1 判決當時的檔，會換掉 p2 在主張之後量過的檔，p2 的 PASS 就過期、或只剩 INVALID 可判），要保哪一份由人決定，還沒判的主張也一樣；融合 run 要經由成員的檔放回去時，`next` 對每個被別的主張點名、而且那個子集換過檔的成員，試算把它上一個檔放回去的後果，會讓那份主張變差就列進 `held:`（成員的 `history.jsonl` 讀不動時，只要點名它的主張還有效就列）；PASS 過期、卻沒有檔能把它救回來時也是（`next` 不建議把 PASS 重判成 INVALID）。`held:` 的那一行寫出主張 id 與原因。列在 `held:` 的 PASS 不算准入，第 4 關不會因為它顯示 `ok`。
+  - 換檔發生在主張之前，或 `history.jsonl` 裡沒有那筆換檔紀錄時，照舊先重量、再判（PASS 過期時量測待辦的 `then:` 是 `eval judge`）。`history.jsonl` 讀不動時 `next` 當成沒有紀錄；`eval judge` 會以 `bad ledger row` 失敗、什麼都不寫。
 - **第 4 關（stage）**：照 `submit stage` 的准入規則：融合 candidate 要每個成員都有 PASS 的主張；kernel 提交是 `--kernel <user/notebook> --version <version>`、不帶 `--test-run`，`require_code` 是 `snapshot` 以上時加 `--code <code-snapshot-id>`。還沒有 `submit.yaml` 時建議 `submit init … --writer <writer>`；plan 沒有 sealed 子集時改建議用新 id 重新 `data split`（預設子集含 sealed holdout）。台帳鎖住（`final` 之後）或過了 `deadline` 時不建議 stage 與上傳。
 - **第 6 關（決選）**：每一筆會被排名的上傳（不含 probe、不含平台上 `errored` 的；baseline 也算）都要有可用的 sealed 讀數——沒有、過期或不完整都要重量，解封指令帶 `submit.yaml` 的 `--params`。之後先建議 `submit final --dry-run`，`then:` 才是真正的 `submit final`（它會鎖住台帳，屬於比賽結尾）。沒有任何可排名的上傳時不建議 `final`（它會以 `no_sealed_readings:` 拒絕）：最新上傳都 `errored` 的就建議重送。`final` 之後解鎖又有新上傳時，再建議一次 `final`。`board_rule: last` 的最後一筆上傳不是決選的那發時，建議重送；`best` 時直到最新一筆 `selected` 與決選相同為止都建議 `submit select`。台帳鎖住卻沒有 `final` 時建議 `submit unlock`。
 - **第 7 關（備份）**：只有比最新 `final` 晚寫的 manifest 才算涵蓋它；push 失敗就再 push；verify 要指定目的地、沒有錯誤、`drift`、`bad_stamps`、`incomplete` 都是 0、沒有缺少或不符的副本，而且 `tier` 不低於那個目的地最新一次 push 的 tier，建議的 verify 帶 `--tier`。
 
 ### VERDICT 與輸出
 
-VERDICT 欄位依序：`dataset`、`plan`（有才寫）、`test`（有才寫）、`gate`（1 到 7，或 `done`）、`step`、`pending`（待辦數）、`unreadable_runs`（> 0 才寫）、`unreadable_profiles`（> 0 才寫）。有任一個 unreadable（讀不動的 run 卡或 `submit.yaml`）時 `status=WARN`，否則 `OK`；exit 0，FAIL 時 exit 1：預登記或 `submit.yaml` 的 metric 沒有登記 → `unknown_metric:`（用 `--plugin` 登記比賽自己的 metric），`submit.yaml` 指名的 plan 不存在 → `not_found:`。失敗的 VERDICT 仍帶命令列給的 `dataset`、`plan`、`test`。人看的第一行用 ASCII 的 `|` 分隔，繁體中文 Windows 的主控台（cp950）也印得出來。有 `then:` 時在 `why:` 下面多一行。`--json` 時 result 是 `{"dataset", "plan", "test", "gates", "next", "also", "pending"}`，stdout 只有 JSON、VERDICT 在 stderr。
+VERDICT 欄位依序：`dataset`、`plan`（有才寫）、`test`（有才寫）、`gate`（1 到 7，或 `done`）、`step`、`pending`（待辦數）、`held`（列在 `held:` 的主張數，> 0 才寫）、`unreadable_runs`（> 0 才寫）、`unreadable_profiles`（> 0 才寫）。有 `held`、或有任一個 unreadable（讀不動的 run 卡或 `submit.yaml`）時 `status=WARN`，否則 `OK`；exit 0，FAIL 時 exit 1：預登記或 `submit.yaml` 的 metric 沒有登記 → `unknown_metric:`（用 `--plugin` 登記比賽自己的 metric），`submit.yaml` 指名的 plan 不存在 → `not_found:`。失敗的 VERDICT 仍帶命令列給的 `dataset`、`plan`、`test`。人看的第一行用 ASCII 的 `|` 分隔，繁體中文 Windows 的主控台（cp950）也印得出來。有 `then:` 時在 `why:` 下面多一行。`held:` 的行排在 `also:` 之後，一份主張一行（`held: <主張 id>: <原因>`）；沒有任何待辦、卻有 `held:` 時，`next:` 那一行是 `nothing to run; a person decides what is held`。`--json` 時 result 是 `{"dataset", "plan", "test", "gates", "next", "also", "pending", "held"}`（`held` 是 `{"subject", "why"}` 的清單，沒有就是空的），stdout 只有 JSON、VERDICT 在 stderr。
 
 ```
 dataset demo | plan fixed-v1 | test none

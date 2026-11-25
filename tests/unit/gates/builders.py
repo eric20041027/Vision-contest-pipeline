@@ -27,13 +27,13 @@ from vcp.core.paths import DatasetPaths
 from vcp.data.dataset import Dataset
 from vcp.data.split import build_plan, load_plan, parse_subsets, save_plan
 from vcp.fuse.ablate import admit_id, variant_id
-from vcp.fuse.build import default_run_id, write_record
+from vcp.fuse.build import default_run_id, load_record, write_record
 from vcp.fuse.recipes import recipe_sha, save_recipe
 from vcp.fuse.schema import FuseRecord, Member, MemberRecord, Recipe, SubsetBuild
 from vcp.gates.inputs import GateInputs, load_inputs
 from vcp.measure.ledger import JUDGEMENTS_LEDGER, READINGS_LEDGER, ReadingsLedger, reading_id
 from vcp.measure.metrics import effective_params, get_metric, params_key
-from vcp.measure.runs import FUSE_FRAMEWORK, append_history, load_run, run_dir, save_run
+from vcp.measure.runs import FUSE_FRAMEWORK, load_run, run_dir, save_run
 from vcp.measure.schema import (
     Judgement,
     PredictionFile,
@@ -45,8 +45,11 @@ from vcp.measure.schema import (
 )
 from vcp.submit.schema import LedgerRow, PlatformProfile
 
+EARLIER = "2026-10-31T00:00:00.000Z"  # before the claims ``write_prereg`` logs
 TS = "2026-11-01T00:00:00.000Z"
 LATER = "2026-11-02T00:00:00.000Z"
+REPLACED = "2026-11-03T00:00:00.000Z"  # when ``replace_predictions`` says it happened
+AFTER = "2026-11-05T00:00:00.000Z"
 SUBSETS = "train:train:0.7,valA:eval:0.1,valB:eval:0.1,holdout:sealed:0.1"
 EVALS = ("valA", "valB")
 
@@ -147,14 +150,17 @@ def add_predictions(roots, run_id: str, subset: str) -> RunCard:
     return card
 
 
-def replace_predictions(roots, run_id: str, subset: str) -> RunCard:
-    """``vcp eval ingest --replace``: new bytes for one subset, the old sha into history."""
+def replace_predictions(
+    roots, run_id: str, subset: str, *, rev: int = 1, ts: str = REPLACED
+) -> RunCard:
+    """``vcp eval ingest --replace``: the bytes of revision ``rev`` for one subset (``write_run``
+    writes revision 0, so ``rev=0`` puts the first file back), the old sha into history at
+    ``ts`` (after the claims of ``write_prereg`` unless said otherwise)."""
     card = load_run(roots.data, run_id)
     old = card.predictions[subset]
-    append_history(
-        roots.data, run_id, {"event": "replace", "subset": subset, "old_sha256": old.sha256}
-    )
-    entry = _prediction_file(roots.data, run_id, subset, LATER, 1)
+    row = {"event": "replace", "subset": subset, "old_sha256": old.sha256, "ts": ts}
+    _append(run_dir(roots.data, run_id) / "history.jsonl", json.dumps(row))
+    entry = _prediction_file(roots.data, run_id, subset, LATER, rev)
     card = card.model_copy(update={"predictions": {**card.predictions, subset: entry}})
     save_run(roots.data, card)
     return card
@@ -234,6 +240,27 @@ def write_fused_run(
     )
     write_record(roots.data, run_id, record)
     return card
+
+
+def rebuild_fused(roots, recipe_id: str, subset: str, *, rev: int = 1, ts: str = REPLACED) -> None:
+    """``vcp fuse build --replace`` of one subset after a member changed: another output file
+    (revision ``rev``), the old sha into the fused run's history, and ``fuse.json`` rewritten
+    with the files its members hold now."""
+    run_id = default_run_id(recipe_id)
+    card = replace_predictions(roots, run_id, subset, rev=rev, ts=ts)
+    record = load_record(roots.data, run_id)
+    built = record.subsets[subset].model_copy(
+        update={
+            "member_sha256": {
+                m.run: load_run(roots.data, m.run).predictions[subset].sha256
+                for m in record.members
+            },
+            "output_sha256": card.predictions[subset].sha256,
+            "built_at": ts,
+        }
+    )
+    update = {"subsets": {**record.subsets, subset: built}}
+    write_record(roots.data, run_id, record.model_copy(update=update))
 
 
 def fuse_ablate(
@@ -336,8 +363,10 @@ def write_prereg(
     subsets: tuple[str, ...] = EVALS,
     component: str = "x",
     params: dict[str, str] | None = None,
+    ts: str = TS,
 ) -> PreRegistration:
-    """A claim yaml plus its log line (so it counts as registered), without any metric check."""
+    """A claim yaml plus its log line at ``ts`` (so it counts as registered, and binds from
+    then on), without any metric check."""
     pr = PreRegistration(
         prereg_id=prereg_id,
         claim="c",
@@ -348,11 +377,11 @@ def write_prereg(
         metric=metric,
         params=params or {},
         subsets=list(subsets),
-        created_at=TS,
+        created_at=ts,
     )
     path = paths.prereg_dir / f"{prereg_id}.yaml"
     dump_yaml_model(pr, path)
-    entry = {"prereg_id": prereg_id, "sha256": sha256_file(path), "ts": TS}
+    entry = {"prereg_id": prereg_id, "sha256": sha256_file(path), "ts": ts}
     _append(paths.prereg_log, json.dumps(entry))
     return pr
 

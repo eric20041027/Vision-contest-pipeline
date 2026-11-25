@@ -26,6 +26,7 @@ from vcp.measure.metrics import effective_params, get_metric, params_key
 from vcp.measure.plugins import load_plugins
 from vcp.measure.prereg import list_preregs, load_prereg, prereg_time
 from vcp.measure.report import runs_for
+from vcp.measure.runs import replacements
 from vcp.measure.schema import Anchor, Judgement, PreRegistration, RunCard
 from vcp.submit.gate import latest_judgements
 from vcp.submit.location import read_only
@@ -57,6 +58,28 @@ class GateInputs:
     # run_id -> its fuse.json, for every run of `runs` that has one (what `submit stage` calls a
     # fusion); None when the file is there but does not load
     fuse_records: Mapping[str, FuseRecord | None]
+    # prereg_id -> when the claim was first logged (binding from then on), for every claim of
+    # ``preregs`` the log holds
+    claimed_at: Mapping[str, str]
+    # run_id -> the recorded replacements of its predictions (``vcp.measure.runs.replacements``:
+    # subset, ts, old sha256), for every run of `runs` a claim names; None when its
+    # history.jsonl does not load (`eval judge` fails on it and writes nothing)
+    replacements: Mapping[str, tuple[tuple[str, str, str], ...] | None]
+
+
+def _replacements(
+    paths: DatasetPaths, runs: Sequence[RunCard], preregs: Sequence[PreRegistration]
+) -> dict[str, tuple[tuple[str, str, str], ...] | None]:
+    named = {run for pr in preregs for run in (pr.baseline_run, pr.candidate_run)}
+    out: dict[str, tuple[tuple[str, str, str], ...] | None] = {}
+    for card in runs:
+        if card.run_id not in named:
+            continue
+        try:
+            out[card.run_id] = tuple(replacements(paths.data_root, card.run_id))
+        except (ValidationFailed, OSError):
+            out[card.run_id] = None
+    return out
 
 
 def _fuse_records(paths: DatasetPaths, runs: Sequence[RunCard]) -> dict[str, FuseRecord | None]:
@@ -242,6 +265,8 @@ def load_inputs(
     readings = ReadingsLedger(paths.measure_dir / READINGS_LEDGER)
     judgements = latest_judgements(paths)
     off = _off_plan(plan, judgements, readings)
+    kept = tuple(pr for pr in preregs if pr.prereg_id not in off)
+    logged = {pr.prereg_id: prereg_time(paths, pr.prereg_id) for pr in kept}
     audit_dir = paths.cache_dir / "audit"
     return GateInputs(
         dataset=paths.name,
@@ -252,7 +277,7 @@ def load_inputs(
         unreadable_runs=len(bad_runs),
         readings=readings,
         anchors=load_anchors(paths),
-        preregs=tuple(pr for pr in preregs if pr.prereg_id not in off),
+        preregs=kept,
         prereg_params={  # every claim, so an unknown metric fails as it did before
             pr.prereg_id: _params_key(pr.metric, pr.params, f"claim {pr.prereg_id!r}")
             for pr in preregs
@@ -263,4 +288,6 @@ def load_inputs(
         plugins=loaded,
         now=stamp(),
         fuse_records=_fuse_records(paths, runs),
+        claimed_at={pid: ts for pid, ts in logged.items() if ts is not None},
+        replacements=_replacements(paths, runs, kept),
     )

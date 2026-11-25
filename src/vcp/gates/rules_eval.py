@@ -180,12 +180,19 @@ def _predictions(
                 command, deeper = _predictions(inputs, member, subset, seen | {card.run_id})
                 lacks = f"no predictions on {subset} either"
                 return command, deeper + _member_note(m.run, card.run_id, lacks)
+    return fuse_build_command(inputs, card, subset), ""
+
+
+def fuse_build_command(inputs: GateInputs, card: RunCard, subset: str) -> str:
+    """``fuse build`` of one subset of the fused run ``card``, its recipe named from fuse.json
+    (a placeholder when that is missing or does not load)."""
+    record = inputs.fuse_records.get(card.run_id)
     recipe = quote(record.recipe_id) if record is not None else "<recipe-id>"
     command = (
         f"vcp fuse build --dataset {quote(inputs.dataset)} --recipe {recipe} "
         f"--run {quote(card.run_id)} --subsets {quote(subset)}"
     )
-    return with_plugins(command, inputs), ""
+    return with_plugins(command, inputs)
 
 
 def measure_or_ingest(

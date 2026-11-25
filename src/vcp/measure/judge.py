@@ -28,6 +28,7 @@ plan that does not match, a metric no registry knows -- is an error.
 from __future__ import annotations
 
 import math
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -397,18 +398,49 @@ def _measured_as_another_run(
     return sorted(found)
 
 
+def measured_shas(
+    rows: Iterable[Reading], run_id: str, subset: str, metric: str, pk: str
+) -> set[str]:
+    """The prediction files of ``run_id`` that have a reading in this cell, as sha256s."""
+    return {
+        r.prediction_sha for r in rows if r.run_id == run_id and _same_cell(r, subset, metric, pk)
+    }
+
+
+def replaced_shas(
+    events: Iterable[tuple[str, str, str]],
+    subset: str,
+    current: str | None,
+    measured: Collection[str],
+    logged_at: str,
+) -> list[str]:
+    """The MEASURED files of one run's ``subset`` that were replaced by other bytes after the
+    claim became binding (ruling 1, narrowed per Task 10 ruling C): distinct sha256s, in event
+    order. Empty means nothing the judge would call ``prediction_replaced`` there.
+
+    A replacement counts when it happened at or after the claim (``logged_at``), the file it
+    replaced differs from the run's ``current`` one, and the run has a reading taken on that
+    replaced file (``measured``, from ``measured_shas``). A replacement before the claim, one
+    of bytes nobody measured, or one that wrote the same bytes back is a legitimate correction:
+    the stale-reading check asks for a re-measure, or nothing at all.
+
+    ``events`` is the run's ``vcp.measure.runs.replacements``. Pure, so that `vcp next` asks
+    the question the judge asks instead of a copy of it.
+    """
+    found: list[str] = []
+    for event_subset, ts, old in events:
+        if event_subset != subset or ts < logged_at or old == current:
+            continue
+        if old in measured and old not in found:
+            found.append(old)
+    return found
+
+
 def _replaced_after_measuring(
     data_root: Path, rows: list[Reading], pr: PreRegistration, pk: str, logged_at: str
 ) -> list[str]:
-    """``<run>/<subset>`` cells whose MEASURED bytes were replaced by other bytes after the
-    claim became binding (ruling 1, narrowed per Task 10 ruling C).
-
-    A replacement counts when it happened at or after the claim, the file it replaced differs
-    from the run's current one, and the run has a reading taken on that replaced file. A
-    replacement before the claim, one of bytes nobody measured, or one that wrote the same
-    bytes back is a legitimate correction: the stale-reading check asks for a re-measure, or
-    nothing at all.
-    """
+    """``<run>/<subset>`` cells with a measured file replaced after the claim (``replaced_shas``
+    says which replacements count)."""
     found: set[str] = set()
     for run in (pr.baseline_run, pr.candidate_run):
         if not (run_dir(data_root, run) / "run.yaml").is_file():
@@ -420,14 +452,9 @@ def _replaced_after_measuring(
         for subset in pr.subsets:
             entry = card.predictions.get(subset)
             current = entry.sha256 if entry is not None else None
-            for _, _, old in (e for e in events if e[0] == subset and e[1] >= logged_at):
-                if old != current and any(
-                    r.run_id == run
-                    and _same_cell(r, subset, pr.metric, pk)
-                    and r.prediction_sha == old
-                    for r in rows
-                ):
-                    found.add(f"{run}/{subset}")
+            measured = measured_shas(rows, run, subset, pr.metric, pk)
+            if replaced_shas(events, subset, current, measured, logged_at):
+                found.add(f"{run}/{subset}")
     return sorted(found)
 
 

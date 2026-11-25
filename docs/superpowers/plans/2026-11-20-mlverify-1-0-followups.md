@@ -115,9 +115,18 @@ W2 合併之後，兩份 README 有四處要跟著改：
 
 ### 執行結果
 
-實作計畫是 `docs/superpowers/plans/2026-11-24-mlverify-1-0-w2-contract-items.md`。十二個任務由子代理逐一執行，每個任務之後各有一次複核。程式與測試的 commit 範圍是 `970ceec..5695116`（第十二個任務只改文件，是其後的一個 commit）。四個 Python 版本的全套測試結果由控制者記在下面。
+實作計畫是 `docs/superpowers/plans/2026-11-24-mlverify-1-0-w2-contract-items.md`。十二個任務由子代理逐一執行，每個任務之後各有一次複核，其中四個任務經過一到兩輪修正。全部做完後整條分支再審一次，審出的問題用一輪修正處理，修正後複審通過。commit 範圍是 `970ceec..8ed38cd`，程式與測試的最後一個 commit 是 `bc60050`。
 
-四個 Python 版本的全套測試結果：（由控制者補上）
+四個 Python 版本的全套測試結果（2026-11-25，commit `8ed38cd`；四個版本同時跑，都在 Windows 上）：
+
+| 版本 | passed | skipped | failed | 時間 |
+|---|---|---|---|---|
+| 3.11（`--isolated`） | 4243 | 98 | 0 | 17 分 51 秒 |
+| 3.12（`.venv`） | 4243 | 98 | 0 | 18 分 18 秒 |
+| 3.13（`--isolated`） | 4243 | 98 | 0 | 18 分 03 秒 |
+| 3.14（`--isolated`） | 4243 | 98 | 0 | 18 分 11 秒 |
+
+W5 結束時是 4176 個，這個工作流多了 67 個測試。Linux 上的結果要等 2026-12-07 之後 push、CI 跑過才有。
 
 ### 執行期的裁決
 
@@ -221,7 +230,7 @@ VERDICT 值的變更：
 - 相容性測試的固定檔裡沒有 0.18 寫的 `judgements.jsonl` 列。
 - kernel 的 baseline：`stage` 只看 eval run 觀測過的子集就警告，`final` 另外把權重的 run 也算進去。
 - `submit final` 現在每次都讀判決台帳，連沒有 baseline 時也讀，所以判決台帳裡有一列壞掉會擋住 `final`。
-- **rc1 前必修**：`vcp next` 對過期的 PASS 提示「重新判」（`src/vcp/gates/rules_judge.py` 約 102–121、135–136）。照做會把 PASS 變成 INVALID，而且救不回來。併入 W3 的那一輪修正。
+- **rc1 前必修**：`vcp next` 對過期的 PASS 提示「重新判」（`src/vcp/gates/rules_judge.py` 約 102–121、135–136）。照做會把 PASS 變成 INVALID，而且救不回來。`docs/reference/cli.md` 講第 4 關的那一句（約第 43 行）也寫著過期的 PASS 要「先重量、再重判」，是同一個問題，要一起改。併入 W3 的那一輪修正。
 - 擋住換檔的代價（等使用者確認）：候選量過之後才修正其中一個子集的檔，沒變的子集因為量過而不能重新主張；基準在候選量過之後才修正，候選就再也沒有能贏的主張；已經 PASS 的主張在基準修正後重判會變成 INVALID，接著被算成失敗的候選。
 - 可以考慮的緩解（純新增）：`eval ingest --replace` 與 `fuse build --replace` 換掉的是量過、而且有主張點名的預測檔時，當下就 WARN。
 - 失敗的候選繞過 `failed_candidate:` 的兩條路：把同一份預測與權重換個 run id 重新 ingest，再把新的 run 當 baseline stage；或者預登記、量測之後一直不判，直接當 baseline stage（`stage` 與 `final` 都只看判過的主張）。

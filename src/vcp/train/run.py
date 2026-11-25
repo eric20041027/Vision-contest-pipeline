@@ -27,7 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from vcp.artifact.authorization import consume
 from vcp.code.grade import code_info
 from vcp.code.schema import CodeGrade
-from vcp.core.errors import PlanMismatchError, ValidationFailed
+from vcp.core.errors import IntegrityError, PlanMismatchError, ValidationFailed
 from vcp.core.hashing import sha256_file, sha256_json
 from vcp.core.paths import DatasetPaths, store_path
 from vcp.core.time import stamp, utc_now
@@ -557,6 +557,7 @@ class _Prepared:
     disk_check: DiskCheck
     report: ProbeReport  # the training environment's probe (spec 2026-10-31 §5.1 step 2)
     code: CodePlan  # its code roots, scanned (steps 4-5)
+    claimed_evidence: dict[str, str]  # --evidence name -> the sha the authorization check used
 
 
 @dataclass(frozen=True)
@@ -657,12 +658,14 @@ def _consume(
     evidence: list[tuple[str, Path]],
     report: ProbeReport,
     code: CodePlan,
-) -> None:
+) -> dict[str, str]:
     """spec 2026-10-31 §5.1 step 6: with ``--authorization``, the claims this run has before its
     first write must come out as the authorization binds them (§5.6): ``unauthorized:`` or
-    ``superseded:`` otherwise, with nothing written. Without one, nothing to do."""
+    ``superseded:`` otherwise, with nothing written. Without one, nothing to do. Returns the
+    evidence sha each ``--evidence`` name was checked with (empty without one), so the copy can be
+    held against it."""
     if spec.authorization is None:
-        return
+        return {}
     claims = claims_now(
         dataset=dataset_card.name,
         plan_id=spec.plan_id,
@@ -679,6 +682,7 @@ def _consume(
         data_root=data_root,
     )
     consume(data_root, spec.authorization, consumer="train", target_kind=None, claims=claims)
+    return {name: claims[f"input:evidence.{name}"] for name, _ in evidence}
 
 
 def _prepare(spec: RunSpec) -> _Prepared:
@@ -725,7 +729,7 @@ def _prepare(spec: RunSpec) -> _Prepared:
     )
     # The names vcp's own refs will take, held against the same lists and this call's --labels.
     check_ref_names([*record.evidence, *card.evidence], spec.labels, code, spec.authorization)
-    _consume(
+    claimed_evidence = _consume(
         spec,
         data_root=data_root,
         configs_root=configs_root,
@@ -755,6 +759,7 @@ def _prepare(spec: RunSpec) -> _Prepared:
         disk_check=disk_check,
         report=report,
         code=code,
+        claimed_evidence=claimed_evidence,
     )
 
 
@@ -954,6 +959,17 @@ def _merge_receipts(p: _Prepared, record: TrainRecord) -> RunCard:
     return card
 
 
+def _check_evidence_copy(p: _Prepared, digests: dict[str, str]) -> None:
+    """Under an authorization, each ``--evidence`` copy holds the bytes the authorization check
+    saw; a file that changed in between ran under a claim that never covered it (``drift:``)."""
+    for name, sha in p.claimed_evidence.items():
+        if digests[name] != sha:
+            raise IntegrityError(
+                f"drift: --evidence {name} changed between its claim and its copy",
+                fields={"evidence": name},
+            )
+
+
 def _run_attempt(spec: RunSpec, p: _Prepared, results: list[RootResult]) -> _Attempted:
     """Steps 5-9: everything vcp writes around the command, in the order it writes it."""
     # no-op for a new run
@@ -967,6 +983,8 @@ def _run_attempt(spec: RunSpec, p: _Prepared, results: list[RootResult]) -> _Att
     record, digests = attach_cli_evidence(
         p.data_root, p.scope, record, p.evidence, spec.labels, attempt=n
     )
+    if spec.authorization is not None:
+        _check_evidence_copy(p, digests)
     record = attach_code_refs(p.data_root, record, results, n)
     if spec.authorization is not None:  # the run pins what it was checked against (§5.6)
         record, _ = bind_ref(

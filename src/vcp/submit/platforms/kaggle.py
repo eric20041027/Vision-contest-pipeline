@@ -33,6 +33,7 @@ from vcp.core.errors import PlatformError, PlatformTimeout, ValidationFailed, Vc
 from vcp.core.hashing import sha256_text
 from vcp.core.proc import last_line, timed_runner
 from vcp.core.time import parse_stamp, stamp, utc_now
+from vcp.submit.ledger import check_platform_ref
 from vcp.submit.matching import leads
 from vcp.submit.platforms.base import (
     PlatformList,
@@ -196,9 +197,12 @@ def _page_entries(text: str) -> tuple[list[PlatformSubmission], str | None]:
                 )
         at = parse_date(item["date"])
         ref = item.get("ref")
-        platform_ref = (
-            str(ref) if ref not in (None, "") else sha256_text(f"{item['fileName']}|{at}")[:16]
-        )
+        if ref in (None, ""):
+            platform_ref = sha256_text(f"{item['fileName']}|{at}")[:16]
+        else:
+            if why := check_platform_ref(str(ref)):
+                raise ValidationFailed(f"platform_response: ref {why}", fields={"key": "ref"})
+            platform_ref = str(ref)
         public = parse_score(item.get("publicScore"), "publicScore")
         private = parse_score(item.get("privateScore"), "privateScore")
         status = redact(str(item.get("status") or ""))

@@ -15,9 +15,10 @@ from vcp.core.errors import ValidationFailed
 from vcp.core.paths import DatasetPaths
 from vcp.core.time import parse_stamp
 from vcp.submit.ledger import SubmissionLedger
-from vcp.submit.location import ledger_lock, shared_ledger
+from vcp.submit.location import check_shared_not_directory, ledger_lock, shared_ledger
 from vcp.submit.profile import load_profile
 from vcp.submit.schema import LedgerRow
+from vcp.submit.stage import load_staged, stage_json
 
 
 @dataclass(frozen=True)
@@ -62,6 +63,22 @@ def _source(path: Path) -> list[LedgerRow]:
     if not path.is_file():
         raise ValidationFailed(f"not_found: ledger source {path}")
     return SubmissionLedger(path).rows
+
+
+def _check_staged_here(paths: DatasetPaths, source: Path, rows: list[LedgerRow]) -> None:
+    """A ``--from`` ledger may only stage ids that are staged submissions of this dataset: adopt
+    runs once, so another contest's ledger merged by mistake could never be taken out."""
+    for row in rows:
+        sid = row.submission_id
+        if row.event != "staged" or not sid:
+            continue
+        here = stage_json(paths, sid).is_file() and load_staged(paths, sid).dataset == paths.name
+        if not here:
+            raise ValidationFailed(
+                f"invalid: ledger source {source} stages {sid!r}, which is not a staged "
+                f"submission of {paths.name!r}",
+                fields={"id": sid},
+            )
 
 
 def _file_key(path: Path) -> str:
@@ -121,7 +138,9 @@ def adopt(
         )
     target = shared_ledger(paths)
     froms = _source_paths(paths, list(sources or []), target)
+    own_key = _file_key(paths.submissions_log)
     with ledger_lock(paths, target, command="submit.ledger.adopt"):
+        check_shared_not_directory(target)
         if target.exists():
             raise ValidationFailed(
                 f"exists: {target}; the shared ledger is adopted once", location=str(target)
@@ -131,7 +150,10 @@ def adopt(
             # Lock order: the target above, then one source at a time -- never two locks held
             # at once, so this can never deadlock against another command's own transaction.
             with ledger_lock(paths, p, command="submit.ledger.adopt"):
-                parsed.append(_source(p))
+                rows_of_p = _source(p)
+            if _file_key(p) != own_key:
+                _check_staged_here(paths, p, rows_of_p)
+            parsed.append(rows_of_p)
         rows, duplicates = merge_ledgers(parsed)
         write_once_text(target, "".join(r.model_dump_json(exclude_none=True) + "\n" for r in rows))
     return AdoptResult(target, len(rows), len(froms), duplicates)

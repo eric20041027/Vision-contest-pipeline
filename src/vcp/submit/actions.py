@@ -25,7 +25,7 @@ from vcp.submit.guards import (
     assert_unlocked,
     quota_state,
 )
-from vcp.submit.ledger import SubmissionLedger
+from vcp.submit.ledger import SubmissionLedger, check_platform_ref
 from vcp.submit.location import transaction
 from vcp.submit.platforms import (
     PlatformList,
@@ -245,6 +245,8 @@ def record(
 ) -> RecordOutcome:
     if tz not in ("platform", "utc"):
         raise ValidationFailed(f"--tz must be platform or utc, got {tz!r}")
+    if platform_ref is not None and (why := check_platform_ref(platform_ref)):
+        raise ValidationFailed(f"invalid: --platform-ref {why}")
     paths = DatasetPaths.resolve(dataset, data_root=data_root, configs_root=configs_root)
     profile, profile_sha = load_profile(paths)
     with transaction(paths, profile, command="submit.record") as ledger:

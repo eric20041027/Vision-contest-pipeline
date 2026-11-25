@@ -617,6 +617,23 @@ def test_parse_submissions_ref_zero_is_not_the_sha_fallback():
     assert subs[0].platform_ref == "0"
 
 
+@pytest.mark.parametrize("ref", [" 7", "7 ", "7\n", "a\x00b"])
+def test_parse_submissions_refuses_a_ref_that_could_never_be_matched(ref):
+    rows = [{"ref": ref, "fileName": "x.csv", "date": "2026-08-31T21:28:00Z"}]
+    with pytest.raises(ValidationFailed, match="^platform_response: ") as seen:
+        parse_submissions(json.dumps(rows))
+    assert seen.value.fields == {"key": "ref"}
+
+
+def test_parse_submissions_keeps_the_hash_fallback_for_an_empty_ref_and_a_inner_space():
+    base = {"fileName": "x.csv", "date": "2026-08-31T21:28:00Z"}
+    for ref in ("", None):
+        subs, _, _ = parse_submissions(json.dumps([{**base, "ref": ref}]))
+        assert len(subs[0].platform_ref) == 16
+    subs, _, _ = parse_submissions(json.dumps([{**base, "ref": "a b"}]))
+    assert subs[0].platform_ref == "a b"
+
+
 def test_kaggle_list_pages_to_the_end():
     p = get_platform("kaggle")
     page1 = json.dumps(

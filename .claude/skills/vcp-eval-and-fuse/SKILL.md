@@ -1,6 +1,6 @@
 ---
 name: vcp-eval-and-fuse
-description: Use when turning model predictions into vcp readings and judgements (vcp eval ingest / measure / anchor / sigma / preregister / judge / status / report), when deciding whether a candidate or a fusion member is admitted, when a judge returns FAIL, INVALID, contaminated, no_sigma or candidate_measured, or when writing, building or ablating a fusion recipe with vcp fuse.
+description: Use when turning model predictions into vcp readings and judgements (vcp eval ingest / measure / anchor / sigma / preregister / judge / status / report), when deciding whether a candidate or a fusion member is admitted, when a judge returns FAIL, INVALID, contaminated, prediction_replaced, measured_as_another_run, already_judged, no_sigma, already_measured or candidate_measured, or when writing, building or ablating a fusion recipe with vcp fuse.
 ---
 
 # 量測與融合：從預測到判決
@@ -31,7 +31,7 @@ uv run vcp fuse ablate --dataset D --recipe r1 --preregister --metric coco_map  
 uv run vcp eval measure --run fuse-r1 && uv run vcp eval measure --run fuse-r1-minus-a …
 uv run vcp eval judge --dataset D --prereg r1-admit-a                            # PASS = a 值得留；FAIL = 降權或移除 → 新配方 id
 ```
-**先 ablate 再 measure**：完整配方量過就不能再寫準入預登記（`candidate_measured`）。配方寫了不改；成員重新 ingest 後要換配方 id。
+**先 ablate 再 measure**：完整配方量過就不能再寫準入預登記（`candidate_measured`）。配方寫了不改；成員重新 ingest 後要換配方 id。有融合紀錄的融合 run 不受「同一份預測換 run id」的檢查（`already_measured` / `measured_as_another_run`）限制，所以某位成員 FAIL 之後「移除它 → 新配方 id → 再 ablate」照常可走。
 
 ## 判決速查
 | 看到 | 意思 | 處置 |
@@ -39,13 +39,15 @@ uv run vcp eval judge --dataset D --prereg r1-admit-a                           
 | `judge status=OK verdict=FAIL` | 判決完成，t < `t-min` 或基底數不足 | 不準入；換候選，不調門檻 |
 | `verdict=INVALID contaminated:<run>/<subset>` | 候選或基準讀過主張子集 | 該 run 不能當這個主張的證據；重訓或換基底 |
 | `FAIL reason=no_sigma` | tuning 主張沒有 σ_p | 先 `eval sigma` |
-| `FAIL candidate_measured` | 預登記寫在候選讀數之後 | 主張作廢。「同一份權重換個 run id 再 ingest」是事後預登記的變裝，一樣禁止（身分靠 `weights_hash`）；要重來就訓練新的候選，或把這次當探索、不提主張 |
+| `FAIL candidate_measured`（融合準入）／`FAIL already_measured:`（`eval preregister`） | 預登記寫在候選讀數之後；或候選的預測已經在別的 run id 底下量過 | 主張作廢。「同一份預測換個 run id 再 ingest」是事後預登記的變裝：一般 run 在預登記時查（`already_measured:`）、判決時再查（`INVALID measured_as_another_run`）；要重來就訓練新的候選，或把這次當探索、不提主張 |
+| `INVALID prediction_replaced: <run>/<subset>` | 主張生效之後，基準或候選在主張子集上的預測檔被換成不同位元組，而被換掉的位元組量過 | 這份證據作廢，重量舊 run 再判還是 INVALID。正路：用新的 run id ingest 修好的檔、寫新的預登記 id、再量、再判 |
+| `FAIL already_judged:` | 同一批讀數已經判過，這次 `--resamples` 或 `--seed` 不同 | 不能換 seed 重判；以第一筆判決的值為準，用相同的值再判可以 |
 | measure `contaminated:` | `--subsets` 指到讀過的子集 | 去掉該子集 |
 | anchor 護欄 FAIL | 基準讀數偏離錨點超過 tolerance | 先查環境 / 資料 / 指標實作，不覆寫錨點 |
 | `eval status` 有孤兒預登記 | 寫了沒判 | 判掉或留著，不刪 |
 
 ## 絕不做
-事後預登記（含把量過的權重換 run id 重 ingest）；看到分數再放寬 `t-min` / `min-bases`；用 sealed 挑模型；把 `status=OK` 說成通過；手改 `readings/judgements/sigma.jsonl`；為了消 WARN 改指標參數。
+事後預登記（含把量過的預測換 run id 重 ingest、或在主張之後換掉量過的預測檔再重判）；看到分數再放寬 `t-min` / `min-bases`；用 sealed 挑模型；把 `status=OK` 說成通過；手改 `readings/judgements/sigma.jsonl`；為了消 WARN 改指標參數。
 
 ## 常見錯誤
 - cls / multilabel / regression 每個 sample 都要有一列，缺列即 FAIL；det / seg 缺列視為零預測。

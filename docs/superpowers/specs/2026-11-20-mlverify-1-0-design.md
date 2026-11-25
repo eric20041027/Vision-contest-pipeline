@@ -241,27 +241,27 @@ W1 到 W5 互不依賴，都從 `main` 開分支。每個工作流開工時才�
 
 ### A.1 做
 
-| # | 來源 | 內容 | 契約面 |
-|---|---|---|---|
-| 1 | wave1c:172 | 沒有授權時快照寫不成會 ABORT，規格說只 WARN | exit |
-| 2 | wave1c:173 | `--evidence` 檔在算雜湊與複製之間被改，應報 `drift:` | reason= |
-| 3 | wave1c:155 | `env.<n>.json` 的 distribution 列順序不固定 | 寫入內容 |
-| 4 | wave1c:174 | `partial` 的提示寫錯，WARN 少一行原因 | 訊息 |
-| 5 | wave1c:175 | `\\?\` 前綴只有 trace 處理，應由 `path_key` 處理 | 寫入內容 |
-| 6 | wave1c:165 | 匯出的 index 裡 `kept` 被改只得到 WARN；讀不動的路徑是原始的 ABORT | exit、reason= |
-| 7 | wave1c:152 | `check_snapshot` 不比對 `identity_sha256` | exit |
-| 8 | wave1c:156 | `untracked_code=0` 其實是「不知道」 | VERDICT 值 |
-| 9 | wave1c:162 | 融合成員的等級應是 `commit`；`--verify` 會掉 `code=` | VERDICT 值 |
-| 10 | wave1c:161 | 內容相同的兩個 root 撞鍵，誤報 `code_outside:` | reason= |
-| 11 | wave1c:181 | probe 的 `import torch` 仍然會看 cwd | 寫入內容 |
-| 12 | plan9:39 | 「samples file not found」沒有 `not_found:` 前綴 | reason= |
-| 13 | plan10:27 | `bad source audit:`、`bad index row:` 沒有 `mismatch:` 前綴 | reason= |
-| 14 | run-evidence:63 | 空的 `meta.<key>` 被報成 `duplicate_id:` | reason= |
-| 15 | round3:54 | `load_yaml_model` 遇到 UnicodeDecodeError 是 ABORT，應 FAIL | exit |
-| 16 | round3:53 | `stage_json` 的檢查在逐 id 的 `_try` 外面 | exit |
-| 17 | 0170:74 | symlink 迴圈讓整個 `gc scan` ABORT | exit |
-| 18 | HANDOVER:134 | `backed=` 把只在本機的上傳也算進去 | VERDICT 值 |
-| 19 | run-evidence:61 | `current()` 用清單順序，不是 `attached_at` | 語意 |
+| # | 來源 | 內容 | 契約面 | 結果 |
+|---|---|---|---|---|
+| 1 | wave1c:172 | 沒有授權時快照寫不成會 ABORT，規格說只 WARN | exit | 已修（Task 3） |
+| 2 | wave1c:173 | `--evidence` 檔在算雜湊與複製之間被改，應報 `drift:` | reason= | 已修（Task 6） |
+| 3 | wave1c:155 | `env.<n>.json` 的 distribution 列順序不固定 | 寫入內容 | 已修（Task 4） |
+| 4 | wave1c:174 | `partial` 的提示寫錯，WARN 少一行原因 | 訊息 | 已修（Task 4） |
+| 5 | wave1c:175 | `\\?\` 前綴只有 trace 處理，應由 `path_key` 處理 | 寫入內容 | 已修（Task 3） |
+| 6 | wave1c:165 | 匯出的 index 裡 `kept` 被改只得到 WARN；讀不動的路徑是原始的 ABORT | exit、reason= | 後半已修（Task 3）；前半不修：`kept` 刻意不算進快照身分，寫成已知限制 |
+| 7 | wave1c:152 | `check_snapshot` 不比對 `identity_sha256` | exit | 已修（Task 3） |
+| 8 | wave1c:156 | `untracked_code=0` 其實是「不知道」 | VERDICT 值 | 已修（Task 4） |
+| 9 | wave1c:162 | 融合成員的等級應是 `commit`；`--verify` 會掉 `code=` | VERDICT 值 | 已修（Task 5） |
+| 10 | wave1c:161 | 內容相同的兩個 root 撞鍵，誤報 `code_outside:` | reason= | 已修（Task 3） |
+| 11 | wave1c:181 | probe 的 `import torch` 仍然會看 cwd | 寫入內容 | 已修（Task 4） |
+| 12 | plan9:39 | 「samples file not found」沒有 `not_found:` 前綴 | reason= | 已修（Task 1） |
+| 13 | plan10:27 | `bad source audit:`、`bad index row:` 沒有 `mismatch:` 前綴 | reason= | 已修（Task 1） |
+| 14 | run-evidence:63 | 空的 `meta.<key>` 被報成 `duplicate_id:` | reason= | 已修（Task 1） |
+| 15 | round3:54 | `load_yaml_model` 遇到 UnicodeDecodeError 是 ABORT，應 FAIL | exit | 已修（Task 1） |
+| 16 | round3:53 | `stage_json` 的檢查在逐 id 的 `_try` 外面 | exit | 已修（Task 7） |
+| 17 | 0170:74 | symlink 迴圈讓整個 `gc scan` ABORT | exit | 已修（Task 7） |
+| 18 | HANDOVER:134 | `backed=` 把只在本機的上傳也算進去 | VERDICT 值 | 留到 1.0 之後：修法是新增 `local_only=` 欄位，純新增 |
+| 19 | run-evidence:61 | `current()` 用清單順序，不是 `attached_at` | 語意 | 已修（Task 5） |
 
 ### A.2 要使用者決定（現在做，或留到 2.0）
 
@@ -282,8 +282,8 @@ W1 到 W5 互不依賴，都從 `main` 開分支。每個工作流開工時才�
 | 11 | 稽核 VCP-016、VCP-019 | `foreign` 與 `rclone_conf` 不該讓 status 變成 WARN | `rclone_conf` 在 rc1 前做；`foreign` 已修好 |
 | 12 | 稽核 VCP-010 | `validate` 預設解析 views | 2.0；之後加選用旗標 |
 | 13 | 稽核 VCP-021 | 遠端 key 的佈局（部分已由 VCP-039 涵蓋） | 不做，撞名已不成立 |
-| 14 | W7 查核 | 規則拒絕落在 ABORT（封存子集、名字打錯等） | 封存子集改 FAIL，rc1 前做；其餘維持 ABORT |
-| 15 | W7 查核 | 擋不住的四條路：換 run id 重新 ingest、`ingest --replace` 後重判、`judge --seed` 換種子、`stage --kind baseline` | 四條都在 rc1 前擋 |
+| 14 | W7 查核 | 規則拒絕落在 ABORT（封存子集、名字打錯等） | 封存子集改 FAIL，rc1 前做；其餘維持 ABORT；已做（Task 2），`SealedSubsetError` 現在是 FAIL（exit 1） |
+| 15 | W7 查核 | 擋不住的四條路：換 run id 重新 ingest、`ingest --replace` 後重判、`judge --seed` 換種子、`stage --kind baseline` | 四條都在 rc1 前擋；已做（Task 10、Task 11）：換 run id、`--replace` 後重判、換 seed、`--kind baseline` 都擋；有融合紀錄的融合 run 不適用換 run id 重新 ingest 的規則 |
 
 ### A.3 留到 1.0 之後
 
@@ -307,4 +307,4 @@ W1 到 W5 互不依賴，都從 `main` 開分支。每個工作流開工時才�
 | 16 | 稽核 VCP-013、014、020 | `watch` / `reconcile` 事件、`offsite_verified` 欄位 | 新增 |
 | 17 | 稽核 VCP-015、032、033 | 執行狀態與領域判決分開、VERDICT JSON schema 版本化、manifest 的 logical roots | 改既有語意，之後要做就是 2.0；CHANGELOG 寫明現況即契約 |
 | 18 | 稽核 VCP-023 到 025、028 到 031 | 原本就標「不在這一版」 | 寫明留到 1.0 之後 |
-| 19 | plan5:115、dirty-tree:47、52、plan10:26、run-evidence:58、64、skeleton:35、0160:86 | 清查時判斷不了是否動到契約 | W2 複核後歸類 |
+| 19 | plan5:115、dirty-tree:47、52、plan10:26、run-evidence:58、64、skeleton:35、0160:86 | 清查時判斷不了是否動到契約 | 八則都在 1.0 之後（只是新增或訊息措辭）；唯一的例外是 `run-evidence:64`，它就是 A.1 第 14 項，已修 |

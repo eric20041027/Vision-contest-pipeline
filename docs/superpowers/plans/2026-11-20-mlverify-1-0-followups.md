@@ -111,10 +111,99 @@ W2 合併之後，兩份 README 有三處要跟著改：
 - 開頭第二段「擋不住的只留紀錄」舉的例子（第二次判決、換掉的預測檔、在豁免下 stage 的提交）會變成被拒絕，要改寫。
 - 「How it works」表格的 ABORT 列：封存子集的拒絕改成 FAIL，刪掉「A few refusals end here too」那一句。
 - Status 一節的承諾：補上「minor 版本可以新增擋捷徑的拒絕，每種各帶新的 `reason=` 字」。
+- 「recorded, not refused」那句話要照實際行為重寫：換 run id 重新 ingest、換掉量過的預測檔、換 seed 重判、失敗的候選當 baseline 現在都被拒絕；有融合紀錄的融合候選不適用「換 run id」的規則，同一個配方換個新 id 仍然只是被記錄、不被拒絕。
 
-### 下一步
+### 執行結果
 
-寫 W2 的實作計畫。附錄 A.1 的 19 件還沒逐項對照原文複核，照 spec 的安排，計畫的第一個任務就是這件。
+實作計畫是 `docs/superpowers/plans/2026-11-24-mlverify-1-0-w2-contract-items.md`。十二個任務由子代理逐一執行，每個任務之後各有一次複核。程式與測試的 commit 範圍是 `970ceec..5695116`（第十二個任務只改文件，是其後的一個 commit）。四個 Python 版本的全套測試結果由控制者記在下面。
+
+四個 Python 版本的全套測試結果：（由控制者補上）
+
+### 執行期的裁決
+
+計畫「這份計畫定下的裁決」的九條：
+
+1. 「換預測檔」用 `history.jsonl` 的時間判斷，不用「讀數出現兩種 sha」。已被執行期的第 1 條取代（再收窄為只算改了量過的位元組）。
+2. 「換 run id 重新 ingest」在預登記與判決兩處都檢查。已被執行期的第 2 條取代（判決時比的是候選自己第一次量這份預測的時間，不是主張的時間）。
+3. 「換種子重判」以第一筆判決為準。
+4. 判決命令開始嚴格讀判決台帳，讀不動的一列是 `bad ledger row`。
+5. 失敗的候選在 `final` 也不排名（`why=failed_candidate`）。
+6. `adopt` 只檢查 `--from` 帶進來的台帳。
+7. A.1 第 18 項（`backed=` 把本機上傳也算進去）不在這次做。
+8. A.1 第 6 項的前半（匯出目錄的 `kept` 被改只得到 WARN）不修，寫成已知限制。
+9. A.3 第 19 項那 8 則筆記全部留到 1.0 之後（其中 `run-evidence:64` 就是 A.1 第 14 項，已修）。
+
+執行時新增的八項：
+
+1. 計畫的裁決 1 收窄：被換掉的預測檔只有在換掉了量過的位元組時才算（事件的 `old_sha256` 不同於 run 目前的 sha，而且該 run 有 `old_sha256` 的讀數）。理由：`ingest --replace` 連相同位元組都會記一個事件，照舊規則誠實的主張會永遠 INVALID。
+2. 計畫的裁決 2 改寫：判決時的「換 run id 重新 ingest」比的是候選自己第一次量這份位元組的時間，不是主張寫下的時間。理由：先寫主張、再用暫時的 run id 偷看，會通過原本的寫法。
+3. 新增：兩個時點的「換 run id」規則都不適用於有融合紀錄的融合候選。理由：縮減過的配方的位元組，會等於先前 `fuse ablate` 量過的變體，而成員 FAIL 之後記載的做法就是「移除 → 新配方 id → 再 ablate」。只在 `source.framework` 宣告 `vcp.fuse` 的一般 run 不豁免。
+4. INVALID 的種類維持 elif 鏈：只記第一種適用的，順序 `contaminated`、`measured_before_prereg`、`measured_as_another_run`、`prediction_replaced`。
+5. `drift:` 失敗的 VERDICT 欄位是 `evidence_name`，跟其他 evidence 失敗一致（計畫寫的是 `evidence`）。
+6. `check_platform_ref` 放在 `src/vcp/submit/ledger.py`（否則 import 循環），並由 `actions.py` 再匯出。
+7. 第一個任務多加了計畫沒列的兩處 `not_found:` 前綴（`measure/prereg.py`、`measure/converters/coco_results.py`）；第二個任務把第四個 CLI 測試處改成 exit 1，也沒有找到任何文件把封存子集的拒絕寫成 ABORT，所以沒有文件要改。
+8. 全域限制「新的拒絕用新的字」的意思是：這次新引入的字只有 `subsets:`、`already_judged:`、`failed_candidate:`、`prediction_replaced`、`measured_as_another_run`、`why=failed_candidate` 與警告行的 `code_snapshot_reason=`；使用者核准、沿用既有字的拒絕仍用既有的字。
+
+### 給 W9 的變更清單
+
+1.0.0 的 CHANGELOG 要寫明下面這些（細節見 `docs/reference/cli.md`）。
+
+新的 `reason=` 字與值：
+- `subsets:`（開存取器時 `subsets` 是空的）。
+- `already_judged:`（同一批讀數換 `--resamples` 或 `--seed` 重判）。
+- `failed_candidate:`（`submit stage --kind baseline` 的 run 是沒有任何 PASS 的候選）。
+- 判決的 INVALID 原因 `prediction_replaced`、`measured_as_another_run`。
+- `submit final` 的 `why=failed_candidate`。
+- 警告行的鍵 `code_snapshot_reason=<label>:<reason>`（不是 VERDICT 欄位）。
+
+exit code 的變更：
+- `SealedSubsetError`（開封存子集沒給理由）從 ABORT（exit 2）改成 FAIL（exit 1）；理由文字仍以 `SealedSubsetError:` 開頭。
+- 不是 UTF-8 的 YAML 檔從 ABORT 改成 FAIL `invalid YAML`。
+- `code verify --dir` 讀不動的檔從原始例外改成 ABORT `code_unavailable:`（`cause=unreadable`）。
+- 沒有授權時快照寫不成，從 ABORT 改成降成 `code_snapshot=none`。
+
+既有失敗的例外類別或前綴的變更：
+- source audit 的 `audit.json` 與索引列讀不動：從 `ValidationFailed`、無前綴，改成 `IntegrityError` 加 `mismatch: bad source audit …` / `mismatch: bad index row …`（帶 `audit=`）。
+- 十個訊息加上 `not_found:`：`samples file not found`（3 處）、`dataset card not found`（4 處，含 `measure/prereg.py` 與 `gates/inputs.py`）、`categories file not found`、`names file not found`、`id_map file not found`。
+- 共用台帳路徑是個目錄：`locate` 的 `not_adopted:` 與 `adopt` 的 `exists:` 都改成 `invalid:`。
+- 台帳最後一列沒有換行：寫入命令 FAIL `bad ledger row`（唯讀命令仍略過那一列）。
+- `code verify --id` 的 `manifest.json` 與 index 的 `identity_sha256` 不符：FAIL `mismatch:`。
+
+VERDICT 值的變更：
+- `code=`：快照或 trace 讀不動、但 git 是乾淨時，從 `declared` 變成 `commit`。
+- `untracked_code=`：有任何 git root 沒掃成時省略（以前印 0）。
+- `train status --verify` 的 `drift` 也列出被取代、不再完好的 `code_snapshot` ref（`evidence:<名稱>`）。
+
+改變寫下或推導出的資料的行為：
+- 同一個名稱有多列 evidence 時，目前那一列改由最新的 `attached_at` 決定（以前依清單順序）；0.17 / 0.18 寫的紀錄行為不變。
+- `env.<n>.json` 的 `distributions` 依正規化名稱排序，探測環境不再從工作目錄 import `torch`。
+- `path_key` 去掉 Windows 的 `\\?\` 前綴：只有解析後路徑帶這個前綴的 root，鎖檔名與 provenance 索引檔名會變一次。
+- `vcp data labels` 的空白 `meta.<key>` 不再撞成 `duplicate_id:`。
+
+用既有的字新增的拒絕：
+- `eval preregister` 的 `already_measured:` 也涵蓋同一份預測已在別的 run id 底下量過（有融合紀錄的融合 run 不適用）。
+- `eval ingest --receipt` 的收據用途是 `measure` 或 `submit` → `mismatch:`。
+- `eval ingest --evidence` / `--labels` / `--code` 的名稱撞到 `train.yaml` 的 evidence → `evidence_conflict:`。
+- `train run --authorization` 時 `--evidence` 的檔在授權比對與複製之間變了 → `drift:`（`evidence_name=`）。
+- `submit record --platform-ref` 是空字串、前後有空白或含控制字元 → `invalid:`；平台列表的 `ref` 不過同一個檢查 → `platform_response:`（`key=ref`）。
+- `submit ledger adopt --from` 的台帳裡有不是這個 dataset stage 過的 `staged` id → `invalid:`（`id=`）。
+- `code verify --id` 的 identity 不符 → `mismatch:`（見上）。
+- `gc scan` 的 data root、configs root 或 `--root` 有符號連結迴圈 → `not_found:`。
+
+### 開放待辦
+
+- 有融合紀錄的融合候選不適用「換 run id」規則，所以同一個配方換個新 id 仍然可以重新主張、重新判決（記在 git 裡，不被拒絕）。等使用者確認；之後可以收窄成只對「從沒當過候選的 run」豁免。
+- 融合 run 若是好幾個成員準入主張的候選，而其中有 PASS 也有 FAIL，就不算失敗的候選，所以可以用 baseline 身分 stage，儘管它當候選時會是 `member_not_admitted`。
+- 從沒量過的基準，在候選的分數已知之後仍可被換檔，不被拒絕。
+- 預測檔改一個位元組就能繞過所有 sha 比對。
+- σ_p 可以換 seed 重估，`judge` 取最新一筆，這條路還沒擋。
+- `vcp next` 對「判決過期」與 INVALID 的提示要跟新規則對一次，併入 W3 對關卡 4 的那一輪修正。
+- `submit/writers/base.py` 的 `output_ids` 可能把空白的 meta 值當成輸出 id。
+- A.1 第 18 項：`train status` 加 `local_only=` 欄位（純新增）；1.0 的 `backed=` 仍把只在本機的副本算進去。
+- `train run` 的 `drift:` 失敗會留下 `running` 的 attempt 與已複製的 evidence 產物（不像 `unauthorized:` 什麼都不寫）。
+- 相容性測試的固定檔裡沒有 0.18 寫的 `judgements.jsonl` 列。
+- kernel 的 baseline：`stage` 只看 eval run 觀測過的子集就警告，`final` 另外把權重的 run 也算進去。
+- `submit final` 現在每次都讀判決台帳，連沒有 baseline 時也讀，所以判決台帳裡有一列壞掉會擋住 `final`。
 
 ## W3 next 指令
 

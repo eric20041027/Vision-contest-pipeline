@@ -111,7 +111,7 @@ W2 合併之後，兩份 README 有四處要跟著改：
 - 開頭第二段「擋不住的只留紀錄」舉的例子（第二次判決、換掉的預測檔、在豁免下 stage 的提交）會變成被拒絕，要改寫。
 - 「How it works」表格的 ABORT 列：封存子集的拒絕改成 FAIL，刪掉「A few refusals end here too」那一句。
 - Status 一節的承諾：補上「minor 版本可以新增擋捷徑的拒絕，每種各帶新的 `reason=` 字」。
-- 「recorded, not refused」那句話要照實際行為重寫：換 run id 重新 ingest、換掉量過的預測檔、換 seed 重判、失敗的候選當 baseline 現在都被拒絕；有融合紀錄的融合候選不適用「換 run id」的規則，同一個配方換個新 id 仍然只是被記錄、不被拒絕。
+- 「recorded, not refused」那句話要照實際行為重寫：換 run id 重新 ingest、換掉量過的預測檔、換 seed 重判現在都被拒絕；失敗的候選當 baseline 只在同一個 run id 上被拒絕，開放待辦列的兩條繞道還在，README 要照這個說法寫 baseline 這一關；有融合紀錄的融合候選不適用「換 run id」的規則，同一個配方換個新 id 仍然只是被記錄、不被拒絕。
 
 ### 執行結果
 
@@ -143,6 +143,13 @@ W2 合併之後，兩份 README 有四處要跟著改：
 6. `check_platform_ref` 放在 `src/vcp/submit/ledger.py`（否則 import 循環），並由 `actions.py` 再匯出。
 7. 第一個任務多加了計畫沒列的兩處 `not_found:` 前綴（`measure/prereg.py`、`measure/converters/coco_results.py`）；第二個任務把第四個 CLI 測試處改成 exit 1，也沒有找到任何文件把封存子集的拒絕寫成 ABORT，所以沒有文件要改。
 8. 全域限制「新的拒絕用新的字」的意思是：這次新引入的字只有 `subsets:`、`already_judged:`、`failed_candidate:`、`prediction_replaced`、`measured_as_another_run`、`why=failed_candidate` 與警告行的 `code_snapshot_reason=`；使用者核准、沿用既有字的拒絕仍用既有的字。
+
+最終審查後新增的四項：
+
+- 最終審查後：四處「修正預測檔之後怎麼辦」的說法與 `failed_candidate:` 的訊息改成實際可行的做法；`vcp next` 對過期 PASS 的提示這一輪不改，留給 W3 的修正，列為 rc1 前必修。
+- 最終審查找到的四條新繞道不在這一輪加拒絕，全部列進開放待辦。
+- `not_found:` 前綴還有大約 22 處沒補，留給使用者決定要不要在 rc1 前全部補上。
+- 判決 `reasons` 的項目分隔維持現狀：新的兩種用「字: 項目」，跟 `missing_readings:`、`below_sigma_p:` 一致；`contaminated:<項目>` 是舊台帳已有的寫法，不動。
 
 ### 給 W9 的變更清單
 
@@ -179,7 +186,10 @@ VERDICT 值的變更：
 - `train status --verify` 的 `drift` 也列出被取代、不再完好的 `code_snapshot` ref（`evidence:<名稱>`）。
 
 改變寫下或推導出的資料的行為：
-- 同一個名稱有多列 evidence 時，目前那一列改由最新的 `attached_at` 決定（以前依清單順序）；0.17 / 0.18 寫的紀錄行為不變。
+- 同一個名稱有多列 evidence 時，目前那一列改由最新的 `attached_at` 決定（以前依清單順序）；0.17 / 0.18 寫的紀錄行為不變，例外是清單順序與 `attached_at` 順序不一致的舊紀錄（合併 `train.yaml` 與 `run.yaml` 的證據時可能產生）：現在取時間最晚的那一列，這正是這次要修的情況。
+- `add_ref` 改成跟現行列（`current()`）比對，不再跟清單最後一列比對。
+- `replacements` 讀 `history.jsonl` 遇到非 UTF-8 位元組，是 FAIL `bad ledger row`（帶 `history.jsonl:1`），不再是原始例外。
+- 0.18 的主張如果照舊提示「換檔之後重判」做過，現在讀起來仍然是 PASS，但下一次對它跑 `eval judge` 會得到 INVALID。
 - `env.<n>.json` 的 `distributions` 依正規化名稱排序，探測環境不再從工作目錄 import `torch`。
 - `path_key` 去掉 Windows 的 `\\?\` 前綴：只有解析後路徑帶這個前綴的 root，鎖檔名與 provenance 索引檔名會變一次。
 - `vcp data labels` 的空白 `meta.<key>` 不再撞成 `duplicate_id:`。
@@ -211,6 +221,17 @@ VERDICT 值的變更：
 - 相容性測試的固定檔裡沒有 0.18 寫的 `judgements.jsonl` 列。
 - kernel 的 baseline：`stage` 只看 eval run 觀測過的子集就警告，`final` 另外把權重的 run 也算進去。
 - `submit final` 現在每次都讀判決台帳，連沒有 baseline 時也讀，所以判決台帳裡有一列壞掉會擋住 `final`。
+- **rc1 前必修**：`vcp next` 對過期的 PASS 提示「重新判」（`src/vcp/gates/rules_judge.py` 約 102–121、135–136）。照做會把 PASS 變成 INVALID，而且救不回來。併入 W3 的那一輪修正。
+- 擋住換檔的代價（等使用者確認）：候選量過之後才修正其中一個子集的檔，沒變的子集因為量過而不能重新主張；基準在候選量過之後才修正，候選就再也沒有能贏的主張；已經 PASS 的主張在基準修正後重判會變成 INVALID，接著被算成失敗的候選。
+- 可以考慮的緩解（純新增）：`eval ingest --replace` 與 `fuse build --replace` 換掉的是量過、而且有主張點名的預測檔時，當下就 WARN。
+- 失敗的候選繞過 `failed_candidate:` 的兩條路：把同一份預測與權重換個 run id 重新 ingest，再把新的 run 當 baseline stage；或者預登記、量測之後一直不判，直接當 baseline stage（`stage` 與 `final` 都只看判過的主張）。
+- 只有一個成員的融合配方：對一個量過的一般 run 建出來的融合 run 有融合紀錄、位元組不同、讀數相同，可以拿來主張。
+- 既有的缺口：`measured_subsets` 與判決時的比對只看主張的 metric 與 params，用別的 params 量過的候選仍然可以主張。
+- `not_found:` 前綴只補了一部分，等使用者決定。還沒補的在：`data/importers/common.py`（27、57、89）、`importers/yolo.py:81`、`measure/converters/coco_results.py`（34、106）、`measure/runs.py:53`、`measure/predictions.py:27`、`measure/ingest.py`（107、117）、`data/split.py:134`（這一處是 ABORT 類別）、`fuse/recipes.py:34`、`fuse/build.py:121`、`train/records.py:49`、`train/reader.py:69`、`train/run.py`（184、249）、`data/importers/base.py:117`、`importers/coco.py:52`、`importers/imagefolder.py:24`、`data/audit/dhash.py:72`、`measure/converters/yolo_txt.py:48`。要補的話注意 `src/vcp/code/snapshot.py` 把快照寫入過程中以 `not_found:` 開頭的 `ValidationFailed` 當成寫不成。
+- gc 的連結迴圈：`Path.resolve()` 只在 Python 3.11 丟 `RuntimeError`，3.12 以上回傳路徑，所以「單位略過」的行為只在會丟例外的版本成立；現在的測試是用 monkeypatch 假造的。等 Linux CI 能跑之後用真的 symlink 迴圈測。
+- 還有三處自己算路徑鍵、沒走 `plain_path`：`src/vcp/submit/adopt.py`（約 84–86）、`src/vcp/backup/dest.py`（約 46–47）、gc 的 root（`src/vcp/gc/scan.py`）。只影響解析後帶 `\\?\` 前綴的路徑。
+- 裁決 2 的代價補充：`min_bases` 小於子集數時，某個子集上跟基準逐位元相同的候選以前可能通過，現在是 `already_measured` 或 INVALID。
+- 各任務審查留下、可以之後再補的小項：`source_audit.py` 的 `index.jsonl` 遇到非 UTF-8 位元組；新補前綴的幾處沒有錨定開頭的測試；`coderun.py` 匯入 `process` 的私有 `_UNAVAILABLE`；`code_snapshot_reason=` 沒有兩個 root 不同原因的測試；`train/records.py` 的 `bind_ref` 假設剛加的那列就是現行列；drift 的測試沒有檢查 `train.yaml` 留下的 attempt 狀態；`_read_run_dirs` 的逐目錄分支沒有自己的測試；`train.yaml` 名稱衝突的測試沒有檢查檔案不變、也沒涵蓋 code 名稱；預登記與判決各有一份「同一份預測在別處量過」的邏輯；沒有 metric 版本升級情境的測試；沒有直接測「先 FAIL 後 PASS」時 `failed_claims` 回傳空。
 
 ## W3 next 指令
 

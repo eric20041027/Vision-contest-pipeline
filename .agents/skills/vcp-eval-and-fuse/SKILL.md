@@ -40,7 +40,7 @@ uv run vcp eval judge --dataset D --prereg r1-admit-a                           
 | `verdict=INVALID contaminated:<run>/<subset>` | 候選或基準讀過主張子集 | 該 run 不能當這個主張的證據；重訓或換基底 |
 | `FAIL reason=no_sigma` | tuning 主張沒有 σ_p | 先 `eval sigma` |
 | `FAIL candidate_measured`（融合準入）／`FAIL already_measured:`（`eval preregister`） | 預登記寫在候選讀數之後；或候選的預測已經在別的 run id 底下量過 | 主張作廢。「同一份預測換個 run id 再 ingest」是事後預登記的變裝：一般 run 在預登記時查（`already_measured:`）、判決時再查（`INVALID measured_as_another_run`）；要重來就訓練新的候選，或把這次當探索、不提主張 |
-| `INVALID prediction_replaced: <run>/<subset>` | 主張生效之後，基準或候選在主張子集上的預測檔被換成不同位元組，而被換掉的位元組量過 | 這份證據作廢，重量舊 run 再判還是 INVALID。正路：用新的 run id ingest 修好的檔、寫新的預登記 id、再量、再判 |
+| `INVALID prediction_replaced: <run>/<subset>` | 主張生效之後，基準或候選在主張子集上的預測檔被換成不同位元組，而被換掉的位元組量過 | 預測檔量過就定案；換掉之後重新量也救不回來。換上去的檔還沒量過 → 把判決當時的檔放回去，原判決照舊有效（`stale_judgement:` 時同樣放回去）；否則只能對新檔從沒被量過的子集，用新的 run id 與新的預登記重新主張（任何 run id 底下量過逐位元相同的預測，就不能主張）。已經判成 PASS 的主張不要重判 |
 | `FAIL already_judged:` | 同一批讀數已經判過，這次 `--resamples` 或 `--seed` 不同 | 不能換 seed 重判；以第一筆判決的值為準，用相同的值再判可以 |
 | measure `contaminated:` | `--subsets` 指到讀過的子集 | 去掉該子集 |
 | anchor 護欄 FAIL | 基準讀數偏離錨點超過 tolerance | 先查環境 / 資料 / 指標實作，不覆寫錨點 |

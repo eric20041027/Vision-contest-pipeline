@@ -117,6 +117,10 @@ def test_no_configs_root_is_no_error(roots, proj, monkeypatch):
     assert [r.name for r in process.snapshot_inputs(roots.data)] == ["code_snapshot.cwd"]
 
 
+def test_the_partial_hint_names_a_command_that_exists():
+    assert "--older-than 0 --apply" in process._UNAVAILABLE["partial"]
+
+
 @pytest.mark.parametrize(
     ("reason", "word", "status"),
     [

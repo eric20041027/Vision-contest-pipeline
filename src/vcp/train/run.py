@@ -1025,7 +1025,17 @@ def _result(spec: RunSpec, p: _Prepared, a: _Attempted) -> RunResult:
     untracked = untracked_total(a.code)
     trace = trace_summary(p.data_root, a.record, a.n)
     warnings = _run_warnings(
-        spec, p, a, code_warnings(code_state, code_missing, untracked, a.code_changed, trace=trace)
+        spec,
+        p,
+        a,
+        code_warnings(
+            code_state,
+            code_missing,
+            untracked,
+            a.code_changed,
+            trace=trace,
+            reasons={r.root.label: r.reason for r in a.code if r.reason is not None},
+        ),
     )
     info = provenance(a.card, data_root=p.data_root, configs_root=p.configs_root)
     observed_beyond = sorted(set(info.observed) - set(p.trained_on))

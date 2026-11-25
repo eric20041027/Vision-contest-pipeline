@@ -259,6 +259,19 @@ def test_a_snapshot_that_cannot_be_written_degrades_without_authorization(
     assert not _code_refs(roots)
 
 
+def test_a_partial_snapshot_says_why_and_how_to_clear_it(roots, work, monkeypatch):
+    seed_train(roots)
+
+    def refused(data_root, scan, *, command):
+        return SnapshotOutcome(str(scan.snapshot_id), None, "partial", 0, 0)
+
+    monkeypatch.setattr(coderun, "write_snapshot", refused)
+    res = train_run(_spec(roots, work))
+    assert "code_snapshot=none (code_missing=cwd)" in res.warnings
+    assert "code_snapshot_reason=cwd:partial" in res.warnings
+    assert any("--older-than 0 --apply" in w for w in res.warnings)
+
+
 def test_a_lock_that_cannot_be_taken_degrades_without_authorization(roots, work, monkeypatch):
     seed_train(roots)
 

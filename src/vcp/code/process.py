@@ -77,7 +77,8 @@ SHOWN_PATHS = 5  # paths a code_outside: / drift: message names; the count stays
 # The environment's reasons a root has no snapshot (ABORT `code_unavailable:`), and what to do.
 _UNAVAILABLE: dict[str, str] = {
     "locked": "another writer still holds its lock; run again when that one is done",
-    "partial": "a half-written snapshot of this content blocks its id (`vcp artifact clean`)",
+    "partial": "a half-written snapshot of this content blocks its id; once no other job is "
+    "writing, run `vcp artifact clean --older-than 0 --apply`",
     "unwritable": "it cannot be written into this data root (a path too long, or names that "
     "differ only in case)",
     "unreadable": "the root could not be read (git refused it, or a file could not be opened)",

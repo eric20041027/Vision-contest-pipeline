@@ -373,7 +373,7 @@ def test_train_run_cli_code_fields(roots, tmp_path, isolated_git, monkeypatch):
     r = _run(work, "--code-root", str(repo), run="r4")
     v = _verdict(r.output)
     assert r.exit_code == 0 and "status=WARN" in v and "code_snapshot=none" in v
-    assert "code_missing=cwd,root-1" in v and "untracked_code=0" in v
+    assert "code_missing=cwd,root-1" in v and "untracked_code=" not in v
     assert "warning: code_snapshot=none (code_missing=cwd,root-1)" in r.output
 
 

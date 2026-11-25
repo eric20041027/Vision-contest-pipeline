@@ -26,7 +26,7 @@ import vcp
 from vcp.artifact import store
 from vcp.artifact.authorization import KIND as AUTHORIZATION_KIND
 from vcp.code import rules
-from vcp.code.process import raise_for_outcome
+from vcp.code.process import _UNAVAILABLE, raise_for_outcome
 from vcp.code.roots import (
     PlannedRoot,
     checkpoint_exclusions,
@@ -373,9 +373,10 @@ def snapshot_state(results: list[RootResult]) -> tuple[SnapshotState, list[str]]
 
 
 def untracked_total(results: list[RootResult]) -> int | None:
-    """The untracked ``CODE`` files of every git root, summed; None when no root is a git root."""
+    """The untracked ``CODE`` files of every git root, summed; None when no root is a git root or
+    any git root could not be scanned (a count of what was read would pass for the whole)."""
     git_roots = [r for r in results if r.root.kind == "git"]
-    if not git_roots:
+    if not git_roots or any(r.scan.reason is not None for r in git_roots):
         return None
     return sum(len(r.scan.untracked_code) for r in git_roots)
 
@@ -387,6 +388,7 @@ def warnings(
     changed: int,
     *,
     trace: TraceSummary,
+    reasons: dict[str, str],
 ) -> list[str]:
     """The WARN lines about a run's code: a root without a snapshot, untracked code that went
     into a snapshot (spec 2026-10-31 §5.1), listed files the child changed and an import trace
@@ -396,6 +398,11 @@ def warnings(
     lines = []
     if state != "ok":
         lines.append(f"code_snapshot={state} (code_missing={','.join(missing)})")
+    if reasons:
+        pairs = ",".join(f"{label}:{reasons[label]}" for label in sorted(reasons))
+        lines.append(f"code_snapshot_reason={pairs}")
+        if "partial" in reasons.values():
+            lines.append(_UNAVAILABLE["partial"])
     if untracked:
         lines.append(f"untracked_code={untracked}")
     if changed:
@@ -407,7 +414,7 @@ def warnings(
 
 def untracked_notice(results: list[RootResult]) -> str | None:
     """The line printed before the child starts when untracked code went into the snapshot."""
-    count = untracked_total(results)
+    count = sum(len(r.scan.untracked_code) for r in results if r.root.kind == "git")
     if not count:
         return None
     paths = [f"{r.root.label}:{path}" for r in results for path in r.scan.untracked_code]

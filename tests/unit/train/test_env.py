@@ -530,6 +530,24 @@ def test_the_probe_does_not_depend_on_the_working_directory(tmp_path, monkeypatc
     assert there.child_tool == here.child_tool == ("vcp", vcp.__version__)
 
 
+def test_the_probe_does_not_import_torch_from_the_working_directory(tmp_path, monkeypatch):
+    """The empty ``sys.path`` entry is the wrapper's cwd: a ``torch.py`` there is not torch."""
+    (tmp_path / "torch.py").write_bytes(b'__version__ = "FAKE"\n')
+    monkeypatch.chdir(tmp_path)
+    assert probe(None).data["torch"] != "FAKE"
+
+
+@pytest.mark.parametrize("order", [("one", "two"), ("two", "one")])
+def test_distribution_rows_are_sorted_by_normalised_name(tmp_path, monkeypatch, order):
+    sites = {"one": tmp_path / "one", "two": tmp_path / "two"}
+    _fake_dist(sites["one"], "zeta")
+    _fake_dist(sites["two"], "Alpha_x")
+    monkeypatch.setattr(sys, "path", [str(sites[key]) for key in order] + sys.path)
+    names = [r["name"] for r in local_distributions()]
+    assert {"zeta", "Alpha_x"} <= set(names)
+    assert names == sorted(names, key=lambda n: re.sub(r"[-_.]+", "-", n).lower())
+
+
 def test_local_distributions_skip_the_empty_path_entry(tmp_path, monkeypatch):
     """The same reader in this process: ``''`` on ``sys.path`` is the cwd, and is not read."""
     before = local_distributions()

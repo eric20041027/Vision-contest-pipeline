@@ -1114,6 +1114,25 @@ def test_eval_preregister_and_judge_cli(roots, tmp_path):
     assert "VERDICT" not in r.stdout and "VERDICT cmd=eval.judge" in r.stderr
 
 
+def test_eval_judge_refuses_another_seed_for_a_judged_claim_cli(roots, tmp_path):
+    """ruling 3: a claim judged on some readings is judged again with the same bootstrap."""
+    ds, plan, _ = seed_det(roots, n=60)
+    for run_id, drop in (("base", 4), ("cand", 0)):
+        for subset in ("valA", "valB"):
+            r = ingest_perfect(roots, tmp_path, ds, plan, run_id, subset, drop=drop)
+            assert r.exit_code == 0, r.output
+    assert runner.invoke(app, ["eval", "measure", "--run", "base"]).exit_code == 0
+    assert runner.invoke(app, PREREG_BASE).exit_code == 0
+    assert runner.invoke(app, ["eval", "measure", "--run", "cand"]).exit_code == 0
+    judge_args = ["eval", "judge", "--dataset", "tiny", "--prereg", "p1", "--resamples", "30"]
+    r = runner.invoke(app, judge_args)
+    assert r.exit_code == 0, r.output
+    r = runner.invoke(app, [*judge_args, "--seed", "1"])
+    assert r.exit_code == 1, r.output
+    v = _last_verdict(r.output)
+    assert "status=FAIL" in v and "already_judged:" in v
+
+
 def test_eval_preregister_and_judge_failures_cli(roots, tmp_path):
     """Each way a user can get these two commands wrong maps to its own status and exit code."""
     ds, plan, _ = seed_det(roots, n=40)

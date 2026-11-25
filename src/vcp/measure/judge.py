@@ -7,6 +7,16 @@ clear sigma_p, the spread two equivalent eval sets put between the same run. Nev
 the two runs were named before the candidate was measured, and this module only ever reads
 the pair the pre-registration names.
 
+Three ways of reaching a PASS without earning it are refused as well:
+
+- the candidate's predictions were measured under ANOTHER run id before the claim was written
+  (the same bytes ingested again under a fresh id): INVALID ``measured_as_another_run``;
+- after the claim became binding, either run's predictions on a claimed subset were replaced
+  although that run already had a reading there: INVALID ``prediction_replaced`` (the moment
+  comes from ``history.jsonl``, so a replacement made before the claim only needs a re-measure);
+- the same claim judged again on the same readings with another ``--resamples`` or ``--seed``
+  than its FIRST judgement on them: refused with ``already_judged:``, nothing is appended.
+
 The verdict is data, not a tool status: a claim that fails is a fact about the claim, so the
 command still ends ``status=OK verdict=FAIL``. Only a structural problem -- a mangled file, a
 plan that does not match, a metric no registry knows -- is an error.
@@ -24,13 +34,19 @@ from pydantic import BaseModel, ConfigDict, Field
 from vcp.core.errors import PlanMismatchError, ValidationFailed
 from vcp.core.paths import DatasetPaths, resolve_data_root
 from vcp.core.time import stamp
-from vcp.measure.ledger import JUDGEMENTS_LEDGER, READINGS_LEDGER, ReadingsLedger, append_row
+from vcp.measure.ledger import (
+    JUDGEMENTS_LEDGER,
+    READINGS_LEDGER,
+    ReadingsLedger,
+    append_row,
+    read_rows,
+)
 from vcp.measure.measure import load_context
 from vcp.measure.metrics import Metric, effective_params, get_metric, params_key
 from vcp.measure.predictions import predictions_by_id, read_predictions
 from vcp.measure.prereg import load_prereg, prereg_time
 from vcp.measure.provenance import ProvenanceInfo, provenance
-from vcp.measure.runs import load_run, run_dir, verify_prediction
+from vcp.measure.runs import load_run, replacements, run_dir, verify_prediction
 from vcp.measure.schema import (
     TUNING_CLASS,
     Judgement,
@@ -60,6 +76,10 @@ TOO_FEW_BASES = "bases_positive"
 NO_SIGMA = "no_sigma"
 SIGMA_ZERO = "sigma_zero"
 BELOW_SIGMA_P = "below_sigma_p"
+MEASURED_AS_ANOTHER_RUN = "measured_as_another_run"
+PREDICTION_REPLACED = "prediction_replaced"
+# Not a judgement reason but the prefix of the refusal to re-judge with another bootstrap.
+ALREADY_JUDGED = "already_judged"
 
 
 class JudgeSpec(BaseModel):
@@ -321,6 +341,80 @@ def _append_judgement(path: Path, judgement: Judgement) -> None:
     append_row(path, judgement)
 
 
+def _same_cell(r: Reading, subset: str, metric: str, pk: str) -> bool:
+    return r.subset == subset and r.metric == metric and params_key(r.params) == pk
+
+
+def _measured_as_another_run(
+    rows: list[Reading],
+    pr: PreRegistration,
+    pk: str,
+    pairs: dict[str, tuple[Reading, Reading]],
+    logged_at: str,
+) -> list[str]:
+    """Claimed subsets whose candidate reading was taken on predictions that another run id
+    had already been measured on before the claim became binding (ruling 2).
+
+    ``create_prereg`` asks the same question, but only of a candidate that exists by then; a
+    claim written for a run id that is ingested afterwards reaches the judge unasked.
+    """
+    found = {
+        f"{subset} as {r.run_id}"
+        for subset, (_, b) in pairs.items()
+        for r in rows
+        if r.run_id != pr.candidate_run
+        and _same_cell(r, subset, pr.metric, pk)
+        and r.prediction_sha == b.prediction_sha
+        and r.ts < logged_at
+    }
+    return sorted(found)
+
+
+def _replaced_after_measuring(
+    data_root: Path, rows: list[Reading], pr: PreRegistration, pk: str, logged_at: str
+) -> list[str]:
+    """``<run>/<subset>`` cells whose predictions were replaced after the claim became binding,
+    on a run that already had a reading there before the replacement (ruling 1).
+
+    A replacement before the claim, or one before the run was ever measured on that cell, is a
+    legitimate correction: the stale-reading check asks for a re-measure and nothing more.
+    """
+    found: set[str] = set()
+    for run in (pr.baseline_run, pr.candidate_run):
+        events = replacements(data_root, run)
+        for subset in pr.subsets:
+            for _, t in (e for e in events if e[0] == subset and e[1] >= logged_at):
+                if any(
+                    r.run_id == run and _same_cell(r, subset, pr.metric, pk) and r.ts < t
+                    for r in rows
+                ):
+                    found.add(f"{run}/{subset}")
+    return sorted(found)
+
+
+def _assert_same_bootstrap(
+    prior: list[Judgement], prereg_id: str, reading_ids: list[str], bootstrap: dict[str, int]
+) -> None:
+    """The same claim on the same readings is judged with the bootstrap it was FIRST judged
+    with (ruling 3): another seed until a PASS comes up is max-of-N over resamples. The first,
+    not any, judgement decides, so a 0.18 ledger that already holds two seeds can be re-judged.
+    """
+    if not reading_ids:
+        return
+    key = sorted(reading_ids)
+    first = next(
+        (j for j in prior if j.prereg_id == prereg_id and sorted(j.reading_ids) == key), None
+    )
+    if first is None or first.bootstrap == bootstrap:
+        return
+    r, s = first.bootstrap.get("resamples"), first.bootstrap.get("seed")
+    raise ValidationFailed(
+        f"{ALREADY_JUDGED}: pre-registration {prereg_id!r} was first judged on these readings "
+        f"with --resamples {r} --seed {s}; judge it again with the same values",
+        fields={"prereg": prereg_id},
+    )
+
+
 def _run_provenance(root: Path, run_id: str, configs_root: Path | None) -> ProvenanceInfo:
     """A run's provenance, or the ungraded default when it has no run.yaml at all.
 
@@ -362,11 +456,17 @@ def judge_prereg(spec: JudgeSpec) -> Judgement:
         for run, info in ((pr.candidate_run, info_b), (pr.baseline_run, info_a))
         for s in sorted(set(pr.subsets) & set(info.observed))
     ]
-    pairs, missing = _pairs(ReadingsLedger(paths.measure_dir / READINGS_LEDGER).rows, pr, pk)
+    rows = ReadingsLedger(paths.measure_dir / READINGS_LEDGER).rows
+    pairs, missing = _pairs(rows, pr, pk)
     for reason in missing:  # step 1: no readings, nothing to decide
         reasons.block(reason)
     _assert_one_plan(pr, pairs)
     metric_version = _metric_version(pr, pairs, metric)
+    reading_ids = [r.reading_id for pair in pairs.values() for r in pair]
+    bootstrap = {"resamples": spec.resamples, "seed": spec.seed}
+    # ruling 4: read strictly -- a row this schema cannot load is a FAIL, as in `submit stage`.
+    prior = read_rows(paths.measure_dir / JUDGEMENTS_LEDGER, Judgement)
+    _assert_same_bootstrap(prior, pr.prereg_id, reading_ids, bootstrap)
 
     verdict = "FAIL"
     per_subset: dict[str, SubsetJudgement] = {}
@@ -375,6 +475,10 @@ def judge_prereg(spec: JudgeSpec) -> Judgement:
     # 6.2.1 says "any candidate reading" -- but an older, hidden one is unreachable through the
     # CLI: create_prereg already refuses a candidate with ANY reading on a claimed subset,
     # regardless of its prediction sha, before the claim is ever written down).
+    # The INVALID kinds go in precedence order; the first that applies is the one recorded,
+    # and it wins over a missing reading's FAIL.
+    elsewhere = _measured_as_another_run(rows, pr, pk, pairs, logged_at)
+    replaced = _replaced_after_measuring(root, rows, pr, pk, logged_at)
     if contaminated:
         verdict = "INVALID"
         for c in contaminated:
@@ -382,6 +486,14 @@ def judge_prereg(spec: JudgeSpec) -> Judgement:
     elif any(b.ts < logged_at for _, b in pairs.values()):
         verdict = "INVALID"
         reasons.block(MEASURED_BEFORE_PREREG)
+    elif elsewhere:
+        verdict = "INVALID"
+        for e in elsewhere:
+            reasons.block(f"{MEASURED_AS_ANOTHER_RUN}: {e}")
+    elif replaced:
+        verdict = "INVALID"
+        for c in replaced:
+            reasons.block(f"{PREDICTION_REPLACED}: {c}")
     elif not reasons.blocking:  # step 2
         per_subset = _per_subset(spec, pr, pairs, metric, params)
     # step 3: a base is a subset where the candidate is ahead AND the bootstrap says so
@@ -409,8 +521,8 @@ def judge_prereg(spec: JudgeSpec) -> Judgement:
         sigma_p=sigma_ref,
         verdict=verdict,
         reasons=reasons.all,
-        reading_ids=[r.reading_id for pair in pairs.values() for r in pair],
-        bootstrap={"resamples": spec.resamples, "seed": spec.seed},
+        reading_ids=reading_ids,
+        bootstrap=bootstrap,
         provenance=info_b.grade,
     )
     _append_judgement(paths.measure_dir / JUDGEMENTS_LEDGER, judgement)

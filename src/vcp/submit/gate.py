@@ -38,7 +38,8 @@ def _assert_fresh(data_root: Path, j: Judgement, readings: ReadingsLedger) -> No
             raise ValidationFailed(
                 f"stale_judgement: {j.prereg_id!r} judged {r.run_id}/{r.subset} at prediction "
                 f"sha {r.prediction_sha[:12]}, the run now has {(now or 'none')[:12]}; "
-                "re-judge after the replacement",
+                "predictions replaced after a judgement need a new claim: ingest them under a "
+                "new run id and pre-register before measuring",
                 fields={"prereg": j.prereg_id},
             )
 

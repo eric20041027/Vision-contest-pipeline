@@ -89,3 +89,37 @@ def append_history(data_root: Path, run_id: str, row: dict[str, Any]) -> None:
     path = run_dir(data_root, run_id) / "history.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
     append_whole_line(path, json.dumps({**row, "ts": stamp()}, ensure_ascii=False) + "\n")
+
+
+def replacements(data_root: Path, run_id: str) -> list[tuple[str, str]]:
+    """Every ``(subset, ts)`` at which this run's predictions for a subset were replaced.
+
+    In file order. Only ``replace`` events that name a ``subset`` count: ``train run`` writes
+    ``replace`` events for a ``field`` (the weights hash), which touch no prediction file.
+    """
+    path = run_dir(data_root, run_id) / "history.jsonl"
+    if not path.is_file():
+        return []
+    out: list[tuple[str, str]] = []
+    for lineno, line in enumerate(path.read_text(encoding="utf-8").split("\n"), start=1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError as e:
+            raise ValidationFailed(f"bad ledger row: {e}", location=f"{path.name}:{lineno}") from e
+        if not isinstance(row, dict):
+            raise ValidationFailed(
+                f"bad ledger row: not a JSON object: {line[:80]!r}",
+                location=f"{path.name}:{lineno}",
+            )
+        if row.get("event") != "replace" or "subset" not in row:
+            continue
+        if not isinstance(row.get("ts"), str):
+            # append_history always stamps the row; without a time the replacement cannot be
+            # placed before or after a claim, and guessing "before" would hide it.
+            raise ValidationFailed(
+                "bad ledger row: replace event has no ts", location=f"{path.name}:{lineno}"
+            )
+        out.append((str(row["subset"]), row["ts"]))
+    return out

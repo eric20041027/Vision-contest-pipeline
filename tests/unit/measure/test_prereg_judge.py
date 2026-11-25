@@ -29,7 +29,7 @@ from vcp.data.dataset import Dataset
 from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
 from vcp.measure.ingest import IngestSpec, ingest
 from vcp.measure.judge import T_CAP, JudgeSpec, _append_judgement, _t, judge_prereg
-from vcp.measure.ledger import ReadingsLedger, read_rows, reading_id
+from vcp.measure.ledger import ReadingsLedger, append_row, read_rows, reading_id
 from vcp.measure.measure import MeasureSpec, measure_run
 from vcp.measure.metrics import METRICS, params_key, register_metric
 from vcp.measure.predictions import write_predictions
@@ -462,14 +462,15 @@ def test_judgements_ledger_is_append_only(roots, tmp_path):
     _measure(roots, "perfect")
     _measure(roots, "noisy")
     path = paths.measure_dir / "judgements.jsonl"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    foreign = '{"hand":"written","by":"a human"}'
-    with path.open("a", encoding="utf-8", newline="\n") as f:
-        f.write(foreign + "\n")
+    first = _judge(roots)
+    # ruling 4: the judge now reads its own ledger strictly, so the hand-written row must be a
+    # valid judgement row -- one for another claim, put at the very front of the ledger.
+    foreign = first.model_copy(update={"prereg_id": "other"}).model_dump_json()
+    path.write_bytes((foreign + "\n").encode("utf-8") + path.read_bytes())
     _judge(roots)
     lines = path.read_text(encoding="utf-8").splitlines()
-    assert lines[0] == foreign and len(lines) == 2
-    assert json.loads(lines[1])["prereg_id"] == "p001"
+    assert lines[0] == foreign and len(lines) == 3
+    assert json.loads(lines[2])["prereg_id"] == "p001"
 
 
 def test_judge_failures(roots, tmp_path):
@@ -701,49 +702,143 @@ def test_judge_needs_unseal_and_reason_for_a_sealed_subset(roots, tmp_path):
     assert len(after) == len(before) + 1 and '"caller": "vcp eval judge"' in after[-1]
 
 
-def test_judge_refuses_a_stale_reading_then_uses_the_newer_one_after_replace(roots, tmp_path):
-    """Minor 2 + Minor 3: after `ingest --replace`, a stored reading's prediction_sha no longer
-    matches the run card, so judging on it would silently mix a stale baseline/candidate value
-    with a fresh bootstrap over the NEW file -- that must be a located refusal. Once the
-    candidate is re-measured, `_latest`'s max-by-ts must pick the fresh reading (whose sha DOES
-    match the card again), not the stale one.
-    """
-    ds, plan, paths = det_with_runs(roots, tmp_path, n=40)
-    create_prereg(paths, _pr(), _ledger(paths))
-    _measure(roots, "perfect")
-    _measure(roots, "noisy")
-    stale = next(r for r in _ledger(paths).rows if r.run_id == "noisy" and r.subset == "valA")
-    sub = ds.subset("valA", plan, paths=paths)
-    src = tmp_path / "noisy-valA-2.jsonl"
-    write_predictions(src, perfect_predictions(sub, ds.card))  # deliberately different content
+def _ingest(roots, run_id, subset, src, *, replace=False):
     ingest(
         IngestSpec(
-            run_id="noisy",
+            run_id=run_id,
             dataset="tiny",
             plan_id="fixed-v1",
-            subset="valA",
+            subset=subset,
             format="jsonl",
             src=src,
             trained_on=["train"],
-            replace=True,
+            replace=replace,
             data_root=roots.data,
             configs_root=roots.configs,
         )
     )
-    with pytest.raises(ValidationFailed, match="re-measure"):
-        _judge(roots)
-    # A deliberate delay: the fix must pick the reading with the LATER ts, and this test must
-    # not depend on ingest()'s own wall-clock cost alone to guarantee that ordering.
+
+
+def _replace(roots, tmp_path, ds, plan, paths, run_id, subset):
+    """``ingest --replace`` with content no run has: another seed of the noisy maker."""
+    sub = ds.subset(subset, plan, paths=paths)
+    src = tmp_path / f"{run_id}-{subset}-replacement.jsonl"
+    write_predictions(src, noisy_predictions(sub, ds.card, seed=99))
+    _ingest(roots, run_id, subset, src, replace=True)
+
+
+def _twin(roots, tmp_path, ds, plan, paths, src_run, new_run):
+    """The same predictions ``det_with_runs`` gave ``src_run``, ingested again as ``new_run``."""
+    maker = {"perfect": perfect_predictions, "noisy": noisy_predictions}[src_run]
+    for subset in ("valA", "valB"):
+        sub = ds.subset(subset, plan, paths=paths)
+        src = tmp_path / f"{new_run}-{subset}.jsonl"
+        write_predictions(src, maker(sub, ds.card))
+        _ingest(roots, new_run, subset, src)
+    old, new = load_run(roots.data, src_run), load_run(roots.data, new_run)
+    for subset in ("valA", "valB"):
+        assert old.predictions[subset].sha256 == new.predictions[subset].sha256
+
+
+def test_predictions_measured_under_another_run_id_cannot_be_claimed(roots, tmp_path):
+    ds, plan, paths = det_with_runs(roots, tmp_path, n=40)
+    _measure(roots, "noisy")
+    _twin(roots, tmp_path, ds, plan, paths, "noisy", "noisy2")
+    with pytest.raises(ValidationFailed, match="^already_measured: ") as seen:
+        create_prereg(paths, _pr(candidate_run="noisy2"), _ledger(paths))
+    assert "valA (as noisy)" in str(seen.value) and "valB (as noisy)" in str(seen.value)
+    assert list_preregs(paths) == []
+
+
+def test_a_claim_written_before_the_measured_predictions_arrive_is_invalid(roots, tmp_path):
+    ds, plan, paths = det_with_runs(roots, tmp_path, n=40)
+    _measure(roots, "perfect")
+    _measure(roots, "noisy")
+    create_prereg(paths, _pr(candidate_run="noisy2"), _ledger(paths))  # noisy2 does not exist
+    _twin(roots, tmp_path, ds, plan, paths, "noisy", "noisy2")
+    _measure(roots, "noisy2")
+    j = _judge(roots)
+    assert j.verdict == "INVALID" and j.per_subset == {}
+    assert j.reasons == [
+        "measured_as_another_run: valA as noisy",
+        "measured_as_another_run: valB as noisy",
+    ]
+
+
+def test_predictions_replaced_after_they_were_measured_make_the_claim_invalid(roots, tmp_path):
+    ds, plan, paths = det_with_runs(roots, tmp_path, n=40)
+    create_prereg(paths, _pr(), _ledger(paths))
+    _measure(roots, "perfect")
+    _measure(roots, "noisy")
+    _replace(roots, tmp_path, ds, plan, paths, "noisy", "valA")
+    j = _judge(roots)
+    assert j.verdict == "INVALID" and j.per_subset == {}
+    assert j.reasons == ["prediction_replaced: noisy/valA"]
     time.sleep(0.01)
     _measure(roots, "noisy", subsets=["valA"])
-    fresh = next(
-        r
-        for r in _ledger(paths).rows
-        if r.run_id == "noisy" and r.subset == "valA" and r.reading_id != stale.reading_id
-    )
-    assert fresh.value != stale.value and fresh.ts > stale.ts
+    assert _judge(roots).verdict == "INVALID"
+
+
+def test_a_baseline_replaced_after_the_claim_makes_it_invalid(roots, tmp_path):
+    ds, plan, paths = det_with_runs(roots, tmp_path, n=40)
+    _measure(roots, "perfect")
+    create_prereg(paths, _pr(), _ledger(paths))
+    _replace(roots, tmp_path, ds, plan, paths, "perfect", "valA")
+    _measure(roots, "noisy")
+    assert _judge(roots).reasons == ["prediction_replaced: perfect/valA"]
+
+
+def test_a_candidate_replaced_before_it_was_measured_is_judged_normally(roots, tmp_path):
+    ds, plan, paths = det_with_runs(roots, tmp_path, n=40)
+    create_prereg(paths, _pr(), _ledger(paths))
+    _measure(roots, "perfect")
+    _replace(roots, tmp_path, ds, plan, paths, "noisy", "valA")
+    _measure(roots, "noisy")
     j = _judge(roots)
-    assert j.per_subset["valA"].candidate == fresh.value
+    assert j.verdict != "INVALID" and j.per_subset
+
+
+def test_a_baseline_replaced_before_the_claim_needs_only_a_re_measure(roots, tmp_path):
+    ds, plan, paths = det_with_runs(roots, tmp_path, n=40)
+    _measure(roots, "perfect")
+    _replace(roots, tmp_path, ds, plan, paths, "perfect", "valA")
+    create_prereg(paths, _pr(), _ledger(paths))
+    _measure(roots, "noisy")
+    with pytest.raises(ValidationFailed, match="re-measure"):
+        _judge(roots)
+    time.sleep(0.01)
+    _measure(roots, "perfect", subsets=["valA"])
+    j = _judge(roots)
+    assert j.verdict != "INVALID" and j.per_subset
+
+
+def test_a_second_judgement_cannot_change_the_bootstrap(roots, tmp_path):
+    _, _, paths = det_with_runs(roots, tmp_path, n=40)
+    create_prereg(paths, _pr(), _ledger(paths))
+    _measure(roots, "perfect")
+    _measure(roots, "noisy")
+    _judge(roots)  # resamples=30 seed=0
+    for change in ({"seed": 1}, {"resamples": 31}):
+        with pytest.raises(ValidationFailed, match="^already_judged: ") as seen:
+            _judge(roots, **change)
+        assert seen.value.fields == {"prereg": "p001"}
+    ledger = paths.measure_dir / "judgements.jsonl"
+    assert len(read_rows(ledger, Judgement)) == 1
+    _judge(roots)
+    assert len(read_rows(ledger, Judgement)) == 2
+
+
+def test_a_ledger_that_already_holds_two_seeds_follows_the_first(roots, tmp_path):
+    _, _, paths = det_with_runs(roots, tmp_path, n=40)
+    create_prereg(paths, _pr(), _ledger(paths))
+    _measure(roots, "perfect")
+    _measure(roots, "noisy")
+    first = _judge(roots)
+    old = first.model_copy(update={"bootstrap": {"resamples": 30, "seed": 7}})
+    append_row(paths.measure_dir / "judgements.jsonl", old)  # 0.18 allowed a second row like this
+    _judge(roots)
+    with pytest.raises(ValidationFailed, match="^already_judged: "):
+        _judge(roots, seed=7)
 
 
 def _attach(roots, run_id, subsets, *, purpose="custom"):

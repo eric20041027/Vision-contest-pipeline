@@ -14,6 +14,7 @@ from vcp.measure.runs import (
     assert_run_matches,
     load_run,
     prediction_path,
+    replacements,
     run_dir,
     save_run,
     verify_prediction,
@@ -75,6 +76,23 @@ def test_save_load_and_verify(roots):
     row = json.loads(lines[0])
     assert row["event"] == "replace" and row["old_sha"] == sha
     assert row["ts"].endswith("Z") and row["ts"] != "1999-01-01T00:00:00.000Z"
+
+
+def test_replacements_lists_only_subset_replacements(tmp_path):
+    append_history(tmp_path, "r1", {"event": "replace", "subset": "valA", "old_sha256": "a"})
+    append_history(tmp_path, "r1", {"event": "replace", "field": "weights_hash", "old_sha256": "b"})
+    got = replacements(tmp_path, "r1")
+    assert [s for s, _ in got] == ["valA"] and got[0][1]
+    assert replacements(tmp_path, "absent") == []
+
+
+def test_replacements_refuses_a_row_that_is_not_json(tmp_path):
+    append_history(tmp_path, "r1", {"event": "replace", "subset": "valA", "old_sha256": "a"})
+    path = run_dir(tmp_path, "r1") / "history.jsonl"
+    path.write_bytes(path.read_bytes() + b"not json\n")
+    with pytest.raises(ValidationFailed, match="bad ledger row") as seen:
+        replacements(tmp_path, "r1")
+    assert seen.value.location == "history.jsonl:2"
 
 
 def test_assert_run_matches_dataset_name_and_hash(roots):

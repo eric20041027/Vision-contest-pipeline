@@ -102,6 +102,15 @@ def test_replacements_refuses_a_row_that_is_not_json(tmp_path):
     assert seen.value.location == "history.jsonl:2"
 
 
+def test_replacements_refuses_a_history_file_that_is_not_utf8(tmp_path):
+    path = run_dir(tmp_path, "r1") / "history.jsonl"
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"\xff\xfe\n")
+    with pytest.raises(ValidationFailed, match="bad ledger row") as seen:
+        replacements(tmp_path, "r1")
+    assert seen.value.location == "history.jsonl:1"
+
+
 def test_assert_run_matches_dataset_name_and_hash(roots):
     """Task 5 ruling 4: the run-vs-dataset check lives here once so Task 9 can reuse it."""
     ds = Dataset.from_parts(make_card("det", name="tiny"), det_samples(5, seed=0))

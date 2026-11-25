@@ -65,6 +65,23 @@ def test_an_unreadable_stamp_falls_back_to_the_later_position():
     assert current([odd, fine]) == [fine]
 
 
+def _at(sha, day):
+    return _ref(sha=sha).model_copy(update={"attached_at": f"2026-09-{day}T00:00:00.000Z"})
+
+
+def test_add_ref_compares_with_the_current_row_not_the_last_listed():
+    a, b, c = _at("a", 10), _at("b", 11), _at("c", 12)
+    again = _at("a", 13)
+    refs = add_ref([b, c, a], again)  # list order b, c, a; time order a < b < c
+    assert refs == [b, c, a, again]
+    assert current(refs) == [again]
+
+
+def test_add_ref_adds_nothing_for_the_current_row():
+    a, b, c = _at("a", 10), _at("b", 11), _at("c", 12)
+    assert add_ref([b, c, a], _at("c", 14)) == [b, c, a]
+
+
 def test_a_name_cannot_change_its_role_or_kind():
     refs = add_ref([], _ref())
     with pytest.raises(ValidationFailed, match="evidence_conflict") as ei:

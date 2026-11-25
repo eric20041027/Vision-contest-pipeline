@@ -51,8 +51,8 @@ def _assert_fresh(data_root: Path, j: Judgement, readings: ReadingsLedger) -> No
             raise ValidationFailed(
                 f"stale_judgement: {j.prereg_id!r} judged {r.run_id}/{r.subset} at prediction "
                 f"sha {r.prediction_sha[:12]}, the run now has {(now or 'none')[:12]}; "
-                "predictions replaced after a judgement need a new claim: ingest them under a "
-                "new run id and pre-register before measuring",
+                "put the judged predictions back to keep this judgement, or write a new claim "
+                "on subsets where the new predictions were never measured",
                 fields={"prereg": j.prereg_id},
             )
 
@@ -74,9 +74,9 @@ def admit(
             failed = failed_claims(latest_judgements(eval_paths), eval_card.run_id)
             if failed:
                 raise ValidationFailed(
-                    f"{FAILED_CANDIDATE}: run {eval_card.run_id!r} failed its own claim "
-                    f"{failed}; a failed candidate is not ranked as a baseline "
-                    "(use --kind probe to see its score)",
+                    f"{FAILED_CANDIDATE}: run {eval_card.run_id!r} is the candidate of "
+                    f"{failed} and none of them passed; a candidate without a passing claim "
+                    "is not ranked as a baseline (use --kind probe to see its score)",
                     fields={"run": eval_card.run_id},
                 )
         return Gate(admission="waived", judgements=[], reason=reason)

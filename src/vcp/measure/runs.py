@@ -116,7 +116,11 @@ def replacements(data_root: Path, run_id: str) -> list[tuple[str, str, str]]:
     if not path.is_file():
         return []
     out: list[tuple[str, str, str]] = []
-    for lineno, line in enumerate(path.read_text(encoding="utf-8").split("\n"), start=1):
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as e:
+        raise ValidationFailed(f"bad ledger row: {e}", location=f"{path.name}:1") from e
+    for lineno, line in enumerate(text.split("\n"), start=1):
         if not line.strip():
             continue
         try:

@@ -67,8 +67,8 @@ def add_ref(refs: list[EvidenceRef], ref: EvidenceRef) -> list[EvidenceRef]:
     name with another manifest is a new row that becomes current, and the same name under
     another role or kind is ``evidence_conflict:``."""
     check_name(refs, ref.name, ref.role, ref.kind)
-    same = [r for r in refs if r.name == ref.name]
-    if same and same[-1].manifest_sha256 == ref.manifest_sha256:
+    held = [r for r in current(refs) if r.name == ref.name]
+    if held and held[0].manifest_sha256 == ref.manifest_sha256:
         return list(refs)
     return [*refs, ref]
 

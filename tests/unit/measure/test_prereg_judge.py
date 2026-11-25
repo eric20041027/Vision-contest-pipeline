@@ -823,6 +823,7 @@ def test_predictions_replaced_after_they_were_measured_make_the_claim_invalid(ro
     create_prereg(paths, _pr(), _ledger(paths))
     _measure(roots, "perfect")
     _measure(roots, "noisy")
+    time.sleep(0.01)  # the replacement must be stamped strictly after the reading
     _replace(roots, tmp_path, ds, plan, paths, "noisy", "valA")
     j = _judge(roots)
     assert j.verdict == "INVALID" and j.per_subset == {}
@@ -836,6 +837,7 @@ def test_a_baseline_replaced_after_the_claim_makes_it_invalid(roots, tmp_path):
     ds, plan, paths = det_with_runs(roots, tmp_path, n=40)
     _measure(roots, "perfect")
     create_prereg(paths, _pr(), _ledger(paths))
+    time.sleep(0.01)  # the replacement must be stamped strictly after the claim
     _replace(roots, tmp_path, ds, plan, paths, "perfect", "valA")
     _measure(roots, "noisy")
     assert _judge(roots).reasons == ["prediction_replaced: perfect/valA"]
@@ -855,6 +857,7 @@ def test_a_baseline_replaced_before_the_claim_needs_only_a_re_measure(roots, tmp
     ds, plan, paths = det_with_runs(roots, tmp_path, n=40)
     _measure(roots, "perfect")
     _replace(roots, tmp_path, ds, plan, paths, "perfect", "valA")
+    time.sleep(0.01)  # stamps have millisecond resolution; the claim must be strictly later
     create_prereg(paths, _pr(), _ledger(paths))
     _measure(roots, "noisy")
     with pytest.raises(ValidationFailed, match="re-measure"):
@@ -878,6 +881,21 @@ def test_a_claim_cannot_be_won_by_peeking_under_a_scratch_run_after_it_was_writt
         "measured_as_another_run: valA as noisy",
         "measured_as_another_run: valB as noisy",
     ]
+
+
+def test_only_the_first_invalid_kind_that_applies_is_recorded(roots, tmp_path):
+    ds, plan, paths = det_with_runs(roots, tmp_path, n=40)
+    _measure(roots, "noisy")
+    create_prereg(paths, _pr(candidate_run="noisy2"), _ledger(paths))  # noisy2 does not exist
+    _twin(roots, tmp_path, ds, plan, paths, "noisy", "noisy2")
+    _measure(roots, "perfect")
+    _measure(roots, "noisy2")
+    time.sleep(0.01)  # the replacement must be stamped after the readings
+    _replace(roots, tmp_path, ds, plan, paths, "perfect", "valA")
+    j = _judge(roots)
+    assert j.verdict == "INVALID"
+    assert j.reasons and all(r.startswith("measured_as_another_run: ") for r in j.reasons)
+    assert not any(r.startswith("prediction_replaced") for r in j.reasons)
 
 
 def test_a_twin_measured_after_the_candidate_does_not_invalidate_it(roots, tmp_path):

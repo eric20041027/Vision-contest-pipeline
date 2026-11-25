@@ -10,7 +10,7 @@ from vcp.measure.ledger import JUDGEMENTS_LEDGER, append_row
 from vcp.measure.prereg import PreregLogEntry, prereg_path
 from vcp.measure.runs import load_run
 from vcp.measure.schema import Judgement, PreRegistration
-from vcp.submit.gate import admit, latest_judgements
+from vcp.submit.gate import admit, failed_claims, latest_judgements
 
 
 def test_candidate_needs_a_pass_judgement(pair):
@@ -157,3 +157,30 @@ def test_fusion_candidate_needs_every_member_admitted(pair):
     append_row(ledger, _judgement("r-admit-bad", "fused", "PASS"))
     gate = admit(pair.roots.data, pair.eval_paths, fused, fuse, "candidate", None)
     assert gate.judgements == ["r-admit-good", "r-admit-bad"]
+
+
+def test_failed_claims_needs_every_claim_of_the_run_to_have_failed():
+    latest = {
+        "p1": _judgement("p1", candidate="good", verdict="PASS"),
+        "p2": _judgement("p2", candidate="good", verdict="FAIL"),
+        "p3": _judgement("p3", candidate="bad", verdict="INVALID"),
+        "p4": _judgement("p4", candidate="bad", verdict="FAIL"),
+    }
+    assert failed_claims(latest, "good") == []
+    assert failed_claims(latest, "bad") == ["p3", "p4"]
+    assert failed_claims(latest, "never-claimed") == []
+
+
+def test_admit_refuses_a_failed_candidate_as_baseline_but_not_as_probe(pair):
+    seed_eval_runs(pair)
+    seed_judgements(pair)
+    bad = load_run(pair.roots.data, "bad")
+    with pytest.raises(ValidationFailed, match="^failed_candidate: ") as ei:
+        admit(pair.roots.data, pair.eval_paths, bad, None, "baseline", "ref")
+    assert ei.value.fields == {"run": "bad"} and "--kind probe" in str(ei.value)
+    gate = admit(pair.roots.data, pair.eval_paths, bad, None, "probe", "look")
+    assert gate.admission == "waived"
+    good = load_run(pair.roots.data, "good")
+    assert admit(pair.roots.data, pair.eval_paths, good, None, "baseline", "ref").admission == (
+        "waived"
+    )

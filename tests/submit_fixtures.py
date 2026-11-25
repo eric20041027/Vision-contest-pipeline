@@ -205,12 +205,16 @@ def tie_code(pair, run: str, snapshot_id: str) -> None:
     assert code_info(pair.roots.data, run).grade == "snapshot"
 
 
-def seed_judgements(pair) -> None:
+def seed_judgements(pair, *, bad_claim: bool = True) -> None:
     """Claims ``p-good`` (good beats bad -> PASS) and ``p-bad`` (bad beats good -> FAIL), both
     class model on accuracy over valA / valB. Both are registered before either candidate is
-    measured, as the measurement layer demands."""
+    measured, as the measurement layer demands. ``bad_claim=False`` registers only ``p-good``
+    (both runs are still measured), so ``bad`` is nobody's failed candidate."""
     readings = ReadingsLedger(pair.eval_paths.measure_dir / READINGS_LEDGER)
-    for pid, cand, base in (("p-good", "good", "bad"), ("p-bad", "bad", "good")):
+    claims = [("p-good", "good", "bad")]
+    if bad_claim:
+        claims.append(("p-bad", "bad", "good"))
+    for pid, cand, base in claims:
         create_prereg(
             pair.eval_paths,
             PreRegistration(
@@ -236,7 +240,7 @@ def seed_judgements(pair) -> None:
                 configs_root=pair.roots.configs,
             )
         )
-    for pid in ("p-good", "p-bad"):
+    for pid, _cand, _base in claims:
         judge_prereg(
             JudgeSpec(
                 dataset=EVAL,

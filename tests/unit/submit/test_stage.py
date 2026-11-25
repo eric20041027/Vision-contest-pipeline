@@ -46,13 +46,32 @@ def _profile(**over) -> PlatformProfile:
     return PlatformProfile(**{**base, **over})
 
 
-@pytest.fixture
-def ready(pair):
+def _ready(pair, *, bad_claim):
     seed_eval_runs(pair)
-    seed_judgements(pair)
+    seed_judgements(pair, bad_claim=bad_claim)
     init_profile(_profile(), data_root=pair.roots.data, configs_root=pair.roots.configs)
     seed_test_runs(pair)
     return pair
+
+
+@pytest.fixture
+def ready(pair):
+    return _ready(pair, bad_claim=False)
+
+
+@pytest.fixture
+def ready_bad_claim(pair):
+    return _ready(pair, bad_claim=True)
+
+
+def test_a_failed_candidate_cannot_be_staged_as_a_baseline(ready_bad_claim):
+    ready = ready_bad_claim
+    with pytest.raises(ValidationFailed, match="^failed_candidate: ") as seen:
+        stage(_spec(ready, "B1", "bad", "bad.test", kind="baseline", reason="first"))
+    assert seen.value.fields == {"run": "bad"} and "--kind probe" in str(seen.value)
+    assert not ready.test_paths.submit_dir.exists()
+    probe = stage(_spec(ready, "P1", "bad", "bad.test", kind="probe", reason="look"))
+    assert probe.staged.gate.admission == "waived"
 
 
 def _spec(pair, sid, eval_run, test_run, **over) -> StageSpec:
@@ -284,6 +303,13 @@ def test_stage_records_provenance_and_the_profile_can_require_it(ready):
     _bind(ready, "bad", ["train", "holdout"], purpose="custom")
     with pytest.raises(ValidationFailed, match="^observed_sealed: 'bad' read 'holdout'"):
         stage(_spec(ready, "S4", "bad", "bad.test"))
+    res = stage(_spec(ready, "S5", "bad", "bad.test", kind="baseline", reason="ref"))
+    assert [w for w in res.warnings if w.startswith("observed_sealed: ")] == [
+        "observed_sealed: 'bad' read 'holdout'; it is staged as a baseline, but its sealed "
+        "reading is not clean"
+    ]
+    res = stage(_spec(ready, "S6", "bad", "bad.test", kind="probe", reason="look"))
+    assert not [w for w in res.warnings if w.startswith("observed_sealed: ")]
 
 
 def test_stage_reads_the_test_subset_through_a_receipt(ready):

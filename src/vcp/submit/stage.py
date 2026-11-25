@@ -314,6 +314,11 @@ def _stage_locked(
             )
     grade = info.grade  # a kernel submission also counts the runs whose weights it loads
     warnings: list[str] = []
+    if spec.kind == "baseline" and profile.sealed_subset in info.observed:
+        warnings.append(
+            f"observed_sealed: {spec.eval_run!r} read {profile.sealed_subset!r}; it is staged "
+            "as a baseline, but its sealed reading is not clean"
+        )
     test_dataset_card = Dataset.load_card(
         profile.dataset, data_root=spec.data_root, configs_root=spec.configs_root
     )

@@ -23,6 +23,7 @@ from vcp.measure.metrics import effective_params, get_metric, params_key
 from vcp.measure.provenance import provenance
 from vcp.measure.runs import load_run
 from vcp.measure.schema import Reading, RunCard
+from vcp.submit.gate import FAILED_CANDIDATE, failed_claims, latest_judgements
 from vcp.submit.guards import assert_unlocked
 from vcp.submit.kernel import (
     code_grades,
@@ -266,10 +267,13 @@ def _final_entries(
     params: dict[str, str],
     sealed_size: int,
     configs_root: Path | None,
-) -> list[FinalEntry]:
+) -> tuple[list[FinalEntry], list[str]]:
     """One table row per staged submission, in ledger order: its sealed reading when it has a
-    usable one, and ``why`` it is not eligible when it has not."""
+    usable one, and ``why`` it is not eligible when it has not. Also the warnings (a ranked
+    baseline whose run read the sealed subset)."""
     params_hash = params_key(params)
+    latest_claims = latest_judgements(eval_paths)
+    warnings: list[str] = []
     readings = ReadingsLedger(eval_paths.measure_dir / READINGS_LEDGER)
     memo = IntactMemo()  # one for the table: a snapshot several runs share is hashed once
     entries: list[FinalEntry] = []
@@ -299,6 +303,15 @@ def _final_entries(
                     paths, profile, staged, memo
                 ):
                     why = "code_required"
+            elif why == "" and st.kind == "baseline":
+                if failed_claims(latest_claims, card.run_id):
+                    why = FAILED_CANDIDATE
+                elif profile.sealed_subset in observed:
+                    warnings.append(
+                        f"observed_sealed: {sid} ({card.run_id!r}) read "
+                        f"{profile.sealed_subset!r}; it is ranked as a baseline, but its "
+                        "sealed reading is not clean"
+                    )
         entries.append(
             FinalEntry(
                 submission_id=sid,
@@ -311,7 +324,7 @@ def _final_entries(
                 provenance=grade,
             )
         )
-    return entries
+    return entries, warnings
 
 
 def _rank_candidates(
@@ -321,18 +334,21 @@ def _rank_candidates(
     eval_paths: DatasetPaths,
     slots: int,
     configs_root: Path | None,
-) -> tuple[list[FinalEntry], dict[str, str], list[str]]:
-    """The table, the metric's effective params, and the ids of the best ``slots`` eligible
-    submissions (spec 6.4). ``no_sealed_readings:`` when none can be ranked."""
+) -> tuple[list[FinalEntry], dict[str, str], list[str], list[str]]:
+    """The table, the metric's effective params, the ids of the best ``slots`` eligible
+    submissions (spec 6.4), and the warnings. ``no_sealed_readings:`` when none can be
+    ranked."""
     sealed_size = len(load_plan(eval_paths, profile.plan_id).ids_in(profile.sealed_subset))
     metric = get_metric(profile.metric)
     params = effective_params(metric, profile.metric_params)
-    entries = _final_entries(paths, profile, ledger, eval_paths, params, sealed_size, configs_root)
+    entries, warnings = _final_entries(
+        paths, profile, ledger, eval_paths, params, sealed_size, configs_root
+    )
     sign = 1.0 if metric.higher_is_better else -1.0
     ranked = sorted((e for e in entries if e.eligible), key=rank_key(sign))
     if not ranked:
         raise _nothing_ranked(entries)
-    return entries, params, [e.submission_id for e in ranked[:slots]]
+    return entries, params, [e.submission_id for e in ranked[:slots]], warnings
 
 
 def _reupload_target(
@@ -426,7 +442,10 @@ def _final_locked(
         profile.eval_dataset, data_root=data_root, configs_root=configs_root
     )
     n = slots if slots is not None else profile.final_slots
-    entries, params, chosen = _rank_candidates(paths, profile, ledger, eval_paths, n, configs_root)
+    entries, params, chosen, rank_warnings = _rank_candidates(
+        paths, profile, ledger, eval_paths, n, configs_root
+    )
+    warnings = [*warnings, *rank_warnings]
     unranked = [e.submission_id for e in entries if not e.eligible and e.why not in NOT_RANKED]
     needs_reupload = _reupload_target(profile, ledger, chosen)
     board = _board_selection(profile, ledger, chosen)

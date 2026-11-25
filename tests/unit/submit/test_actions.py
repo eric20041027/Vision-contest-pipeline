@@ -75,7 +75,7 @@ class FakeRunner:
 
 def _staged(pair, profile) -> None:
     seed_eval_runs(pair)
-    seed_judgements(pair)
+    seed_judgements(pair, bad_claim=False)
     init_profile(profile, data_root=pair.roots.data, configs_root=pair.roots.configs)
     if profile.ledger == "shared":  # only adopt creates the shared ledger (spec 2026-09-28 §4.1)
         adopt(TEST, data_root=pair.roots.data, configs_root=pair.roots.configs)

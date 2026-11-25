@@ -110,7 +110,7 @@ def test_shared_mode_writes_and_reads_the_data_roots_ledger(pair):
     """A new contest on ``ledger: shared``: adopt with no history makes the empty shared ledger
     (spec 2026-09-28 §4.1), and every command then reads and writes that one."""
     seed_eval_runs(pair)
-    seed_judgements(pair)
+    seed_judgements(pair, bad_claim=False)
     init_profile(_profile(ledger="shared"), **_kw(pair))
     res = adopt(TEST, **_kw(pair))
     assert (res.rows, res.sources, res.duplicates) == (0, 0, 0)

@@ -64,7 +64,12 @@ class PlanMismatchError(VcpError):
 
 
 class SealedSubsetError(VcpError):
-    """Attempt to read a sealed subset without an explicit, recorded unseal."""
+    """Attempt to read a sealed subset without an explicit, recorded unseal.
+
+    A rule refusal the user can act on (give a reason), so it is a FAIL, not an ABORT.
+    """
+
+    status = "FAIL"
 
 
 class InvariantError(VcpError):

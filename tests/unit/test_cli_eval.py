@@ -515,9 +515,11 @@ def test_eval_measure_and_anchor_cli(roots, tmp_path):
     assert r.exit_code == 1 and "no predictions" in _last_verdict(r.output)
     assert ingest_perfect(roots, tmp_path, ds, plan, "m1", "holdout", unseal=True).exit_code == 0
     r = runner.invoke(app, ["eval", "measure", "--run", "m1", "--subsets", "holdout"])
-    assert r.exit_code == 2 and "SealedSubsetError" in _last_verdict(r.output)
+    assert r.exit_code == 1 and "SealedSubsetError" in _last_verdict(r.output)
+    assert "status=FAIL" in _last_verdict(r.output)
     r = runner.invoke(app, ["eval", "measure", "--run", "m1", "--subsets", "holdout", "--unseal"])
-    assert r.exit_code == 2 and "reason" in _last_verdict(r.output)
+    assert r.exit_code == 1 and "reason" in _last_verdict(r.output)
+    assert "status=FAIL" in _last_verdict(r.output)
     unseal = ["--unseal", "--reason", "final read"]
     r = runner.invoke(app, ["eval", "measure", "--run", "m1", "--subsets", "holdout", *unseal])
     assert r.exit_code == 0 and "readings=1" in _last_verdict(r.output)
@@ -1183,7 +1185,8 @@ def test_eval_judge_unseal_and_reason_cli(roots, tmp_path):
     r = runner.invoke(
         app, ["eval", "judge", "--dataset", "tiny", "--prereg", "psealed", "--resamples", "30"]
     )
-    assert r.exit_code == 2 and "SealedSubsetError" in _last_verdict(r.output)
+    assert r.exit_code == 1 and "SealedSubsetError" in _last_verdict(r.output)
+    assert "status=FAIL" in _last_verdict(r.output)
     r = runner.invoke(
         app,
         [

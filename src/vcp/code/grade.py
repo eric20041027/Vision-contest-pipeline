@@ -184,12 +184,15 @@ def _attempt_grade(
     notes: set[str],
     intact: Intact,
 ) -> CodeGrade:
-    if _snapshot_complete(sections.code, record.evidence, intact):
-        # code_changed does not lower a trace: it compared the files that were imported.
-        if _traced(data_root, record.evidence, n, intact):
-            return "traced"
-        if CODE_CHANGED not in notes:
-            return "snapshot"
+    try:
+        if _snapshot_complete(sections.code, record.evidence, intact):
+            # code_changed does not lower a trace: it compared the files that were imported.
+            if _traced(data_root, record.evidence, n, intact):
+                return "traced"
+            if CODE_CHANGED not in notes:
+                return "snapshot"
+    except _UNREADABLE:  # a snapshot or trace that cannot be read is no snapshot; git still counts
+        pass
     return "commit" if _commit(sections.git, notes) else "declared"
 
 

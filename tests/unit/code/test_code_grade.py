@@ -483,7 +483,7 @@ def test_code_info_never_raises(roots, tmp_path, monkeypatch):
 
     with monkeypatch.context() as patched:  # undo this patch only, never the conftest's isolation
         patched.setattr(evidence_module, "ref_intact", broken)
-        assert b.info().grade == "declared"  # unreadable: declared, not an exception
+        assert b.info().grade == "commit"  # snapshot unreadable, git clean: not an exception
     assert b.grade == "snapshot"
     train_yaml = run_dir(roots.data, "r") / "train.yaml"
     train_yaml.write_bytes(b"run_id: [unclosed\n")
@@ -624,3 +624,20 @@ def test_status_verify_hashes_each_pinned_artifact_once(roots, tmp_path, monkeyp
     kept.write_bytes(b"A = 99\n")  # the results are what they were without the memo
     broken = status(roots.data, "r", verify=True)
     assert broken.drift == ["evidence:code.cwd"] and broken.code.grade == "commit"
+
+
+def test_verify_reports_a_broken_superseded_snapshot_as_drift(roots, tmp_path):
+    b = _build(roots, tmp_path)
+    other = _src(tmp_path, "src2")
+    (other / "a.py").write_bytes(b"A = 2\n")
+    newer = _ref(roots, _snapshot(roots, other), attempt=2)  # same name: it supersedes
+    save_record(
+        roots.data, b.record().model_copy(update={"evidence": [*b.record().evidence, newer]})
+    )
+    assert status(roots.data, "r", verify=True).drift == []
+
+    kept = artifact_dir(roots.data, "code_snapshot", b.sid) / "files" / "a.py"
+    kept.write_bytes(b"A = 99\n")  # the old snapshot, which attempt 1 still stands on
+    st = status(roots.data, "r", verify=True)
+    assert st.code.grade == "commit"
+    assert any(d.startswith("evidence:") for d in st.drift)

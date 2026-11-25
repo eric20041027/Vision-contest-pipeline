@@ -27,15 +27,24 @@ from vcp.core.time import stamp
 from vcp.data.access.access import DatasetAccess
 from vcp.data.dataset import Dataset
 from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
+from vcp.fuse.build import BuildSpec, build_run
+from vcp.fuse.recipes import save_recipe
+from vcp.fuse.schema import Member, Recipe
 from vcp.measure.ingest import IngestSpec, ingest
 from vcp.measure.judge import T_CAP, JudgeSpec, _append_judgement, _t, judge_prereg
 from vcp.measure.ledger import ReadingsLedger, append_row, read_rows, reading_id
 from vcp.measure.measure import MeasureSpec, measure_run
 from vcp.measure.metrics import METRICS, params_key, register_metric
 from vcp.measure.predictions import write_predictions
-from vcp.measure.prereg import create_prereg, list_preregs, load_prereg, prereg_time
+from vcp.measure.prereg import (
+    create_prereg,
+    list_preregs,
+    load_prereg,
+    measured_elsewhere,
+    prereg_time,
+)
 from vcp.measure.provenance import attach_receipts
-from vcp.measure.runs import load_run, save_run
+from vcp.measure.runs import load_run, replacements, save_run
 from vcp.measure.schema import Judgement, MetricResult, PreRegistration, SubsetJudgement
 from vcp.measure.sigma import SigmaSpec, estimate_sigma
 
@@ -810,6 +819,87 @@ def test_a_baseline_replaced_before_the_claim_needs_only_a_re_measure(roots, tmp
     _measure(roots, "perfect", subsets=["valA"])
     j = _judge(roots)
     assert j.verdict != "INVALID" and j.per_subset
+
+
+def test_a_claim_cannot_be_won_by_peeking_under_a_scratch_run_after_it_was_written(roots, tmp_path):
+    ds, plan, paths = det_with_runs(roots, tmp_path, n=40)
+    _measure(roots, "perfect")
+    create_prereg(paths, _pr(candidate_run="noisy2"), _ledger(paths))  # noisy2 does not exist
+    _measure(roots, "noisy")  # the scratch run, measured AFTER the claim was written
+    _twin(roots, tmp_path, ds, plan, paths, "noisy", "noisy2")
+    _measure(roots, "noisy2")
+    j = _judge(roots)
+    assert j.verdict == "INVALID"
+    assert j.reasons == [
+        "measured_as_another_run: valA as noisy",
+        "measured_as_another_run: valB as noisy",
+    ]
+
+
+def test_a_twin_measured_after_the_candidate_does_not_invalidate_it(roots, tmp_path):
+    ds, plan, paths = det_with_runs(roots, tmp_path, n=40)
+    create_prereg(paths, _pr(), _ledger(paths))
+    _measure(roots, "perfect")
+    _measure(roots, "noisy")
+    _twin(roots, tmp_path, ds, plan, paths, "noisy", "noisy2")
+    _measure(roots, "noisy2")
+    j = _judge(roots)
+    assert j.verdict != "INVALID" and j.per_subset
+
+
+def test_replacing_a_measured_file_with_the_same_bytes_changes_nothing(roots, tmp_path):
+    ds, plan, paths = det_with_runs(roots, tmp_path, n=40)
+    create_prereg(paths, _pr(), _ledger(paths))
+    _measure(roots, "perfect")
+    _measure(roots, "noisy")
+    before = load_run(roots.data, "noisy").predictions["valA"].sha256
+    sub = ds.subset("valA", plan, paths=paths)
+    src = tmp_path / "noisy-valA-same.jsonl"
+    write_predictions(src, noisy_predictions(sub, ds.card))  # what det_with_runs ingested
+    _ingest(roots, "noisy", "valA", src, replace=True)
+    assert load_run(roots.data, "noisy").predictions["valA"].sha256 == before
+    assert [(s, old) for s, _, old in replacements(roots.data, "noisy")] == [("valA", before)]
+    j = _judge(roots)
+    assert j.verdict != "INVALID" and j.per_subset
+
+
+def test_a_fused_candidate_with_the_bytes_of_a_measured_fusion_may_be_claimed(roots, tmp_path):
+    """Ruling B: a fused run is built from a recipe, not re-ingested; the reduced recipe after
+    a failed admission has the same bytes as the variant an earlier ablation built."""
+    _, _, paths = det_with_runs(roots, tmp_path, n=40)
+    for rid in ("r1", "r2"):  # identical content under two recipe ids
+        save_recipe(
+            paths,
+            Recipe(
+                recipe_id=rid,
+                dataset="tiny",
+                plan_id="fixed-v1",
+                method="wbf",
+                params={},
+                members=[Member(run="perfect", weight=1.0), Member(run="noisy", weight=0.5)],
+                created_at=CREATED_AT,
+            ),
+        )
+    for rid in ("r1", "r2"):
+        build_run(
+            BuildSpec(
+                dataset="tiny",
+                recipe_id=rid,
+                subsets=["valA", "valB"],
+                data_root=roots.data,
+                configs_root=roots.configs,
+            )
+        )
+    one, two = load_run(roots.data, "fuse-r1"), load_run(roots.data, "fuse-r2")
+    assert all(one.predictions[s].sha256 == two.predictions[s].sha256 for s in ("valA", "valB"))
+    _measure(roots, "perfect")
+    _measure(roots, "fuse-r1")
+    pr = _pr(candidate_run="fuse-r2")
+    assert measured_elsewhere(_ledger(paths), pr, params_key(COCO_PARAMS), roots.data) == []
+    create_prereg(paths, pr, _ledger(paths))
+    _measure(roots, "fuse-r2")
+    j = _judge(roots)
+    assert j.per_subset and not any(r.startswith("measured_as_another_run") for r in j.reasons)
 
 
 def test_a_second_judgement_cannot_change_the_bootstrap(roots, tmp_path):

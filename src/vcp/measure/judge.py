@@ -9,11 +9,14 @@ the pair the pre-registration names.
 
 Three ways of reaching a PASS without earning it are refused as well:
 
-- the candidate's predictions were measured under ANOTHER run id before the claim was written
-  (the same bytes ingested again under a fresh id): INVALID ``measured_as_another_run``;
+- the candidate's predictions were measured under ANOTHER run id before the candidate's own
+  first reading of those bytes (the same bytes ingested again under a fresh id, whether the
+  peek came before or after the claim): INVALID ``measured_as_another_run``. A fused candidate
+  is exempt: it is built from a recipe, not re-ingested;
 - after the claim became binding, either run's predictions on a claimed subset were replaced
-  although that run already had a reading there: INVALID ``prediction_replaced`` (the moment
-  comes from ``history.jsonl``, so a replacement made before the claim only needs a re-measure);
+  by other bytes, and the replaced bytes had a reading: INVALID ``prediction_replaced`` (the
+  moment comes from ``history.jsonl``, so a replacement made before the claim only needs a
+  re-measure, and one that wrote the same bytes back changes nothing);
 - the same claim judged again on the same readings with another ``--resamples`` or ``--seed``
   than its FIRST judgement on them: refused with ``already_judged:``, nothing is appended.
 
@@ -46,7 +49,7 @@ from vcp.measure.metrics import Metric, effective_params, get_metric, params_key
 from vcp.measure.predictions import predictions_by_id, read_predictions
 from vcp.measure.prereg import load_prereg, prereg_time
 from vcp.measure.provenance import ProvenanceInfo, provenance
-from vcp.measure.runs import load_run, replacements, run_dir, verify_prediction
+from vcp.measure.runs import is_fused, load_run, replacements, run_dir, verify_prediction
 from vcp.measure.schema import (
     TUNING_CLASS,
     Judgement,
@@ -350,42 +353,72 @@ def _measured_as_another_run(
     pr: PreRegistration,
     pk: str,
     pairs: dict[str, tuple[Reading, Reading]],
-    logged_at: str,
+    data_root: Path,
 ) -> list[str]:
-    """Claimed subsets whose candidate reading was taken on predictions that another run id
-    had already been measured on before the claim became binding (ruling 2).
+    """Claimed subsets whose candidate bytes another run id was measured on BEFORE the
+    candidate's own first reading of those bytes (ruling 2, bounded per Task 10 ruling A).
 
     ``create_prereg`` asks the same question, but only of a candidate that exists by then; a
-    claim written for a run id that is ingested afterwards reaches the judge unasked.
+    claim written for a run id that is ingested afterwards reaches the judge unasked. The bound
+    is the candidate's first reading, not the claim: peeking under a scratch run id after the
+    claim was written is still an answer seen before the candidate was measured, while a twin
+    measured after the candidate saw nothing the candidate had not already committed to.
+
+    A fused candidate is exempt (ruling B): it is built from a recipe, and a reduced recipe
+    after a failed admission has exactly the bytes of the variant an earlier ablation built.
     """
-    found = {
-        f"{subset} as {r.run_id}"
-        for subset, (_, b) in pairs.items()
-        for r in rows
-        if r.run_id != pr.candidate_run
-        and _same_cell(r, subset, pr.metric, pk)
-        and r.prediction_sha == b.prediction_sha
-        and r.ts < logged_at
-    }
+    card_path = run_dir(data_root, pr.candidate_run) / "run.yaml"
+    if card_path.is_file() and is_fused(load_run(data_root, pr.candidate_run)):
+        return []
+    found: set[str] = set()
+    for subset, (_, b) in pairs.items():
+        own = [
+            r.ts
+            for r in rows
+            if r.run_id == pr.candidate_run
+            and _same_cell(r, subset, pr.metric, pk)
+            and r.prediction_sha == b.prediction_sha
+        ]
+        first = min(own)  # b itself is one of them
+        found.update(
+            f"{subset} as {r.run_id}"
+            for r in rows
+            if r.run_id != pr.candidate_run
+            and _same_cell(r, subset, pr.metric, pk)
+            and r.prediction_sha == b.prediction_sha
+            and r.ts < first
+        )
     return sorted(found)
 
 
 def _replaced_after_measuring(
     data_root: Path, rows: list[Reading], pr: PreRegistration, pk: str, logged_at: str
 ) -> list[str]:
-    """``<run>/<subset>`` cells whose predictions were replaced after the claim became binding,
-    on a run that already had a reading there before the replacement (ruling 1).
+    """``<run>/<subset>`` cells whose MEASURED bytes were replaced by other bytes after the
+    claim became binding (ruling 1, narrowed per Task 10 ruling C).
 
-    A replacement before the claim, or one before the run was ever measured on that cell, is a
-    legitimate correction: the stale-reading check asks for a re-measure and nothing more.
+    A replacement counts when it happened at or after the claim, the file it replaced differs
+    from the run's current one, and the run has a reading taken on that replaced file. A
+    replacement before the claim, one of bytes nobody measured, or one that wrote the same
+    bytes back is a legitimate correction: the stale-reading check asks for a re-measure, or
+    nothing at all.
     """
     found: set[str] = set()
     for run in (pr.baseline_run, pr.candidate_run):
+        if not (run_dir(data_root, run) / "run.yaml").is_file():
+            continue  # no run, no replacement to consider
         events = replacements(data_root, run)
+        if not events:
+            continue
+        card = load_run(data_root, run)
         for subset in pr.subsets:
-            for _, t in (e for e in events if e[0] == subset and e[1] >= logged_at):
-                if any(
-                    r.run_id == run and _same_cell(r, subset, pr.metric, pk) and r.ts < t
+            entry = card.predictions.get(subset)
+            current = entry.sha256 if entry is not None else None
+            for _, _, old in (e for e in events if e[0] == subset and e[1] >= logged_at):
+                if old != current and any(
+                    r.run_id == run
+                    and _same_cell(r, subset, pr.metric, pk)
+                    and r.prediction_sha == old
                     for r in rows
                 ):
                     found.add(f"{run}/{subset}")
@@ -477,7 +510,7 @@ def judge_prereg(spec: JudgeSpec) -> Judgement:
     # regardless of its prediction sha, before the claim is ever written down).
     # The INVALID kinds go in precedence order; the first that applies is the one recorded,
     # and it wins over a missing reading's FAIL.
-    elsewhere = _measured_as_another_run(rows, pr, pk, pairs, logged_at)
+    elsewhere = _measured_as_another_run(rows, pr, pk, pairs, root)
     replaced = _replaced_after_measuring(root, rows, pr, pk, logged_at)
     if contaminated:
         verdict = "INVALID"

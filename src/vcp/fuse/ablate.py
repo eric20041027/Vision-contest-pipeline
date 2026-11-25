@@ -4,9 +4,6 @@ candidate = the full recipe, baseline = the recipe without the member (spec 6.3;
 
 All-or-nothing: every check runs before the first file is written, including "the candidate has
 not been measured yet" -- an admission claim written after the answer is known is not a claim.
-One check has to wait for the builds: whether the full recipe's predictions were already measured
-under another run id, which needs those predictions to exist. It still runs before any claim is
-written, so a refusal leaves the built runs and no pre-registration.
 """
 
 from __future__ import annotations
@@ -35,7 +32,7 @@ from vcp.fuse.schema import Member, Recipe
 from vcp.measure.ledger import READINGS_LEDGER, ReadingsLedger
 from vcp.measure.metrics import effective_params as metric_params
 from vcp.measure.metrics import get_metric, params_key
-from vcp.measure.prereg import create_prereg, measured_elsewhere, measured_subsets, prereg_path
+from vcp.measure.prereg import create_prereg, measured_subsets, prereg_path
 from vcp.measure.runs import run_dir
 from vcp.measure.schema import PreRegistration, RunCard
 
@@ -260,22 +257,6 @@ def ablate_recipe(spec: AblateSpec) -> AblateResult:
             runs.append(res.run.run_id)
             built += res.built
             cached += res.cached
-    # Only now do the candidate's predictions exist to compare: the same bytes measured under
-    # another run id are an answer already seen. Checked for every claim before any is written.
-    for pr in claims:
-        elsewhere = measured_elsewhere(
-            readings,  # type: ignore[arg-type]
-            pr,
-            params_key(pr.params),
-            paths.data_root,
-        )
-        if elsewhere:
-            raise ValidationFailed(
-                f"{CANDIDATE_MEASURED}: candidate {pr.candidate_run!r} has the same predictions "
-                f"as an already measured run on {elsewhere}; an admission claim must be written "
-                "before those predictions are measured under any run id",
-                fields={"run": pr.candidate_run},
-            )
     for pr in claims:
         create_prereg(paths, pr, readings)  # type: ignore[arg-type]
     return AblateResult(

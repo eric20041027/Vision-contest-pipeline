@@ -136,37 +136,6 @@ def test_ablate_refuses_a_measured_candidate_before_writing(roots, tmp_path):
     assert res.preregs == [] and len(res.runs) == 3
 
 
-def test_ablate_refuses_a_candidate_whose_predictions_were_measured_under_another_run(
-    roots, tmp_path
-):
-    """The same fused bytes measured as another run id are an answer already seen: refused
-    after the builds (the candidate's predictions only exist then) and before any claim."""
-    ds, plan, paths = det_with_runs(roots, tmp_path)
-    _recipe(paths)
-    build_run(
-        BuildSpec(
-            dataset="tiny",
-            recipe_id="r1",
-            run_id="fuse-copy",
-            data_root=roots.data,
-            configs_root=roots.configs,
-        )
-    )
-    measure_run(
-        MeasureSpec(
-            run_id="fuse-copy",
-            metrics=["coco_map"],
-            data_root=roots.data,
-            configs_root=roots.configs,
-        )
-    )
-    with pytest.raises(ValidationFailed, match=f"^{CANDIDATE_MEASURED}: ") as ei:
-        _ablate(roots, preregister=True, metric="coco_map")
-    assert ei.value.fields == {"run": "fuse-r1"}
-    assert "valA (as fuse-copy)" in str(ei.value)
-    assert list_preregs(paths) == []
-
-
 def test_ablate_preregister_checks(roots, tmp_path):
     ds, plan, paths = det_with_runs(roots, tmp_path)
     _recipe(paths)

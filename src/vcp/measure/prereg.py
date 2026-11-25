@@ -3,10 +3,13 @@
 A claim is written down BEFORE the candidate is measured, or it is not a claim -- it is a
 description of an answer already seen. Two mechanisms enforce that: ``create_prereg`` refuses a
 candidate that already has a reading for the claimed metric on a claimed subset -- under its own
-run id, or under any other run id whose reading was taken on the same prediction bytes -- and
-the log stamps its own clock so ``judge`` can compare the candidate's readings (and every
-replacement of either run's predictions) against the moment the claim became binding. Neither
-the yaml nor the log line is ever rewritten: a changed claim is a new id.
+run id, or (unless the candidate is a fused run, which is built from a recipe rather than
+re-ingested) under any other run id whose reading was taken on the same prediction bytes -- and
+the log stamps its own clock so ``judge`` can compare the candidate's readings, and every
+replacement of measured bytes in either run, against the moment the claim became binding.
+``judge`` also repeats the same-bytes check against the candidate's own first reading, so a
+peek under a scratch run id after the claim is caught too. Neither the yaml nor the log line is
+ever rewritten: a changed claim is a new id.
 """
 
 from __future__ import annotations
@@ -24,7 +27,7 @@ from vcp.core.time import stamp
 from vcp.data.schema import DatasetCard
 from vcp.measure.ledger import ReadingsLedger, append_row, read_rows
 from vcp.measure.metrics import effective_params, get_metric, params_key
-from vcp.measure.runs import load_run, run_dir
+from vcp.measure.runs import is_fused, load_run, run_dir
 from vcp.measure.schema import PreRegistration
 
 ALREADY_MEASURED = "already_measured"
@@ -134,10 +137,14 @@ def measured_elsewhere(
     again under a fresh id would pass it with the answer already known. A reading carries the
     sha of the predictions it was taken on; that sha, not the run id, is what was measured.
     A candidate with no run.yaml yet has no predictions to compare (``judge`` checks again).
+    A fused candidate is exempt: it is built from a recipe, not re-ingested, and the reduced
+    recipe after a failed admission has exactly the bytes of a variant an ablation built.
     """
     if not (run_dir(data_root, pr.candidate_run) / "run.yaml").is_file():
         return []
     card = load_run(data_root, pr.candidate_run)
+    if is_fused(card):
+        return []
     current = {s: card.predictions[s].sha256 for s in pr.subsets if s in card.predictions}
     return sorted(
         {

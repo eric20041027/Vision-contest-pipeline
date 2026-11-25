@@ -91,16 +91,19 @@ def append_history(data_root: Path, run_id: str, row: dict[str, Any]) -> None:
     append_whole_line(path, json.dumps({**row, "ts": stamp()}, ensure_ascii=False) + "\n")
 
 
-def replacements(data_root: Path, run_id: str) -> list[tuple[str, str]]:
-    """Every ``(subset, ts)`` at which this run's predictions for a subset were replaced.
+def replacements(data_root: Path, run_id: str) -> list[tuple[str, str, str]]:
+    """Every ``(subset, ts, old_sha256)`` at which this run's predictions for a subset were
+    replaced: the sha is the file that was there before the replacement.
 
     In file order. Only ``replace`` events that name a ``subset`` count: ``train run`` writes
-    ``replace`` events for a ``field`` (the weights hash), which touch no prediction file.
+    ``replace`` events for a ``field`` (the weights hash), which touch no prediction file. An
+    event is listed even when the new bytes equal the old ones; deciding what changed is the
+    caller's business.
     """
     path = run_dir(data_root, run_id) / "history.jsonl"
     if not path.is_file():
         return []
-    out: list[tuple[str, str]] = []
+    out: list[tuple[str, str, str]] = []
     for lineno, line in enumerate(path.read_text(encoding="utf-8").split("\n"), start=1):
         if not line.strip():
             continue
@@ -115,11 +118,14 @@ def replacements(data_root: Path, run_id: str) -> list[tuple[str, str]]:
             )
         if row.get("event") != "replace" or "subset" not in row:
             continue
-        if not isinstance(row.get("ts"), str):
-            # append_history always stamps the row; without a time the replacement cannot be
-            # placed before or after a claim, and guessing "before" would hide it.
-            raise ValidationFailed(
-                "bad ledger row: replace event has no ts", location=f"{path.name}:{lineno}"
-            )
-        out.append((str(row["subset"]), row["ts"]))
+        # append_history always stamps the row and both writers record the old sha; without
+        # either, the replacement cannot be placed against a claim or a reading, and guessing
+        # would hide it.
+        for key in ("ts", "old_sha256"):
+            if not isinstance(row.get(key), str):
+                raise ValidationFailed(
+                    f"bad ledger row: replace event has no {key}",
+                    location=f"{path.name}:{lineno}",
+                )
+        out.append((str(row["subset"]), row["ts"], row["old_sha256"]))
     return out

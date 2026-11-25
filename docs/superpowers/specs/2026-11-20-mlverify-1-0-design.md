@@ -307,4 +307,15 @@ W1 到 W5 互不依賴，都從 `main` 開分支。每個工作流開工時才�
 | 16 | 稽核 VCP-013、014、020 | `watch` / `reconcile` 事件、`offsite_verified` 欄位 | 新增 |
 | 17 | 稽核 VCP-015、032、033 | 執行狀態與領域判決分開、VERDICT JSON schema 版本化、manifest 的 logical roots | 改既有語意，之後要做就是 2.0；CHANGELOG 寫明現況即契約 |
 | 18 | 稽核 VCP-023 到 025、028 到 031 | 原本就標「不在這一版」 | 寫明留到 1.0 之後 |
-| 19 | plan5:115、dirty-tree:47、52、plan10:26、run-evidence:58、64、skeleton:35、0160:86 | 清查時判斷不了是否動到契約 | 八則都在 1.0 之後（只是新增或訊息措辭）；唯一的例外是 `run-evidence:64`，它就是 A.1 第 14 項，已修 |
+| 19 | plan5:115、dirty-tree:47、52、plan10:26、run-evidence:58、64、skeleton:35、0160:86 | 清查時判斷不了是否動到契約 | W2 複核後各自歸類，見下表後的清單 |
+
+第 19 項八則筆記的歸類（W2 複核）：
+
+- `plan5:115`（`train run` 的預檢與啟動共用已解析的可執行檔）：1.0 之後，行為修正，`command not found:` 不變。
+- `dirty-tree:47`（預檢到快照之間變髒時給獨立的 WARN）：1.0 之後，新增的 WARN。
+- `dirty-tree:52`（`not_found:` 取第一個 `fatal:` 行）：1.0 之後，只改訊息文字。
+- `plan10:26`（兩個 `validate` 併發時輸家看到的訊息會誤導）：1.0 之後，只改措辭，`exists:` / `partial:` 與 FAIL 不變。
+- `run-evidence:58`（證據產物 id 可能撞號）：1.0 之後，拒絕與 `spec_mismatch:` 不變，只是把檢查提早。
+- `run-evidence:64`（空白的 `meta.<key>`）：就是 A.1 第 14 項，已在 Task 1 修好。
+- `skeleton:35`（`load_plan` 不重驗不變量）：1.0 之後，要加的話是帶新字的新拒絕。
+- `0160:86`（自動讀回平台的勾選）：1.0 之後，純新增，而且卡在 Kaggle CLI 沒有對應的旗標。

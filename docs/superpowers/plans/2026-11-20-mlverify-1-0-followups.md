@@ -106,7 +106,7 @@ A.2 複核後留下來要做的：
 
 ### W7 要接手的事
 
-W2 合併之後，兩份 README 有三處要跟著改：
+W2 合併之後，兩份 README 有四處要跟著改：
 
 - 開頭第二段「擋不住的只留紀錄」舉的例子（第二次判決、換掉的預測檔、在豁免下 stage 的提交）會變成被拒絕，要改寫。
 - 「How it works」表格的 ABORT 列：封存子集的拒絕改成 FAIL，刪掉「A few refusals end here too」那一句。
@@ -160,7 +160,8 @@ exit code 的變更：
 - `SealedSubsetError`（開封存子集沒給理由）從 ABORT（exit 2）改成 FAIL（exit 1）；理由文字仍以 `SealedSubsetError:` 開頭。
 - 不是 UTF-8 的 YAML 檔從 ABORT 改成 FAIL `invalid YAML`。
 - `code verify --dir` 讀不動的檔從原始例外改成 ABORT `code_unavailable:`（`cause=unreadable`）。
-- 沒有授權時快照寫不成，從 ABORT 改成降成 `code_snapshot=none`。
+- 沒有授權時快照寫不成，從 ABORT 改成降成 `code_snapshot=partial`（還有別的 root 有快照）或 `none`（一個都沒有）。
+- `backup status`：`rclone_conf=present` 不再讓狀態變成 WARN（狀態值的改變），多一行 `info:`。
 
 既有失敗的例外類別或前綴的變更：
 - source audit 的 `audit.json` 與索引列讀不動：從 `ValidationFailed`、無前綴，改成 `IntegrityError` 加 `mismatch: bad source audit …` / `mismatch: bad index row …`（帶 `audit=`）。
@@ -170,7 +171,10 @@ exit code 的變更：
 - `code verify --id` 的 `manifest.json` 與 index 的 `identity_sha256` 不符：FAIL `mismatch:`。
 
 VERDICT 值的變更：
-- `code=`：快照或 trace 讀不動、但 git 是乾淨時，從 `declared` 變成 `commit`。
+- `code=`：快照或 trace 讀不動時，只要 git 是乾淨的、或未提交的差異有存成 patch，等級是 `commit`（原本是 `declared`）。
+- `submit stage` / `submit final`：baseline 讀過封存子集時多一行 `observed_sealed:` 警告（狀態 WARN，不加 VERDICT 欄位）。
+- `stale_judgement:` 的訊息結尾換了說法（字不變）。
+- `backup manifest`：一個不合法的 submission id 只略過它自己，列在 `skipped=`。
 - `untracked_code=`：有任何 git root 沒掃成時省略（以前印 0）。
 - `train status --verify` 的 `drift` 也列出被取代、不再完好的 `code_snapshot` ref（`evidence:<名稱>`）。
 
@@ -189,6 +193,9 @@ VERDICT 值的變更：
 - `submit ledger adopt --from` 的台帳裡有不是這個 dataset stage 過的 `staged` id → `invalid:`（`id=`）。
 - `code verify --id` 的 identity 不符 → `mismatch:`（見上）。
 - `gc scan` 的 data root、configs root 或 `--root` 有符號連結迴圈 → `not_found:`。
+- `eval judge` 開始嚴格讀 `judgements.jsonl`（讀不動的一列是 `bad ledger row`）；INVALID 四種原因依 `contaminated`、`measured_before_prereg`、`measured_as_another_run`、`prediction_replaced` 的順序，只記第一種適用的。
+- 兩個內容逐位元相同的程式碼 root 不再誤報 `code_outside:`。
+- `gc scan`：被引用的路徑有符號連結迴圈時，指到它的單元整個退回、列進 `skipped=`（狀態 WARN）；只有迴圈在 checkpoint 目錄時才記成 `unreadable`；迴圈在 data root、configs root 或 `--root` 是 `not_found:`。
 
 ### 開放待辦
 

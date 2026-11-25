@@ -182,6 +182,14 @@ def test_roles_matching_no_subset_is_refused(roots):
         _open(roots, roles={"nope"})
 
 
+def test_an_empty_subsets_is_refused(roots):
+    _seed(roots)
+    for empty in (set(), []):
+        with pytest.raises(ValidationFailed, match="^subsets: ") as seen:
+            _open(roots, subsets=empty)
+        assert seen.value.fields == {"plan": "fixed-v1"}
+
+
 def test_more_than_one_sealed_subset_is_refused(roots):
     ds, plan, paths = _seed(roots)
     plan2 = build_plan(

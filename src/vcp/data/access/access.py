@@ -164,6 +164,10 @@ class DatasetAccess:
         assert_plan_matches(plan, card)
         if subsets is not None:
             allowed = frozenset(subsets)
+            if not allowed:
+                raise ValidationFailed(
+                    f"subsets: no subset given for plan {plan_id!r}", fields={"plan": plan_id}
+                )
             for s in allowed:
                 plan.subset(s)  # PlanMismatchError for an unknown subset
         else:

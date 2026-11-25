@@ -262,8 +262,15 @@ def _attach(
     # Ruling 2026-09-26 (Task 7): names must not conflict before a single byte is copied, exactly
     # as `train run` already enforces (spec §5.2 / §5.4) -- checked against the run's own current
     # list before either a --labels lookup or a --evidence copy happens below.
-    check_names(card.evidence, parsed, labels)
-    _check_code_names(card.evidence, snapshots, labels)
+    # A run that was trained by `vcp train run` also holds evidence in train.yaml; one name must not
+    # end up as two kinds across the two files.
+    from vcp.train.records import has_record, load_record
+
+    known = list(card.evidence)
+    if has_record(data_root, card.run_id):
+        known = [*load_record(data_root, card.run_id).evidence, *known]
+    check_names(known, parsed, labels)
+    _check_code_names(known, snapshots, labels)
     code_refs = [
         code_ref(data_root, label, snapshot_id, attempt=None, binding="manual")
         for label, snapshot_id in snapshots

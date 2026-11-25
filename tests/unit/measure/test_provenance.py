@@ -7,6 +7,7 @@ from vcp.core.config import dump_yaml_model
 from vcp.core.errors import IntegrityError, ValidationFailed
 from vcp.core.paths import artifact_dir
 from vcp.data.access.access import DatasetAccess
+from vcp.data.access.schema import AccessRef
 from vcp.fuse.build import write_record
 from vcp.fuse.schema import FuseRecord, MemberRecord
 from vcp.measure.provenance import ProvenanceInfo, attach_receipts, provenance
@@ -73,6 +74,27 @@ def test_attach_receipts_refuses_the_wrong_run_dataset_or_plan(roots, tmp_path):
     rid = _receipt(roots, ["train"])
     with pytest.raises(IntegrityError, match="^mismatch: receipt .* belongs to tiny/fixed-v1"):
         attach_receipts(other, [rid], data_root=roots.data)
+
+
+def test_attach_receipts_refuses_a_measure_or_submit_receipt(roots, tmp_path):
+    det_with_runs(roots, tmp_path, n=40)
+    card = load_run(roots.data, "perfect")
+    for purpose in ("measure", "submit"):
+        rid = _receipt(roots, ["valA"], purpose=purpose)
+        with pytest.raises(IntegrityError, match="^mismatch: receipt .* purpose"):
+            attach_receipts(card, [rid], data_root=roots.data)
+        # a card written before this rule that already holds one keeps loading and re-ingesting
+        held = AccessRef(
+            artifact_id=rid,
+            purpose=purpose,
+            subsets=["valA"],
+            sealed_accessed=False,
+            denied=0,
+            receipt_sha256="0" * 64,
+            binding="manual",
+        )
+        old = card.model_copy(update={"access": [held]})
+        assert attach_receipts(old, [rid], data_root=roots.data) == old
 
 
 def test_a_receipt_from_another_run_does_not_count_even_with_a_correct_sha(roots, tmp_path):

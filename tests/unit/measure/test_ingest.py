@@ -18,6 +18,7 @@ from vcp.core.errors import PlanMismatchError, ValidationFailed
 from vcp.core.hashing import sha256_file
 from vcp.core.paths import DatasetPaths
 from vcp.data.dataset import Dataset
+from vcp.data.evidence_ref import EvidenceRef
 from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
 from vcp.fuse.build import BuildSpec, build_run
 from vcp.fuse.recipes import save_recipe
@@ -26,6 +27,8 @@ from vcp.measure.converters import get_converter
 from vcp.measure.ingest import IngestSpec, ingest
 from vcp.measure.predictions import read_predictions, write_predictions
 from vcp.measure.runs import load_run, run_dir
+from vcp.train.records import save_record
+from vcp.train.schema import TrainRecord
 
 
 def _det(roots, name="tiny", n=40):
@@ -318,6 +321,49 @@ def test_ingest_binds_evidence_and_labels(roots, tmp_path):
         ingest(spec("labelled", ["train"], evidence=[f"pseudo-v1={teacher}"], replace=True))
     assert run_yaml.read_bytes() == before_bytes
     assert not any(p.name.startswith("labelled-pseudo-v1-") for p in evidence_dir.iterdir())
+
+
+def test_a_name_already_used_in_train_yaml_conflicts(roots, tmp_path):
+    ds, plan, _ = det_with_runs(roots, tmp_path, n=20)
+    make_label_set(roots, tmp_path, plan)
+    src = tmp_path / "labelled-valA.jsonl"
+    write_predictions(src, perfect_predictions(ds.subset("valA", plan), ds.card))
+    ref = EvidenceRef(
+        name="corpus",
+        role="corpus",
+        kind="evidence",
+        artifact_id="corpus-x",
+        manifest_sha256="0" * 64,
+        attached_at="2026-01-01T00:00:00Z",
+        binding="session",
+    )
+    save_record(
+        roots.data,
+        TrainRecord(
+            run_id="trained",
+            dataset="tiny",
+            plan_id="fixed-v1",
+            trained_on=["train"],
+            config_hash="ab" * 32,
+            cwd="w",
+            command=["python"],
+            evidence=[ref],
+        ),
+    )
+    spec = IngestSpec(
+        run_id="trained",
+        dataset="tiny",
+        plan_id="fixed-v1",
+        subset="valA",
+        format="jsonl",
+        src=src,
+        trained_on=["train"],
+        labels=["corpus"],
+        data_root=roots.data,
+        configs_root=roots.configs,
+    )
+    with pytest.raises(ValidationFailed, match="evidence_conflict"):
+        ingest(spec)
 
 
 def test_cli_ingest_reports_the_evidence_and_labels_it_bound(roots, tmp_path):

@@ -759,6 +759,50 @@ def test_predictions_measured_under_another_run_id_cannot_be_claimed(roots, tmp_
     assert list_preregs(paths) == []
 
 
+def test_a_plain_run_declaring_the_fuse_framework_is_not_exempt(roots, tmp_path):
+    """`--framework` is free text: only a run with a fusion record is a fusion. (The ingest
+    guard refuses a second subset into an existing `vcp.fuse` run, so the fake has one.)"""
+    ds, plan, paths = det_with_runs(roots, tmp_path, n=40)
+    _measure(roots, "perfect")
+    # judge time: the claim names a run that does not exist yet
+    create_prereg(
+        paths, _pr(prereg_id="late", candidate_run="fake2", subsets=["valA"]), _ledger(paths)
+    )
+    _measure(roots, "noisy")
+    sub = ds.subset("valA", plan, paths=paths)
+    src = tmp_path / "fake-valA.jsonl"
+    write_predictions(src, noisy_predictions(sub, ds.card))
+    for run_id in ("fake", "fake2"):
+        ingest(
+            IngestSpec(
+                run_id=run_id,
+                dataset="tiny",
+                plan_id="fixed-v1",
+                subset="valA",
+                format="jsonl",
+                src=src,
+                trained_on=["train"],
+                framework="vcp.fuse",
+                data_root=roots.data,
+                configs_root=roots.configs,
+            )
+        )
+    _measure(roots, "fake2", subsets=["valA"])
+    j = _judge(roots, "late")
+    assert j.verdict == "INVALID" and j.reasons == ["measured_as_another_run: valA as noisy"]
+    # claim time
+    card = load_run(roots.data, "fake")
+    assert card.source.framework == "vcp.fuse"
+    assert (
+        card.predictions["valA"].sha256 == load_run(roots.data, "noisy").predictions["valA"].sha256
+    )
+    claim = _pr(candidate_run="fake", subsets=["valA"], min_bases=1)
+    with pytest.raises(ValidationFailed, match="^already_measured: ") as seen:
+        create_prereg(paths, claim, _ledger(paths))
+    assert "valA (as noisy)" in str(seen.value)
+    assert list_preregs(paths) == ["late"]
+
+
 def test_a_claim_written_before_the_measured_predictions_arrive_is_invalid(roots, tmp_path):
     ds, plan, paths = det_with_runs(roots, tmp_path, n=40)
     _measure(roots, "perfect")

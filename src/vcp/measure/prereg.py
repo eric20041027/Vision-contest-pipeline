@@ -27,7 +27,7 @@ from vcp.core.time import stamp
 from vcp.data.schema import DatasetCard
 from vcp.measure.ledger import ReadingsLedger, append_row, read_rows
 from vcp.measure.metrics import effective_params, get_metric, params_key
-from vcp.measure.runs import is_fused, load_run, run_dir
+from vcp.measure.runs import is_recorded_fusion, load_run, run_dir
 from vcp.measure.schema import PreRegistration
 
 ALREADY_MEASURED = "already_measured"
@@ -143,7 +143,7 @@ def measured_elsewhere(
     if not (run_dir(data_root, pr.candidate_run) / "run.yaml").is_file():
         return []
     card = load_run(data_root, pr.candidate_run)
-    if is_fused(card):
+    if is_recorded_fusion(data_root, card):
         return []
     current = {s: card.predictions[s].sha256 for s in pr.subsets if s in card.predictions}
     return sorted(

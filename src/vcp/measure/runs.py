@@ -26,6 +26,18 @@ def is_fused(card: RunCard) -> bool:
     return card.source.framework in FUSE_FRAMEWORKS
 
 
+def is_recorded_fusion(data_root: Path, card: RunCard) -> bool:
+    """A run ``fuse build`` actually built: the framework says so AND its fusion record exists.
+
+    ``source.framework`` alone is free text a plain ``eval ingest --framework`` can set, so any
+    rule that trusts fused-ness checks the record too, as provenance and the code grade do
+    (lazy import: the fusion layer imports this module).
+    """
+    from vcp.fuse.build import record_path
+
+    return is_fused(card) and record_path(data_root, card.run_id).is_file()
+
+
 def run_dir(data_root: Path, run_id: str) -> Path:
     return run_path(data_root, run_id)
 

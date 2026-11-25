@@ -49,7 +49,13 @@ from vcp.measure.metrics import Metric, effective_params, get_metric, params_key
 from vcp.measure.predictions import predictions_by_id, read_predictions
 from vcp.measure.prereg import load_prereg, prereg_time
 from vcp.measure.provenance import ProvenanceInfo, provenance
-from vcp.measure.runs import is_fused, load_run, replacements, run_dir, verify_prediction
+from vcp.measure.runs import (
+    is_recorded_fusion,
+    load_run,
+    replacements,
+    run_dir,
+    verify_prediction,
+)
 from vcp.measure.schema import (
     TUNING_CLASS,
     Judgement,
@@ -368,7 +374,7 @@ def _measured_as_another_run(
     after a failed admission has exactly the bytes of the variant an earlier ablation built.
     """
     card_path = run_dir(data_root, pr.candidate_run) / "run.yaml"
-    if card_path.is_file() and is_fused(load_run(data_root, pr.candidate_run)):
+    if card_path.is_file() and is_recorded_fusion(data_root, load_run(data_root, pr.candidate_run)):
         return []
     found: set[str] = set()
     for subset, (_, b) in pairs.items():

@@ -113,9 +113,25 @@ def indexes_root(data_root: Path) -> Path:
 LEGACY_PROVENANCE_INDEX = "provenance.sqlite3"
 
 
+_WINDOWS = os.name == "nt"
+_EXTENDED = "\\\\?\\"  # the prefix of a Windows extended-length path
+_UNC = "UNC\\"
+
+
+def plain_path(path: str) -> str:
+    """Windows' extended-length spelling (``\\\\?\\C:\\...``, ``\\\\?\\UNC\\host\\...``) as the
+    plain path it names; any other platform, and any other path, as given. ``Path.resolve`` gives
+    a file reached through a junction in the extended form and its directory in the plain one."""
+    if not _WINDOWS or not path.startswith(_EXTENDED):
+        return path
+    rest = path[len(_EXTENDED) :]
+    return "\\\\" + rest[len(_UNC) :] if rest.upper().startswith(_UNC) else rest
+
+
 def path_key(path: Path) -> str:
-    """How two spellings of one path are told to be one: resolved, in the platform's case."""
-    return os.path.normcase(str(Path(path).resolve()))
+    """How two spellings of one path are told to be one: resolved, without the extended-length
+    prefix, in the platform's case."""
+    return os.path.normcase(plain_path(str(Path(path).resolve())))
 
 
 def key_within(key: str, base: str) -> bool:

@@ -83,8 +83,8 @@ _UNAVAILABLE: dict[str, str] = {
     "unreadable": "the root could not be read (git refused it, or a file could not be opened)",
 }
 
-# (path_key of the data root, snapshot id) -> the root this process took that snapshot of.
-_TRACKED: dict[tuple[str, str], TracedRoot] = {}
+# (path_key of the data root, snapshot id, root label) -> the root this process took it of.
+_TRACKED: dict[tuple[str, str, str], TracedRoot] = {}
 
 
 def _sys_modules() -> Mapping[str, ModuleType]:
@@ -215,7 +215,9 @@ def snapshot_inputs(data_root: Path, extra_roots: Sequence[Path] = ()) -> list[I
     inputs = []
     for root, scan, snapshot_id in zip(planned, scans, ids, strict=True):
         index = MappingProxyType({entry.path: entry.sha256 for entry in scan.entries})
-        _TRACKED[(base, snapshot_id)] = TracedRoot(root.label, root.path, snapshot_id, index)
+        _TRACKED[(base, snapshot_id, root.label)] = TracedRoot(
+            root.label, root.path, snapshot_id, index
+        )
         path = snapshot_json_path(data_root, snapshot_id)
         inputs.append(
             InputRef(
@@ -321,7 +323,8 @@ def _tracked_roots(spec: ArtifactSpec, data_root: Path) -> list[TracedRoot]:
             continue
         stored = store_path(resolve_stored_path(ref.path, data_root), data_root)
         match = SNAPSHOT_PATH.fullmatch(stored)
-        root = _TRACKED.get((base, match[1])) if match is not None else None
+        label = ref.name.removeprefix(CODE_INPUT_PREFIX)
+        root = _TRACKED.get((base, match[1], label)) if match is not None else None
         if root is not None:
             found.append(root)
     return found

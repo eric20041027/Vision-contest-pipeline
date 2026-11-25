@@ -462,6 +462,18 @@ def test_a_subdirectory_that_cannot_be_read_stops_the_walk(roots, tmp_path, monk
     assert ei.value.status == "ABORT" and ei.value.fields["cause"] == "unreadable"
 
 
+def test_a_file_that_cannot_be_read_is_code_unavailable(roots, tmp_path, monkeypatch):
+    _, out = _exported(roots, tmp_path)
+
+    def denied(path):
+        raise PermissionError(13, "denied")
+
+    monkeypatch.setattr(bundle, "sha256_file", denied)
+    with pytest.raises(VcpError, match="^code_unavailable: ") as seen:
+        verify_dir(out)
+    assert seen.value.status == "ABORT" and seen.value.fields["cause"] == "unreadable"
+
+
 def test_a_subdirectory_that_vanishes_during_the_walk_is_no_error(roots, tmp_path, monkeypatch):
     sid, out = _exported(roots, tmp_path)
     real = os.scandir

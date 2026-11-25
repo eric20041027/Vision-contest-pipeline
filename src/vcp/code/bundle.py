@@ -26,6 +26,7 @@ from pathlib import Path
 
 from vcp.code import rules
 from vcp.code.scan import (
+    IndexEntry,
     ScanStopped,
     identity_sha256,
     is_linked,
@@ -217,6 +218,29 @@ def _find_own_dir(directory: Path) -> str:
     return found[0]
 
 
+def _check_entry(
+    directory: Path,
+    entry: IndexEntry,
+    links: dict[str, bool],
+    mismatch: list[str],
+    missing: list[str],
+    not_kept: list[str],
+) -> None:
+    """Sort one index entry into the lists of ``verify_dir``; an ``OSError`` is the caller's."""
+    path = directory / entry.path
+    if _behind_a_link(directory, entry.path, links):
+        mismatch.append(entry.path)
+    elif path.is_file():
+        if sha256_file(path) != entry.sha256:
+            mismatch.append(entry.path)
+    elif path.exists():  # a directory, or something else, where the file should be
+        mismatch.append(entry.path)
+    elif entry.kept:
+        missing.append(entry.path)
+    else:
+        not_kept.append(entry.path)
+
+
 def verify_dir(directory: Path) -> VerifyDirResult:
     """Check a directory ``export`` wrote (or one somebody completed by hand) against its own
     ``.vcp-code/index.jsonl``: no git, no data root, no original repository. A directory with no
@@ -244,17 +268,13 @@ def verify_dir(directory: Path) -> VerifyDirResult:
     not_kept: list[str] = []
     for entry in index:
         path = directory / entry.path
-        if _behind_a_link(directory, entry.path, links):
-            mismatch.append(entry.path)
-        elif path.is_file():
-            if sha256_file(path) != entry.sha256:
-                mismatch.append(entry.path)
-        elif path.exists():  # a directory, or something else, where the file should be
-            mismatch.append(entry.path)
-        elif entry.kept:
-            missing.append(entry.path)
-        else:
-            not_kept.append(entry.path)
+        try:
+            _check_entry(directory, entry, links, mismatch, missing, not_kept)
+        except OSError as e:
+            raise VcpError(
+                f"code_unavailable: {path} could not be read",
+                fields={"cause": "unreadable"},
+            ) from e
     listed = {os.path.normcase(entry.path) for entry in index}
     return VerifyDirResult(
         files=len(index),

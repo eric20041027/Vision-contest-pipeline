@@ -166,6 +166,20 @@ def test_path_key_is_one_string_for_the_spellings_of_one_path(tmp_path):
         assert paths.path_key(tmp_path / "D") == paths.path_key(tmp_path / "d")
 
 
+def test_path_key_drops_the_extended_length_prefix(monkeypatch):
+    monkeypatch.setattr(paths, "_WINDOWS", True)
+    monkeypatch.setattr(Path, "resolve", lambda self, strict=False: Path("\\\\?\\C:\\x"))
+    assert paths.path_key(Path("anything")) == os.path.normcase("C:\\x")
+    assert paths.plain_path("\\\\?\\UNC\\host\\share") == "\\\\host\\share"
+    assert paths.plain_path("C:\\x") == "C:\\x"
+    monkeypatch.setattr(paths, "_WINDOWS", False)
+    assert paths.plain_path("\\\\?\\C:\\x") == "\\\\?\\C:\\x"  # a POSIX name is only a name
+
+
+def test_path_key_of_an_ordinary_path_is_unchanged(tmp_path):
+    assert paths.path_key(tmp_path) == os.path.normcase(str(tmp_path.resolve()))
+
+
 def test_path_id_hashes_the_path_key(tmp_path):
     expected = hashlib.sha256(paths.path_key(tmp_path).encode("utf-8")).hexdigest()[:16]
     assert paths.path_id(tmp_path) == expected

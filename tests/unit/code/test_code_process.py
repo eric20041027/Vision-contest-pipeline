@@ -9,7 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from code_fixtures import write_file
+from code_fixtures import also_loaded, write_file
+from vcp.artifact.schema import ArtifactSpec
 from vcp.code import process, rules
 from vcp.code import roots as code_roots
 from vcp.code.roots import Editable, PlannedRoot
@@ -42,7 +43,7 @@ def test_snapshot_inputs_names_and_pins_each_root(roots, proj):
     assert found is not None and ref.sha256 == sha256_file(Path(ref.path))
     assert Path(ref.path) == snapshot_json_path(roots.data, found[1])
     assert _indexed(roots.data, ref) == ["helper.py", "job.py", "unused.py"]
-    tracked = process._TRACKED[(path_key(roots.data), found[1])]
+    tracked = process._TRACKED[(path_key(roots.data), found[1], "cwd")]
     assert (tracked.label, tracked.snapshot) == ("cwd", found[1])
     assert path_key(tracked.path) == path_key(proj)
     assert set(tracked.index) == {"helper.py", "job.py", "unused.py"}
@@ -74,6 +75,20 @@ def test_the_roots_are_planned_like_train_run(roots, proj, tmp_path, monkeypatch
     assert isinstance(asked[0], list) and all("name" in row for row in asked[0])
     assert _indexed(roots.data, refs[1]) == ["run.py"]
     assert _indexed(roots.data, refs[2]) == ["mylib/core.py"]
+
+
+def test_two_roots_with_the_same_bytes_are_both_tracked(roots, proj, tmp_path, monkeypatch):
+    """Two roots of the same content are one snapshot id: each is tracked under its own label, so a
+    module imported from either is inside its root."""
+    first = write_file(tmp_path / "one" / "same.py").parent
+    second = write_file(tmp_path / "two" / "same.py").parent
+    also_loaded(monkeypatch, "same_one", first / "same.py")
+    also_loaded(monkeypatch, "same_two", second / "same.py")
+    inputs = process.snapshot_inputs(roots.data, extra_roots=[first, second])
+    assert [r.name for r in inputs][-2:] == ["code_snapshot.root-1", "code_snapshot.root-2"]
+    assert inputs[-2].path == inputs[-1].path  # one snapshot behind both
+    spec = ArtifactSpec(kind="features", id="f1", inputs=inputs)
+    process.check_imports(spec, roots.data)  # no code_outside:
 
 
 def test_no_main_file_is_no_script_root(roots, proj, monkeypatch):

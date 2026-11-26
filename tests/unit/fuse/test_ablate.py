@@ -1,7 +1,8 @@
 import pytest
 
-from helpers import det_with_runs
+from helpers import det_with_runs, noisy_predictions
 from vcp.core.errors import PlanMismatchError, ValidationFailed
+from vcp.fuse import ablate as ablate_module
 from vcp.fuse.ablate import (
     CANDIDATE_MEASURED,
     SINGLE_MEMBER,
@@ -14,8 +15,11 @@ from vcp.fuse.ablate import (
 from vcp.fuse.build import RUN_BOUND_ELSEWHERE, BuildSpec, build_run
 from vcp.fuse.recipes import load_recipe, recipe_path, save_recipe
 from vcp.fuse.schema import Member, Recipe
+from vcp.measure.ingest import IngestSpec, ingest
+from vcp.measure.judge import JudgeSpec, judge_prereg
 from vcp.measure.ledger import ReadingsLedger
 from vcp.measure.measure import MeasureSpec, measure_run
+from vcp.measure.predictions import write_predictions
 from vcp.measure.prereg import list_preregs, load_prereg, measured_subsets, prereg_time
 from vcp.measure.runs import load_run, run_dir
 from vcp.measure.schema import PreRegistration
@@ -205,3 +209,163 @@ def test_measured_subsets_is_public(roots, tmp_path):
     )
     ledger = ReadingsLedger(paths.measure_dir / "readings.jsonl")
     assert measured_subsets(ledger, pr, "iou=50:95,max_dets=100") == ["valA", "valB"]
+
+
+def _measure(roots, *runs):
+    for run in runs:
+        measure_run(
+            MeasureSpec(
+                run_id=run, metrics=["coco_map"], data_root=roots.data, configs_root=roots.configs
+            )
+        )
+
+
+def _third_member(roots, tmp_path, ds, plan, paths):
+    """A third run, ``third``: another seed of the noisy maker, on both bases."""
+    for subset in ("valA", "valB"):
+        src = tmp_path / f"third-{subset}.jsonl"
+        sub = ds.subset(subset, plan, paths=paths)
+        write_predictions(src, noisy_predictions(sub, ds.card, seed=7))
+        ingest(
+            IngestSpec(
+                run_id="third",
+                dataset="tiny",
+                plan_id="fixed-v1",
+                subset=subset,
+                format="jsonl",
+                src=src,
+                trained_on=["train"],
+                data_root=roots.data,
+                configs_root=roots.configs,
+            )
+        )
+
+
+def _same_bytes(roots, one, two):
+    a, b = load_run(roots.data, one), load_run(roots.data, two)
+    return all(a.predictions[s].sha256 == b.predictions[s].sha256 for s in ("valA", "valB"))
+
+
+def test_the_reduced_recipe_after_a_member_is_dropped_can_be_ablated_and_judged(roots, tmp_path):
+    """The loop the docs give for a member that failed admission: drop it, write the reduced
+    recipe under a new id, ablate again. The reduced recipe has the bytes of a variant the first
+    ablation measured -- as a baseline, so nothing was ever claimed on them."""
+    ds, plan, paths = det_with_runs(roots, tmp_path)
+    _third_member(roots, tmp_path, ds, plan, paths)
+    _recipe(paths, members=(("perfect", 1.0), ("noisy", 0.5), ("third", 0.5)))
+    first = _ablate(roots, preregister=True, metric="coco_map")
+    _measure(roots, *first.runs)
+    _recipe(paths, rid="r2", members=(("perfect", 1.0), ("noisy", 0.5)))
+    res = _ablate(roots, rid="r2", preregister=True, metric="coco_map")
+    assert res.preregs == ["r2-admit-perfect", "r2-admit-noisy"]
+    assert _same_bytes(roots, "fuse-r2", "fuse-r1-minus-third")
+    _measure(roots, *res.runs)
+    j = judge_prereg(
+        JudgeSpec(
+            dataset="tiny",
+            prereg_id="r2-admit-noisy",
+            resamples=30,
+            seed=0,
+            data_root=roots.data,
+            configs_root=roots.configs,
+        )
+    )
+    assert j.verdict != "INVALID" and j.per_subset
+
+
+def test_the_same_recipe_under_a_new_id_cannot_be_claimed_again(roots, tmp_path):
+    ds, plan, paths = det_with_runs(roots, tmp_path)
+    _recipe(paths)
+    _ablate(roots, preregister=True, metric="coco_map")
+    _measure(roots, "fuse-r1")
+    # the candidate already built: refused before anything is written
+    _recipe(paths, rid="r1b")
+    build_run(
+        BuildSpec(dataset="tiny", recipe_id="r1b", data_root=roots.data, configs_root=roots.configs)
+    )
+    assert _same_bytes(roots, "fuse-r1b", "fuse-r1")
+    with pytest.raises(ValidationFailed, match="^already_measured: ") as ei:
+        _ablate(roots, rid="r1b", preregister=True, metric="coco_map")
+    assert "valA (as fuse-r1)" in str(ei.value) and ei.value.fields == {"run": "fuse-r1b"}
+    assert "--bases" in str(ei.value)  # the bases not listed can still be claimed
+    assert not recipe_path(paths, "r1b-minus-perfect").exists()
+    # the candidate built by this very command: its bytes exist only after the builds, so the
+    # variants are written, but no claim is
+    _recipe(paths, rid="r1c")
+    with pytest.raises(ValidationFailed, match="^already_measured: "):
+        _ablate(roots, rid="r1c", preregister=True, metric="coco_map")
+    assert recipe_path(paths, "r1c-minus-perfect").exists()
+    assert list_preregs(paths) == ["r1-admit-noisy", "r1-admit-perfect"]
+
+
+def _change_noisy(roots, tmp_path, ds, plan, paths, subset="valA"):
+    """Re-ingest member ``noisy`` on one subset with other predictions."""
+    src = tmp_path / f"noisy-changed-{subset}.jsonl"
+    sub = ds.subset(subset, plan, paths=paths)
+    write_predictions(src, noisy_predictions(sub, ds.card, seed=99, flip=0.6))
+    ingest(
+        IngestSpec(
+            run_id="noisy",
+            dataset="tiny",
+            plan_id="fixed-v1",
+            subset=subset,
+            format="jsonl",
+            src=src,
+            replace=True,
+            data_root=roots.data,
+            configs_root=roots.configs,
+        )
+    )
+
+
+def test_ablate_with_replace_asks_about_the_bytes_it_builds_not_the_ones_it_replaces(
+    roots, tmp_path
+):
+    """The run of the second recipe was built before a member changed; rebuilt, it holds bytes
+    nobody measured. Asking before the build would refuse it for the bytes it is about to lose."""
+    ds, plan, paths = det_with_runs(roots, tmp_path)
+    _recipe(paths)
+    first = _ablate(roots, preregister=True, metric="coco_map")
+    _measure(roots, *first.runs)
+    _recipe(paths, rid="r2")
+    build_run(
+        BuildSpec(dataset="tiny", recipe_id="r2", data_root=roots.data, configs_root=roots.configs)
+    )
+    assert _same_bytes(roots, "fuse-r2", "fuse-r1")
+    for subset in ("valA", "valB"):
+        _change_noisy(roots, tmp_path, ds, plan, paths, subset)
+    res = _ablate(roots, rid="r2", replace=True, preregister=True, metric="coco_map")
+    assert res.preregs == ["r2-admit-perfect", "r2-admit-noisy"]
+    assert not _same_bytes(roots, "fuse-r2", "fuse-r1")
+
+
+def test_a_failure_after_a_build_still_names_the_claims_whose_predictions_it_replaced(
+    roots, tmp_path, monkeypatch
+):
+    """A failed command prints no lines, so the VERDICT of the failure has to carry them."""
+    ds, plan, paths = det_with_runs(roots, tmp_path)
+    _recipe(paths)
+    first = _ablate(roots, preregister=True, metric="coco_map")
+    _measure(roots, *first.runs)
+    _change_noisy(roots, tmp_path, ds, plan, paths)
+    real = ablate_module.build_run
+
+    def only_the_full_recipe_builds(spec):
+        if spec.recipe_id != "r1":
+            raise ValidationFailed("boom")
+        return real(spec)
+
+    monkeypatch.setattr(ablate_module, "build_run", only_the_full_recipe_builds)
+    with pytest.raises(ValidationFailed, match="boom") as ei:
+        _ablate(roots, replace=True)
+    assert ei.value.fields == {"prediction_replaced": "r1-admit-noisy,r1-admit-perfect"}
+
+
+def test_ablate_refuses_more_min_bases_than_bases_before_writing(roots, tmp_path):
+    ds, plan, paths = det_with_runs(roots, tmp_path)
+    _recipe(paths)
+    with pytest.raises(ValidationFailed, match="--min-bases 2 is larger"):
+        _ablate(roots, preregister=True, metric="coco_map", bases=["valA"])
+    assert not recipe_path(paths, "r1-minus-perfect").exists() and list_preregs(paths) == []
+    res = _ablate(roots, preregister=True, metric="coco_map", bases=["valA"], min_bases=1)
+    assert load_prereg(paths, res.preregs[0]).subsets == ["valA"]

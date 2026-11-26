@@ -11,8 +11,9 @@ Three ways of reaching a PASS without earning it are refused as well:
 
 - the candidate's predictions were measured under ANOTHER run id before the candidate's own
   first reading of those bytes (the same bytes ingested again under a fresh id, whether the
-  peek came before or after the claim): INVALID ``measured_as_another_run``. A fused candidate
-  is exempt: it is built from a recipe, not re-ingested;
+  peek came before or after the claim): INVALID ``measured_as_another_run``. For a fused
+  candidate, built from a recipe rather than re-ingested, only a reading that answered a
+  claim naming that other run as its candidate counts;
 - after the claim became binding, either run's predictions on a claimed subset were replaced
   by other bytes, and the replaced bytes had a reading: INVALID ``prediction_replaced`` (the
   moment comes from ``history.jsonl``, so a replacement made before the claim only needs a
@@ -28,7 +29,7 @@ plan that does not match, a metric no registry knows -- is an error.
 from __future__ import annotations
 
 import math
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -48,7 +49,7 @@ from vcp.measure.ledger import (
 from vcp.measure.measure import load_context
 from vcp.measure.metrics import Metric, effective_params, get_metric, params_key
 from vcp.measure.predictions import predictions_by_id, read_predictions
-from vcp.measure.prereg import load_prereg, prereg_time
+from vcp.measure.prereg import claimed_cells, load_prereg, prereg_time
 from vcp.measure.provenance import ProvenanceInfo, provenance
 from vcp.measure.runs import (
     is_recorded_fusion,
@@ -360,7 +361,7 @@ def _measured_as_another_run(
     pr: PreRegistration,
     pk: str,
     pairs: dict[str, tuple[Reading, Reading]],
-    data_root: Path,
+    paths: DatasetPaths,
 ) -> list[str]:
     """Claimed subsets whose candidate bytes another run id was measured on BEFORE the
     candidate's own first reading of those bytes (ruling 2, bounded per Task 10 ruling A).
@@ -371,13 +372,16 @@ def _measured_as_another_run(
     claim was written is still an answer seen before the candidate was measured, while a twin
     measured after the candidate saw nothing the candidate had not already committed to.
 
-    A fused candidate is exempt (ruling B): it is built from a recipe, and a reduced recipe
-    after a failed admission has exactly the bytes of the variant an earlier ablation built.
+    For a fused candidate a twin's reading counts only when it answered a claim (ruling B,
+    narrowed 2026-11-25): the twin is the candidate of a registered claim on this metric, these
+    params and that subset (``claimed_cells``). A fused run is built from a recipe, and a
+    reduced recipe after a failed admission has exactly the bytes of the variant an earlier
+    ablation built -- a baseline, never claimed on. The same recipe claimed again under a new
+    id has a twin that was. That claim must have been binding by the time the candidate was
+    first measured, so one written afterwards cannot reach back into a judgement already made.
+    The claims are read only when there is a twin to ask about.
     """
-    card_path = run_dir(data_root, pr.candidate_run) / "run.yaml"
-    if card_path.is_file() and is_recorded_fusion(data_root, load_run(data_root, pr.candidate_run)):
-        return []
-    found: set[str] = set()
+    twins: list[tuple[str, str, str]] = []  # subset, other run, the candidate's first reading
     for subset, (_, b) in pairs.items():
         own = [
             r.ts
@@ -387,15 +391,30 @@ def _measured_as_another_run(
             and r.prediction_sha == b.prediction_sha
         ]
         first = min(own)  # b itself is one of them
-        found.update(
-            f"{subset} as {r.run_id}"
+        twins += [
+            (subset, r.run_id, first)
             for r in rows
             if r.run_id != pr.candidate_run
             and _same_cell(r, subset, pr.metric, pk)
             and r.prediction_sha == b.prediction_sha
             and r.ts < first
-        )
-    return sorted(found)
+        ]
+    if twins and _is_recorded_fusion(paths.data_root, pr.candidate_run):
+        claimed = claimed_cells(paths, pr.metric, pk)
+        twins = [t for t in twins if claimed.get((t[1], t[0]), t[2]) < t[2]]
+    return sorted({f"{subset} as {run}" for subset, run, _ in twins})
+
+
+def _is_recorded_fusion(data_root: Path, run_id: str) -> bool:
+    return (run_dir(data_root, run_id) / "run.yaml").is_file() and is_recorded_fusion(
+        data_root, load_run(data_root, run_id)
+    )
+
+
+def replaced_field(cells: Mapping[str, Sequence[str]]) -> str:
+    """The value of a VERDICT's ``prediction_replaced=``: the claims that had readings on the
+    replaced predictions, over every ``<run>/<subset>`` of ``cells``, comma-joined."""
+    return ",".join(sorted({claim for found in cells.values() for claim in found}))
 
 
 def measured_shas(
@@ -543,7 +562,7 @@ def judge_prereg(spec: JudgeSpec) -> Judgement:
     # regardless of its prediction sha, before the claim is ever written down).
     # The INVALID kinds go in precedence order; the first that applies is the one recorded,
     # and it wins over a missing reading's FAIL.
-    elsewhere = _measured_as_another_run(rows, pr, pk, pairs, root)
+    elsewhere = _measured_as_another_run(rows, pr, pk, pairs, paths)
     replaced = _replaced_after_measuring(root, rows, pr, pk, logged_at)
     if contaminated:
         verdict = "INVALID"

@@ -37,11 +37,14 @@ from vcp.measure.measure import MeasureSpec, measure_run
 from vcp.measure.metrics import METRICS, params_key, register_metric
 from vcp.measure.predictions import write_predictions
 from vcp.measure.prereg import (
+    claim_params_key,
+    claimed_cells,
     create_prereg,
     list_preregs,
     load_prereg,
     measured_elsewhere,
     prereg_time,
+    registered_claims,
 )
 from vcp.measure.provenance import attach_receipts
 from vcp.measure.runs import load_run, replacements, save_run
@@ -224,7 +227,8 @@ def test_create_prereg_refuses_measured_candidate(roots, tmp_path):
         create_prereg(paths, _pr(prereg_id="p002"), _ledger(paths))
     assert "['valA']" in str(seen.value)  # only the claimed subset that was already measured
     # a claim on a subset the candidate has NOT been measured on is still open to be made
-    create_prereg(paths, _pr(prereg_id="p003", subsets=["valB"]), _ledger(paths))
+    only_b = _pr(prereg_id="p003", subsets=["valB"], min_bases=1)
+    create_prereg(paths, only_b, _ledger(paths))
     assert list_preregs(paths) == ["p001", "p003"]
     assert prereg_time(paths, "nope") is None
 
@@ -712,7 +716,7 @@ def test_judge_needs_unseal_and_reason_for_a_sealed_subset(roots, tmp_path):
 
 
 def _ingest(roots, run_id, subset, src, *, replace=False):
-    ingest(
+    return ingest(
         IngestSpec(
             run_id=run_id,
             dataset="tiny",
@@ -728,12 +732,12 @@ def _ingest(roots, run_id, subset, src, *, replace=False):
     )
 
 
-def _replace(roots, tmp_path, ds, plan, paths, run_id, subset):
+def _replace(roots, tmp_path, ds, plan, paths, run_id, subset, *, seed=99):
     """``ingest --replace`` with content no run has: another seed of the noisy maker."""
     sub = ds.subset(subset, plan, paths=paths)
-    src = tmp_path / f"{run_id}-{subset}-replacement.jsonl"
-    write_predictions(src, noisy_predictions(sub, ds.card, seed=99))
-    _ingest(roots, run_id, subset, src, replace=True)
+    src = tmp_path / f"{run_id}-{subset}-replacement-{seed}.jsonl"
+    write_predictions(src, noisy_predictions(sub, ds.card, seed=seed))
+    return _ingest(roots, run_id, subset, src, replace=True)
 
 
 def _twin(roots, tmp_path, ds, plan, paths, src_run, new_run):
@@ -765,9 +769,8 @@ def test_a_plain_run_declaring_the_fuse_framework_is_not_exempt(roots, tmp_path)
     ds, plan, paths = det_with_runs(roots, tmp_path, n=40)
     _measure(roots, "perfect")
     # judge time: the claim names a run that does not exist yet
-    create_prereg(
-        paths, _pr(prereg_id="late", candidate_run="fake2", subsets=["valA"]), _ledger(paths)
-    )
+    late = _pr(prereg_id="late", candidate_run="fake2", subsets=["valA"], min_bases=1)
+    create_prereg(paths, late, _ledger(paths))
     _measure(roots, "noisy")
     sub = ds.subset("valA", plan, paths=paths)
     src = tmp_path / "fake-valA.jsonl"
@@ -918,18 +921,30 @@ def test_replacing_a_measured_file_with_the_same_bytes_changes_nothing(roots, tm
     sub = ds.subset("valA", plan, paths=paths)
     src = tmp_path / "noisy-valA-same.jsonl"
     write_predictions(src, noisy_predictions(sub, ds.card))  # what det_with_runs ingested
-    _ingest(roots, "noisy", "valA", src, replace=True)
+    same = _ingest(roots, "noisy", "valA", src, replace=True)
+    assert same.replaced and same.replaced_claims == []  # nothing a claim rests on went away
     assert load_run(roots.data, "noisy").predictions["valA"].sha256 == before
     assert [(s, old) for s, _, old in replacements(roots.data, "noisy")] == [("valA", before)]
     j = _judge(roots)
     assert j.verdict != "INVALID" and j.per_subset
 
 
-def test_a_fused_candidate_with_the_bytes_of_a_measured_fusion_may_be_claimed(roots, tmp_path):
-    """Ruling B: a fused run is built from a recipe, not re-ingested; the reduced recipe after
-    a failed admission has the same bytes as the variant an earlier ablation built."""
+def _build(roots, recipe_id):
+    return build_run(
+        BuildSpec(
+            dataset="tiny",
+            recipe_id=recipe_id,
+            subsets=["valA", "valB"],
+            data_root=roots.data,
+            configs_root=roots.configs,
+        )
+    )
+
+
+def _same_recipe_twice(roots, tmp_path, *, build=("r1", "r2")):
+    """Recipes r1 and r2 with identical content; the runs of those named in ``build`` exist."""
     _, _, paths = det_with_runs(roots, tmp_path, n=40)
-    for rid in ("r1", "r2"):  # identical content under two recipe ids
+    for rid in ("r1", "r2"):
         save_recipe(
             paths,
             Recipe(
@@ -942,26 +957,163 @@ def test_a_fused_candidate_with_the_bytes_of_a_measured_fusion_may_be_claimed(ro
                 created_at=CREATED_AT,
             ),
         )
-    for rid in ("r1", "r2"):
-        build_run(
-            BuildSpec(
-                dataset="tiny",
-                recipe_id=rid,
-                subsets=["valA", "valB"],
-                data_root=roots.data,
-                configs_root=roots.configs,
-            )
-        )
+    for rid in build:
+        _build(roots, rid)
+    return paths
+
+
+def _assert_same_fused_bytes(roots):
     one, two = load_run(roots.data, "fuse-r1"), load_run(roots.data, "fuse-r2")
     assert all(one.predictions[s].sha256 == two.predictions[s].sha256 for s in ("valA", "valB"))
+
+
+def test_a_fused_candidate_with_the_bytes_of_a_measured_fusion_may_be_claimed(roots, tmp_path):
+    """A fused run is built from a recipe, not re-ingested; the reduced recipe after a failed
+    admission has the same bytes as the variant an earlier ablation built. That variant was a
+    baseline, never a candidate, so nothing was claimed on those bytes before."""
+    paths = _same_recipe_twice(roots, tmp_path)
+    _assert_same_fused_bytes(roots)
     _measure(roots, "perfect")
     _measure(roots, "fuse-r1")
     pr = _pr(candidate_run="fuse-r2")
-    assert measured_elsewhere(_ledger(paths), pr, params_key(COCO_PARAMS), roots.data) == []
+    assert measured_elsewhere(_ledger(paths), pr, params_key(COCO_PARAMS), paths) == []
     create_prereg(paths, pr, _ledger(paths))
     _measure(roots, "fuse-r2")
     j = _judge(roots)
     assert j.per_subset and not any(r.startswith("measured_as_another_run") for r in j.reasons)
+
+
+def test_a_recipe_that_was_a_candidate_cannot_be_claimed_again_under_a_new_id(roots, tmp_path):
+    paths = _same_recipe_twice(roots, tmp_path)
+    _assert_same_fused_bytes(roots)
+    _measure(roots, "perfect")
+    create_prereg(paths, _pr(prereg_id="first", candidate_run="fuse-r1"), _ledger(paths))
+    _measure(roots, "fuse-r1")
+    with pytest.raises(ValidationFailed, match="^already_measured: ") as seen:
+        create_prereg(paths, _pr(prereg_id="again", candidate_run="fuse-r2"), _ledger(paths))
+    assert "valA (as fuse-r1)" in str(seen.value) and "valB (as fuse-r1)" in str(seen.value)
+    assert list_preregs(paths) == ["first"]
+
+
+def test_a_second_claim_on_one_recipe_is_invalid_when_its_run_is_built_afterwards(roots, tmp_path):
+    """The claim-time check has nothing to compare while the second run does not exist."""
+    paths = _same_recipe_twice(roots, tmp_path, build=("r1",))
+    _measure(roots, "perfect")
+    create_prereg(paths, _pr(prereg_id="first", candidate_run="fuse-r1"), _ledger(paths))
+    create_prereg(paths, _pr(prereg_id="again", candidate_run="fuse-r2"), _ledger(paths))
+    _measure(roots, "fuse-r1")
+    _build(roots, "r2")
+    _assert_same_fused_bytes(roots)
+    _measure(roots, "fuse-r2")
+    j = _judge(roots, "again")
+    assert j.verdict == "INVALID" and j.per_subset == {}
+    assert j.reasons == [
+        "measured_as_another_run: valA as fuse-r1",
+        "measured_as_another_run: valB as fuse-r1",
+    ]
+    first = _judge(roots, "first")  # the run measured first saw nothing it had not committed to
+    assert first.verdict != "INVALID" and first.per_subset
+
+
+def test_a_claim_written_later_for_the_measured_twin_does_not_reach_back(roots, tmp_path):
+    """Whether the twin was a candidate is asked as of the candidate's own first reading: a
+    claim that names the twin afterwards cannot turn a judgement already made into INVALID."""
+    paths = _same_recipe_twice(roots, tmp_path)
+    _measure(roots, "perfect")
+    _measure(roots, "fuse-r1")
+    create_prereg(paths, _pr(candidate_run="fuse-r2"), _ledger(paths))
+    _measure(roots, "fuse-r2")
+    assert _judge(roots).verdict != "INVALID"
+    time.sleep(0.01)  # the late claim must be stamped strictly after fuse-r2's reading
+    _hand_write(paths, _pr(prereg_id="late", candidate_run="fuse-r1"))
+    again = _judge(roots)
+    assert again.verdict != "INVALID" and again.per_subset
+
+
+def test_registered_claims_are_the_logged_ones_and_the_cells_they_claim(roots, tmp_path):
+    _, _, paths = det_with_runs(roots, tmp_path, n=40)
+    pk = params_key(COCO_PARAMS)
+    assert registered_claims(paths) == [] and claimed_cells(paths, "coco_map", pk) == {}
+    create_prereg(paths, _pr(prereg_id="p1", candidate_run="noisy"), _ledger(paths))
+    first = prereg_time(paths, "p1")
+    time.sleep(0.01)
+    create_prereg(paths, _pr(prereg_id="p2", candidate_run="noisy"), _ledger(paths))
+    only_a = _pr(prereg_id="p3", candidate_run="other", subsets=["valA"], min_bases=1)
+    create_prereg(paths, only_a, _ledger(paths))
+    orphan = paths.prereg_dir / "never-logged.yaml"  # a yaml with no log row is not a claim
+    orphan.write_bytes((paths.prereg_dir / "p1.yaml").read_bytes())
+    assert [(pr.prereg_id, ts) for pr, ts in registered_claims(paths)] == [
+        ("p1", first),
+        ("p2", prereg_time(paths, "p2")),
+        ("p3", prereg_time(paths, "p3")),
+    ]
+    assert claimed_cells(paths, "coco_map", pk) == {
+        ("noisy", "valA"): first,  # the earliest claim that names the run there
+        ("noisy", "valB"): first,
+        ("other", "valA"): prereg_time(paths, "p3"),
+    }
+    assert claimed_cells(paths, "coco_map", "iou=50,max_dets=100") == {}  # other params
+    assert claimed_cells(paths, "accuracy", pk) == {}  # another metric
+
+
+def test_a_registered_claim_that_is_gone_or_edited_fails_the_rules_that_read_it(roots, tmp_path):
+    """Skipping it would let anyone switch a rule off by deleting or rewriting the claim."""
+    _, _, paths = det_with_runs(roots, tmp_path, n=40)
+    create_prereg(paths, _pr(prereg_id="p1"), _ledger(paths))
+    path = paths.prereg_dir / "p1.yaml"
+    kept = path.read_bytes()
+    path.write_bytes(kept.replace(b"candidate_run: noisy", b"candidate_run: nobody"))
+    with pytest.raises(IntegrityError, match="^mismatch: .*'p1'") as edited:
+        registered_claims(paths)
+    assert edited.value.fields == {"prereg": "p1"}
+    path.unlink()
+    with pytest.raises(ValidationFailed, match="^not_found: .*'p1'.*yaml is gone") as gone:
+        registered_claims(paths)
+    assert gone.value.fields == {"prereg": "p1"}
+    path.write_bytes(kept)
+    assert [pr.prereg_id for pr, _ in registered_claims(paths)] == ["p1"]
+
+
+def test_the_same_recipe_may_be_claimed_under_a_new_id_in_a_cell_nobody_claimed(roots, tmp_path):
+    """`fuse ablate` names its claims after the recipe, so claims on other params (or another
+    metric, or other bases) need a second recipe id. The first run was a candidate, but not in
+    those cells: its readings there answered no claim, and both sets were written first."""
+    paths = _same_recipe_twice(roots, tmp_path)
+    loose = {"iou": "50"}
+    only_a = {"subsets": ["valA"], "min_bases": 1}
+    create_prereg(paths, _pr(prereg_id="first", candidate_run="fuse-r1", **only_a), _ledger(paths))
+    other_params = _pr(prereg_id="other-params", candidate_run="fuse-r2", params=loose)
+    create_prereg(paths, other_params, _ledger(paths))
+    other_base = _pr(prereg_id="other-base", candidate_run="fuse-r2", subsets=["valB"], min_bases=1)
+    create_prereg(paths, other_base, _ledger(paths))
+    for run in ("perfect", "fuse-r1"):  # the first run is measured in every cell, as measure does
+        _measure(roots, run)
+        _measure(roots, run, params=loose)
+    # the cell the first run was claimed in is the only one closed to its twin
+    asked = _pr(candidate_run="fuse-r2")
+    assert measured_elsewhere(_ledger(paths), asked, params_key(COCO_PARAMS), paths) == [
+        "valA (as fuse-r1)"
+    ]
+    _measure(roots, "fuse-r2")
+    _measure(roots, "fuse-r2", params=loose)
+    for pid in ("other-params", "other-base"):
+        j = _judge(roots, pid)
+        assert j.verdict != "INVALID" and j.per_subset, pid
+
+
+def test_judging_a_fused_candidate_without_a_twin_does_not_read_the_other_claims(roots, tmp_path):
+    """One unreadable claim must not stop the judge of a claim it has nothing to do with."""
+    paths = _same_recipe_twice(roots, tmp_path, build=("r1",))
+    create_prereg(paths, _pr(candidate_run="fuse-r1"), _ledger(paths))
+    create_prereg(paths, _pr(prereg_id="unrelated", candidate_run="elsewhere"), _ledger(paths))
+    broken = paths.prereg_dir / "unrelated.yaml"
+    broken.write_bytes(broken.read_bytes() + b"\n")
+    with pytest.raises(IntegrityError):
+        registered_claims(paths)
+    _measure(roots, "perfect")
+    _measure(roots, "fuse-r1")
+    j = _judge(roots)
+    assert j.verdict != "INVALID" and j.per_subset
 
 
 def test_a_second_judgement_cannot_change_the_bootstrap(roots, tmp_path):
@@ -1032,3 +1184,64 @@ def test_a_train_receipt_grades_the_judgement(roots, tmp_path):
     j = _judge(roots)
     assert j.verdict in ("PASS", "FAIL") and j.provenance == "receipt"
     assert not any(r.startswith("contaminated") for r in j.reasons)
+
+
+def test_replacing_a_measured_file_a_claim_names_is_reported_at_once(roots, tmp_path):
+    """The moment to say so is the replacement: the old file can still be put back then."""
+    ds, plan, paths = det_with_runs(roots, tmp_path, n=40)
+    create_prereg(paths, _pr(), _ledger(paths))
+    create_prereg(paths, _pr(prereg_id="only-b", subsets=["valB"], min_bases=1), _ledger(paths))
+    # claimed, never measured: a correction, nothing is lost
+    assert _replace(roots, tmp_path, ds, plan, paths, "noisy", "valB").replaced_claims == []
+    _measure(roots, "perfect")
+    _measure(roots, "noisy")
+    time.sleep(0.01)  # the replacements must be stamped strictly after the readings
+    judged = load_run(roots.data, "noisy").predictions["valA"].sha256
+    candidate = _replace(roots, tmp_path, ds, plan, paths, "noisy", "valA")
+    assert candidate.replaced and candidate.replaced_claims == ["p001"]  # only-b is about valB
+    baseline = _replace(roots, tmp_path, ds, plan, paths, "perfect", "valB", seed=98)
+    assert baseline.replaced_claims == ["only-b", "p001"]  # a baseline's measured file counts too
+    # what was reported is what the judge records
+    assert _judge(roots).reasons == [
+        "prediction_replaced: noisy/valA",
+        "prediction_replaced: perfect/valB",
+    ]
+    assert _judge(roots, "only-b").reasons == ["prediction_replaced: perfect/valB"]
+    # putting the judged file back takes nothing measured away: the new one never was
+    sub = ds.subset("valA", plan, paths=paths)
+    src = tmp_path / "noisy-valA-back.jsonl"
+    write_predictions(src, noisy_predictions(sub, ds.card))
+    back = _ingest(roots, "noisy", "valA", src, replace=True)
+    assert back.sha256 == judged and back.replaced_claims == []
+
+
+def test_a_replaced_file_no_claim_names_is_not_reported(roots, tmp_path):
+    ds, plan, paths = det_with_runs(roots, tmp_path, n=40)
+    _measure(roots, "noisy")
+    assert _replace(roots, tmp_path, ds, plan, paths, "noisy", "valA").replaced_claims == []
+    # a claim on another metric names the run, but no reading of that metric rests on the file
+    _hand_write(paths, _pr(prereg_id="other-metric", metric="accuracy", subsets=["valB"]))
+    assert _replace(roots, tmp_path, ds, plan, paths, "noisy", "valB").replaced_claims == []
+
+
+def test_a_claim_on_a_metric_this_command_does_not_know_is_read_as_written(roots, tmp_path):
+    """`eval ingest` may run without the plugin a claim's metric came from: the claim's params
+    are taken as the yaml holds them instead of failing a command that only replaces a file."""
+    ds, plan, paths = det_with_runs(roots, tmp_path, n=40)
+    _hand_write(paths, _pr(prereg_id="plugin-claim", metric="not_registered_here", params={}))
+    assert claim_params_key(_pr(metric="not_registered_here", params={"k": "1"})) == "k=1"
+    assert claim_params_key(_pr(params={})) == params_key(COCO_PARAMS)  # normalised when known
+    _measure(roots, "noisy")
+    assert _replace(roots, tmp_path, ds, plan, paths, "noisy", "valA").replaced_claims == []
+
+
+def test_a_claim_that_asks_for_more_bases_than_it_names_is_refused(roots, tmp_path):
+    """It could only ever FAIL, and once its candidate is measured no other claim can be
+    written for those predictions."""
+    _, _, paths = det_with_runs(roots, tmp_path, n=40)
+    with pytest.raises(ValidationFailed, match="could never pass") as seen:
+        create_prereg(paths, _pr(subsets=["valB"]), _ledger(paths))  # min_bases defaults to 2
+    assert "min_bases 2" in str(seen.value) and "['valB']" in str(seen.value)
+    assert list_preregs(paths) == []
+    create_prereg(paths, _pr(subsets=["valB"], min_bases=1), _ledger(paths))
+    assert list_preregs(paths) == ["p001"]

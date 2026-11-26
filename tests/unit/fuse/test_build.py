@@ -30,9 +30,12 @@ from vcp.fuse.fusers import FUSERS, register_fuser
 from vcp.fuse.recipes import recipe_sha, save_recipe
 from vcp.fuse.schema import Member, Recipe
 from vcp.measure.ingest import IngestSpec, ingest
+from vcp.measure.ledger import READINGS_LEDGER, ReadingsLedger
+from vcp.measure.measure import MeasureSpec, measure_run
 from vcp.measure.predictions import read_predictions, write_predictions
+from vcp.measure.prereg import create_prereg
 from vcp.measure.runs import load_run, run_dir
-from vcp.measure.schema import Prediction
+from vcp.measure.schema import Prediction, PreRegistration
 
 STAMP = "2026-09-05T00:00:00.000Z"
 
@@ -502,3 +505,54 @@ def test_build_replace_accepts_a_run_fused_under_the_other_name(roots, tmp_path)
     fuse_under_the_other_name(run_dir(roots.data, "fuse-r1") / "run.yaml")
     res = _build(roots, replace=True)
     assert res.built + res.cached == 2
+
+
+def test_replacing_a_measured_fused_file_a_claim_names_is_reported(roots, tmp_path):
+    """`--replace` after a member changed takes away the bytes a claim was measured on; the
+    build says which claims, while the member's old file can still be put back."""
+    ds, plan, paths = det_with_runs(roots, tmp_path)
+    _recipe(paths)
+    assert _build(roots).replaced_claims == {}
+    create_prereg(
+        paths,
+        PreRegistration(
+            prereg_id="p-fused",
+            claim="fusing beats the best member",
+            component="fusion",
+            component_class="model",
+            baseline_run="perfect",
+            candidate_run="fuse-r1",
+            metric="coco_map",
+            subsets=["valA", "valB"],
+            created_at=STAMP,
+        ),
+        ReadingsLedger(paths.measure_dir / READINGS_LEDGER),
+    )
+    for run in ("perfect", "fuse-r1"):
+        measure_run(
+            MeasureSpec(
+                run_id=run,
+                metrics=["coco_map"],
+                subsets=["valA", "valB"],
+                data_root=roots.data,
+                configs_root=roots.configs,
+            )
+        )
+    src = tmp_path / "noisy2-valA.jsonl"
+    write_predictions(src, noisy_predictions(ds.subset("valA", plan), ds.card, seed=99, flip=0.6))
+    ingest(
+        IngestSpec(
+            run_id="noisy",
+            dataset="tiny",
+            plan_id="fixed-v1",
+            subset="valA",
+            format="jsonl",
+            src=src,
+            replace=True,
+            data_root=roots.data,
+            configs_root=roots.configs,
+        )
+    )
+    res = _build(roots, replace=True)
+    assert res.built == 1 and res.replaced_claims == {"valA": ["p-fused"]}
+    assert _build(roots, replace=True).replaced_claims == {}  # cached: nothing replaced

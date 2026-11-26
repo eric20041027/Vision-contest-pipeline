@@ -112,7 +112,7 @@ W2 合併之後，兩份 README 有五處要跟著改：
 - 「How it works」表格的 ABORT 列：封存子集的拒絕改成 FAIL，刪掉「A few refusals end here too」那一句。
 - Status 一節的承諾：補上「minor 版本可以新增擋捷徑的拒絕，每種各帶新的 `reason=` 字」。
 - `next` 的輸出多了 `held:` 的行與 `held=N` 欄位，判決全部 FAIL 之後第 4 關是 `not_yet`（以前是 `ok`）。README 引用的 `next` 輸出（quickstart 第 15 步是 PASS 的情況）不受影響，但 0.80 的 FAIL 那一版若有引用第 4 關要重跑；W7 後記裡「FAIL 之後顯示 `admission ok`」那一項已在這條分支修掉。
-- 「recorded, not refused」那句話要照實際行為重寫：換 run id 重新 ingest、換掉量過的預測檔、換 seed 重判現在都被拒絕；失敗的候選當 baseline 只在同一個 run id 上被拒絕，開放待辦列的兩條繞道還在，README 要照這個說法寫 baseline 這一關；有融合紀錄的融合候選不適用「換 run id」的規則，同一個配方換個新 id 仍然只是被記錄、不被拒絕。
+- 「recorded, not refused」那句話要照實際行為重寫：換 run id 重新 ingest、換掉量過的預測檔、換 seed 重判現在都被拒絕；失敗的候選當 baseline 在同一個 run id 上被拒絕（`failed_candidate:`），量過主張的子集卻沒判的候選也被拒絕（`unjudged_candidate:`）；還開著的繞道列在開放待辦（把同一份預測換個 run id 再當 baseline 等），README 要照這個說法寫 baseline 這一關。融合候選用同一個配方換個新 id、在同一個指標與子集上重新主張現在會被拒絕；位元組先前只在基準底下量過（例如 ablation 的變體）或在別的指標、子集底下量過時照常能主張。換掉量過而且有主張點名的預測檔時，換檔的那個命令當下就 WARN。
 
 ### 執行結果
 
@@ -206,24 +206,68 @@ W2 執行完之後，使用者點名先修開放待辦裡「rc1 前必修」的�
 
 ### 使用者對四個待定事項的裁決（2026-11-25）
 
-W2 執行完時留下四件事等使用者決定。使用者四題都選了建議的選項。四項都還沒實作，都排在 rc1 之前。
+W2 執行完時留下四件事等使用者決定。使用者四題都選了建議的選項。四項在 2026-11-26 實作完，見下面「四項的實作」。
 
 1. 擋住換檔的代價：接受，規則不變。另外加一個警告：`eval ingest --replace` 與 `fuse build --replace` 換掉的是量過、而且有主張點名的預測檔時，當下就 WARN。理由：那時還來得及把檔放回去，等到判決或 stage 被拒絕才知道就晚了。代價：把 WARN 當失敗的腳本會停下來。沒選的：不改程式、只寫文件；加一個有紀錄的豁免（等於把 2026-11-24 關掉的路重新打開一半）。
 2. 融合的豁免：rc1 前收窄。相同的位元組先前只在「從沒當過候選的 run」底下量過時才豁免。`fuse ablate` 的變體是成員準入主張的基準（`fuse/ablate.py` 的 `baseline_run`），不是候選，所以「移除失敗成員 → 新配方 id → 再 ablate」照常可用。同一個配方換個 id 重新主張會被拒絕，沿用既有的字（預登記時 `already_measured:`，判決時 `measured_as_another_run`）。沒選的：rc1 不動、1.x 再收窄；永遠不收窄。
 3. `not_found:` 前綴：rc1 前補 FAIL 類的 21 處。`data/split.py:134` 屬於 ABORT 類別，不補，免得同一個字出現在兩種 exit code。實作時先確認 `src/vcp/code/snapshot.py` 把 `not_found:` 開頭的 `ValidationFailed` 當成寫不成的那個判斷，不會被新補的訊息誤觸。沒選的：22 處全補；留到 1.x。
 4. 繞過 `failed_candidate:` 的路：rc1 前只關「預登記、量測之後一直不判，直接當 baseline stage」這一條。主張點名的候選在主張子集上量過、卻沒有判決時，`submit stage --kind baseline` FAIL，用新的 reason 字。代價：主張還沒判的 run 要先判，或改用 `--kind probe`。其餘三條維持開放，寫成已知限制：換 run id 再當 baseline；只有一個成員的融合配方；成員主張有 PASS 也有 FAIL 的融合 run 當 baseline。沒選的：再關「換 run id」那一條；四條全關；rc1 前都不關。
 
-實作時還要定的（使用者沒有裁決，做的人記成裁決）：
+### 四項的實作（2026-11-26）
 
-- 第 4 項的新 reason 字叫什麼。
-- 第 4 項在 `submit final` 要不要同樣處理。W2 的裁決 5 讓失敗的候選在 `final` 也不排名，兩處不一致時 `final` 會排一個 `stage` 不收的 run。
-- 第 1 項的 WARN 在 VERDICT 上用哪個欄位表示，以及「有主張點名」算不算只當基準的 run。
+使用者說「現在實作」。四項都做在這條分支（`fix/pre-1.0-contract`）。
 
-四項做完之後要跟著改的地方：
+改了什麼：
 
-- `docs/reference/cli.md`、`CLAUDE.md` 與 `AGENTS.md` 裡「有融合紀錄的融合 run 不適用」的說法，以及 stage 的拒絕清單。
-- 上面「W7 要接手的事」最後一項：繞過 `failed_candidate:` 的路剩「換 run id」一條；融合候選同一個配方換 id 重新主張改成被拒絕。
-- 下面「給 W9 的變更清單」：新的 reason 字、兩個 `--replace` 的 WARN、21 處前綴、融合豁免的收窄。
+- 第 3 項：21 處 FAIL 類的「… not found」訊息開頭加上 `not_found:`。`data/split.py` 的 `plan not found`（ABORT 類）沒動。新測試 `tests/unit/test_not_found_prefix.py` 直接讀原始碼：`ValidationFailed` 的訊息裡有「not found」、開頭卻不是 `not_found:` 就失敗，之後新增的訊息漏不掉。`code/snapshot.py` 依 `not_found:` 開頭做判斷的兩處，包住的只有 `ArtifactWriter` 與產物 store 的呼叫，這 21 處都不在裡面。
+- 第 2 項：融合候選的「同一份預測在別的 run id 底下量過」，改成只在那筆讀數回答過一份主張時才算（見裁決 6）。預登記（`measured_elsewhere`）與判決（`_measured_as_another_run`）兩處都改了。
+- 第 4 項：`submit stage --kind baseline` 多一個拒絕 `unjudged_candidate:`，`submit final` 的表多一個 `why=unjudged_candidate`。
+- 第 1 項：`eval ingest --replace`、`fuse build --replace`、`fuse ablate --replace` 換掉量過而且有主張點名的檔時，狀態是 WARN，VERDICT 多 `prediction_replaced=<主張 id>`，每個 `<run>/<subset>` 多印一行，`--json` 的 result 多 `replaced_claims`。
+- 三項共用的讀法放在 `vcp.measure.prereg`：`registered_claims`（登記過的主張）、`claimed_cells`、`claim_params_key`、`claims_measured_on`、`claims_resting_on`。
+- 審查之後另外加的：`eval preregister` 與 `fuse ablate` 拒絕 `--min-bases` 比點名的子集數多的主張（裁決 12）；`vcp next` 在 plan 只有一個 eval 子集時，建議的主張指令帶 `--min-bases 1`。
+
+實作時定下的裁決（使用者留給實作者的三點是前三條）：
+
+1. 第 4 項的字是 `unjudged_candidate:`，跟 `failed_candidate:` 對稱。條件有三個：run 是某個登記過的主張的候選；它在主張的任何一個子集上有那個主張的指標與參數的讀數；那份主張一筆判決都沒有。量過一個子集就算，因為數字已經看到了。這個 run 的別份主張已經 PASS 時也一樣要先判。主張寫了、候選還沒量的不擋。
+2. `submit final` 同樣處理：baseline 在 stage 之後才變成「量過沒判的候選」時不排名，`why=unjudged_candidate`。理由：`final` 不該排一個 `stage` 現在不收的 run，跟 W2 的裁決 5 同一個道理。有 baseline 走到這一步時才讀主張。一個都排不出來時，`no_sealed_readings:` 的訊息列出這類 baseline，不叫人去開封存子集。
+3. 第 1 項的欄位是 `prediction_replaced=<主張 id，逗號分隔>`，用的是判決會記下的那個字。只當基準的 run 也算「有主張點名」：判決的 `prediction_replaced` 對基準與候選都算，警告要跟判決一致。條件跟判決用的 `replaced_shas` 相同：換上去的位元組不同，而且被換掉的檔有那份主張的指標與參數的讀數。寫回相同位元組、換掉沒量過的檔都不警告。
+4. 第 1 項在寫預測檔與 `history.jsonl` 之前就查主張與讀數台帳，讀不動就 FAIL、不換檔。代價：一份壞掉的主張 yaml 會擋住所有 `--replace`，直到它修好。沒選的：讀不動就照樣換檔、不警告（警告可能悄悄不見）。
+5. `fuse ablate --replace` 也帶同一個警告。使用者的裁決只點名 `eval ingest` 與 `fuse build`；`ablate` 呼叫的是同一個 build，而且成員重新 ingest 之後重跑 ablation，正是量過的融合檔被換掉的時候。build 換掉量過的檔之後命令才失敗時，失敗的 VERDICT 也帶 `prediction_replaced=`（失敗的命令不印說明行）。
+6. 第 2 項以「格子」為準，不以 run 為準。這一條比使用者裁決的字面寬，請使用者看過。使用者的說法是「相同的位元組先前只在從沒當過候選的 run 底下量過時才豁免」；實作是：別的 run 的讀數只在它回答過一份主張時才算，也就是那個 run 是某個登記過的主張的候選，而且主張的指標、參數與子集涵蓋那筆讀數。理由：`fuse ablate` 的主張 id 固定是 `<配方>-admit-<成員>`，第二個指標或另一組 bases 只能用第二個配方 id。以 run 為準時，這兩組在量測之前就寫好的主張，量完之後第二組全部是 INVALID，而且救不回來（審查的嚴重項）。代價：同一個配方換個 id、換一個指標（或參數、子集）再主張不會被拒絕，即使那一格的數字已經在第一個 run 底下看過。這跟「沒人主張的暫時 run」那條本來就開著的路是同一類。同一個配方換個 id、在同一格上再主張照樣被拒絕。
+7. 第 2 項在判決時多一個時間條件：那份主張要在候選自己第一次量這份位元組之前就已經登記。理由：否則之後有人寫一份點名變體的主張，重判舊的 PASS 就會變成 INVALID。預登記時沒有這個條件，當下所有登記過的主張都算。
+8. 「登記過的主張」是 `prereg.log.jsonl` 有紀錄的主張，每一份的 yaml 都要跟紀錄的雜湊相符（跟 `load_prereg` 同一個檢查）。yaml 不見 → `not_found:`，被改過 → `mismatch:`，都帶 `prereg=`，讀主張的命令就此 FAIL。理由：略過的話，刪掉或改寫一份主張就能把規則關掉（審查實際做到了）。代價：一份有問題的主張會擋住 `--replace`、baseline 的 stage、有 baseline 走到檢查的 `final`、以及有同位元組讀數的融合候選的預登記與判決，直到那個檔放回原樣。需要時才讀：沒有同位元組讀數的融合候選、沒有 baseline 走到檢查的 `final` 都不讀。
+9. 主張的指標在這次命令裡沒登記（沒帶 `--plugin`）、或參數不被指標接受時，參數照 yaml 寫的算，不讓只是要查一下的命令失敗。`create_prereg` 寫的 yaml 本來就是正規化後的參數，所以會漏掉的只有：手寫、參數沒寫全、指標又來自沒載入的 plugin 的主張。
+10. `already_measured:` 裡「同一份預測在別處量過」的那個拒絕，VERDICT 多 `run=<候選>`（`eval preregister` 與 `fuse ablate` 都有），訊息結尾多一句：只點名沒被列出的子集的主張不受這一條限制。理由：`fuse ablate` 自己的 `candidate_measured` 本來就帶 `run=`，同一個命令裡的兩種拒絕要一致；成員只在一個子集重新 ingest 時，新配方 id 在沒變的子集上會被擋，訊息要說得出還能怎麼做。
+11. `fuse ablate --preregister` 的完整配方若要由這次命令建出來或重建（`--replace`），位元組在建之前算不出來，所以「跟別的候選位元組相同」只能在建完之後拒絕：變體配方與 run 會留下，主張一份都不寫。run 已經在、這次也不重建時，仍然是寫入前就拒絕。
+12. `--min-bases` 比主張點名的子集數多的主張，`eval preregister`（`create_prereg`）與 `fuse ablate` 都拒絕、不寫檔。理由：這種主張只會 FAIL，而候選一量過就不能再對那份預測寫別的主張；裁決 10 的提示又正好會把人引到「只點一個子集、`--min-bases` 還是預設的 2」。這個缺口原本就在。訊息沒有新的 reason 字，跟同一個函式裡「重複的子集」的拒絕一樣。代價：以前寫得下去的單一子集主張（沒帶 `--min-bases 1`）現在寫不下去。
+13. 第 3 項沒有補 `train run` 的 `command not found:`。spec 附錄（`plan5:115`）已經寫明它不變。
+14. 第 1、2 項放在同一個 commit，第 4 項與第 3 項各一個。理由：第 1、2 項共用 `registered_claims` 這個讀法，也改到同一批檔案（`prereg.py`、`judge.py`、`ablate.py` 與兩個測試檔），審查之後的修正又同時動到兩項；拆開要手動切 hunk，中間狀態沒有各自驗證過。
+
+怎麼驗證的：
+
+- 每一項先寫會失敗的測試。第 2、4、1 項另外把規則暫時關掉重跑一次，新測試分別有 3、5、3 個如預期失敗。審查找到的問題先有審查者的重現腳本，修完後各補一個回歸測試。
+- 真的 CLI 走一遍（`python -m vcp`，一個有封存子集與測試資料集的小資料集，三個一般 run 加幾個融合配方），審查前後各跑一次，結果都跟預期相同：
+  - `eval measure --run ghost` 與 `fuse build --recipe ghost` 的 reason 以 `not_found:` 開頭。
+  - 主張寫了、候選還沒量時可以當 baseline stage；量過之後是 `unjudged_candidate:`，`next` 這時列出 `eval judge`；判成 FAIL 之後是 `failed_candidate:`；`--kind probe` 一直可以。
+  - PASS 之後換掉候選的 valB：`status=WARN prediction_replaced=p-cand`，`next` 列出放回去的指令；放回去是 `status=OK`、沒有那個欄位。換掉基準的檔會列出把它當基準的兩份主張。
+  - 三個成員的配方 ablate、量測、其中一個成員 FAIL；兩個成員的配方用新 id 再 ablate 可以（位元組跟先前量過的變體逐位元相同），判決是 PASS。同一個配方再換一個 id：`already_measured: … (as fuse-r2)`，主張一份都沒寫。
+  - 成員重新 ingest 之後，`fuse build --replace` 與 `fuse ablate --replace` 都是 WARN，各自列出受影響的準入主張。
+- 獨立審查兩輪，審查者用測試的 helper 寫腳本實際重現（腳本沒有進 repo）：
+  - 第一輪找到 1 個嚴重、4 個重要、5 個次要問題。嚴重的那一個就是裁決 6 的起因：第二個指標的準入主張用第二個配方 id、在量測之前寫好，量完全部變成 INVALID。重要的四個：刪掉或改寫主張的 yaml 就能關掉三條規則（裁決 8）；一份讀不動的主張會讓原本不讀主張的命令失敗（改成需要時才讀）；成員只在一個子集重新 ingest 時新配方 id 被擋、訊息沒說還能怎麼做（裁決 10）；`fuse ablate --replace --preregister` 在 build 之後才失敗時警告不見（裁決 5）。次要的五個都修了：`ablate --replace` 的事前檢查看的是即將被換掉的位元組；`unjudged_candidate:` 在主張被改過時叫人去判（現在是 `mismatch:`）；`final` 對這類 baseline 叫人去開封存子集；警告的訊息把 INVALID 的原因說死；文件說「寫入之前」不夠精確。
+  - 第二輪確認十項都修好，又找到 1 個重要、3 個次要問題。重要的是裁決 12（`--min-bases`）。次要的：`no_sealed_readings:` 對「量過沒判」的說法不對（已改成各說各的）；成員只在主張的 bases 以外重新 ingest 時文件仍叫人換配方 id（已補一句：位元組沒變就不用換）；指標參數換個寫法（`max_dets=0100`）會被當成另一格，這個不是這次造成的，列進開放待辦。第二輪之後的修正沒有再送審，只用審查者的腳本情境與新測試確認。
+  - 審查者另外確認：警告與判決用 720 步的隨機操作比對，兩個方向都沒有不一致；4 → 3 → 2 個成員、融合 run 當另一個配方的成員、成員整個重新 ingest 之後換配方 id，都照常可用；用 v0.18.0 的程式寫的主張與 `rsna-knee` 的三份真實主張都讀得進來。
+- 四個 Python 版本的全套測試（2026-11-26，程式與測試的最終狀態；四個版本同時跑，都在 Windows 上）：
+
+| 版本 | passed | skipped | failed | 時間 |
+|---|---|---|---|---|
+| 3.11（`--isolated`） | 4293 | 98 | 0 | 18 分 46 秒 |
+| 3.12（`.venv`） | 4293 | 98 | 0 | 18 分 58 秒 |
+| 3.13（`--isolated`） | 4293 | 98 | 0 | 18 分 42 秒 |
+| 3.14（`--isolated`） | 4293 | 98 | 0 | 19 分 18 秒 |
+
+  比 `next` 的修正完成時（4263）多 30 個測試。Linux 上的結果要等 2026-12-07 之後 push、CI 跑過才有。
+
+commit：第 3 項 `574f655`，第 1、2 項（含 `--min-bases` 的拒絕）`c84ff5b`，第 4 項 `52c6f56`，命令參考、`CLAUDE.md` / `AGENTS.md` 與 skill `c8ba1e0`。
 
 ### 給 W9 的變更清單
 
@@ -233,8 +277,10 @@ W2 執行完時留下四件事等使用者決定。使用者四題都選了建�
 - `subsets:`（開存取器時 `subsets` 是空的）。
 - `already_judged:`（同一批讀數換 `--resamples` 或 `--seed` 重判）。
 - `failed_candidate:`（`submit stage --kind baseline` 的 run 是沒有任何 PASS 的候選）。
+- `unjudged_candidate:`（`submit stage --kind baseline` 的 run 是量過主張的子集、卻從沒判過的候選）。
 - 判決的 INVALID 原因 `prediction_replaced`、`measured_as_another_run`。
-- `submit final` 的 `why=failed_candidate`。
+- `submit final` 的 `why=failed_candidate` 與 `why=unjudged_candidate`。
+- VERDICT 的新欄位 `prediction_replaced=<主張 id>`（`eval ingest`、`fuse build`、`fuse ablate`，見下面「VERDICT 值的變更」）。
 - 警告行的鍵 `code_snapshot_reason=<label>:<reason>`（不是 VERDICT 欄位）。
 
 exit code 的變更：
@@ -247,6 +293,7 @@ exit code 的變更：
 既有失敗的例外類別或前綴的變更：
 - source audit 的 `audit.json` 與索引列讀不動：從 `ValidationFailed`、無前綴，改成 `IntegrityError` 加 `mismatch: bad source audit …` / `mismatch: bad index row …`（帶 `audit=`）。
 - 十個訊息加上 `not_found:`：`samples file not found`（3 處）、`dataset card not found`（4 處，含 `measure/prereg.py` 與 `gates/inputs.py`）、`categories file not found`、`names file not found`、`id_map file not found`。
+- 另外 21 個訊息加上 `not_found:`（2026-11-26）：`run not found`、`recipe not found`、`fusion record not found`、`training record not found`、`prediction file not found`、`materialize cache not found`、`image not found`（2 處）、`image directory not found`、`image folder root not found`、`source directory not found`、`labels directory not found`、`CSV not found`、`COCO json not found`、`instances.json not found in export dir`、`results file not found`、匯出目錄的 `manifest.json not found`（3 處：`eval ingest --export-manifest`、`yolo_txt`、`train run --export`）、`weights file not found` / `config file not found`、`--config not found`。沒有改的：`plan not found`（ABORT 類）與 `command not found:`。
 - 共用台帳路徑是個目錄：`locate` 的 `not_adopted:` 與 `adopt` 的 `exists:` 都改成 `invalid:`。
 - 台帳最後一列沒有換行：寫入命令 FAIL `bad ledger row`（唯讀命令仍略過那一列）。
 - `code verify --id` 的 `manifest.json` 與 index 的 `identity_sha256` 不符：FAIL `mismatch:`。
@@ -255,6 +302,9 @@ VERDICT 值的變更：
 - `code=`：快照或 trace 讀不動時，只要 git 是乾淨的、或未提交的差異有存成 patch，等級是 `commit`（原本是 `declared`）。
 - `submit stage` / `submit final`：baseline 讀過封存子集時多一行 `observed_sealed:` 警告（狀態 WARN，不加 VERDICT 欄位）。
 - `stale_judgement:` 的訊息結尾換了說法（字不變）。
+- `eval ingest --replace`、`fuse build --replace`、`fuse ablate --replace`：換掉量過而且有主張點名的預測檔（位元組不同）時狀態是 WARN，多 `prediction_replaced=<主張 id，逗號分隔>` 與每個 `<run>/<subset>` 一行說明；`--json` 的 result 多 `replaced_claims`（`eval ingest` 是清單，`fuse build` 以子集為鍵，`fuse ablate` 以 `<run>/<subset>` 為鍵；沒有時是空的）。`fuse ablate` 在 build 之後才失敗時，失敗的 VERDICT 也帶這個欄位。
+- `already_measured:`（同一份預測在別的 run id 底下量過）的 VERDICT 多 `run=<候選>`，訊息結尾多一句說明還能主張哪些子集。
+- `submit final` 一個都排不出來時，`no_sealed_readings:` 的訊息會列出因為 `failed_candidate` / `unjudged_candidate` 不排名的 baseline；只剩這類 baseline 時不再附上開封存子集的提示。
 - `backup manifest`：一個不合法的 submission id 只略過它自己，列在 `skipped=`。
 - `untracked_code=`：有任何 git root 沒掃成時省略（以前印 0）。
 - `train status --verify` 的 `drift` 也列出被取代、不再完好的 `code_snapshot` ref（`evidence:<名稱>`）。
@@ -269,7 +319,9 @@ VERDICT 值的變更：
 - `vcp data labels` 的空白 `meta.<key>` 不再撞成 `duplicate_id:`。
 
 用既有的字新增的拒絕：
-- `eval preregister` 的 `already_measured:` 也涵蓋同一份預測已在別的 run id 底下量過（有融合紀錄的融合 run 不適用）。
+- `eval preregister` 的 `already_measured:` 也涵蓋同一份預測已在別的 run id 底下量過（候選是有融合紀錄的融合 run 時，只算回答過一份主張的讀數：那個 run 是登記過的主張的候選，主張的指標、參數與子集涵蓋那筆讀數）；`fuse ablate --preregister` 也會給這個拒絕。判決的 `measured_as_another_run` 同樣適用於融合候選。0.18 判成 PASS 的融合候選如果有這樣的讀數，重判會變成 INVALID。
+- `eval preregister` 與 `fuse ablate --preregister`：`--min-bases` 比主張點名的子集數多 → FAIL、不寫檔（沒有 reason 字）。
+- `eval ingest --replace`、`fuse build --replace`、`submit stage --kind baseline`、有 baseline 走到檢查的 `submit final`、以及有同位元組讀數的融合候選的 `eval preregister` / `eval judge`，會讀這個 configs root 裡所有登記過的主張：yaml 不見 → `not_found:`，被改過 → `mismatch:`，解析不了 → `invalid YAML`，讀數或預登記台帳有壞掉的一列 → `bad ledger row`。
 - `eval ingest --receipt` 的收據用途是 `measure` 或 `submit` → `mismatch:`。
 - `eval ingest --evidence` / `--labels` / `--code` 的名稱撞到 `train.yaml` 的 evidence → `evidence_conflict:`。
 - `train run --authorization` 時 `--evidence` 的檔在授權比對與複製之間變了 → `drift:`（`evidence_name=`）。
@@ -284,7 +336,10 @@ VERDICT 值的變更：
 
 ### 開放待辦
 
-- 有融合紀錄的融合候選不適用「換 run id」規則，所以同一個配方換個新 id 仍然可以重新主張、重新判決（記在 git 裡，不被拒絕）。使用者已決定 rc1 前收窄成只對「從沒當過候選的 run」豁免（見「使用者對四個待定事項的裁決」第 2 項），還沒實作。
+- 融合候選的「換 run id」規則已收窄（2026-11-26）：同一個配方換個新 id、在同一個指標、參數與子集上重新主張會被拒絕。還開著的有兩種，都是先看到數字再主張：先用一個沒人主張的暫時 run 建出同一個配方並量測，再對正式的 run 主張；或者第一個 run 在某一格（別的指標、參數或子集）量過但沒有主張，再用新的配方 id 對那一格主張。一般 run 的同一種偷看是會被擋的。
+- `fuse ablate` 的主張 id 固定是 `<配方>-admit-<成員>`，同一個配方 id 寫不了第二組主張（第二個指標或另一組 bases）；要嘛換配方 id，要嘛用 `eval preregister` 手動寫在同一個 run 上。
+- 成員只在一個子集重新 ingest 之後，新的配方 id 只能主張融合位元組變了的子集（沒變的子集跟舊候選位元組相同，`already_measured:`）。這是「候選量過之後才修正其中一個子集」那個已接受的代價在融合 run 上的樣子。
+- 指標參數換個寫法會被當成另一格：`coco_map` 的 `max_dets=0100` 與 `100` 算出同一個數字，參數鍵卻不同，所以所有以「同一個指標與參數」比對的檢查（`already_measured`、`measured_as_another_run`、自己 run id 的 `measured_subsets`）都繞得過。`effective_params` 把參數正規化就能一次關掉，這次沒做。
 - 融合 run 若是好幾個成員準入主張的候選，而其中有 PASS 也有 FAIL，就不算失敗的候選，所以可以用 baseline 身分 stage，儘管它當候選時會是 `member_not_admitted`。
 - 從沒量過的基準，在候選的分數已知之後仍可被換檔，不被拒絕。
 - 預測檔改一個位元組就能繞過所有 sha 比對。
@@ -302,11 +357,15 @@ VERDICT 值的變更：
 - kernel 的 baseline：`stage` 只看 eval run 觀測過的子集就警告，`final` 另外把權重的 run 也算進去。
 - `submit final` 現在每次都讀判決台帳，連沒有 baseline 時也讀，所以判決台帳裡有一列壞掉會擋住 `final`。
 - 擋住換檔的代價（使用者 2026-11-25 接受，規則不變）：候選量過之後才修正其中一個子集的檔，沒變的子集因為量過而不能重新主張；基準在候選量過之後才修正，候選就再也沒有能贏的主張；已經 PASS 的主張在基準修正後重判會變成 INVALID，接著被算成失敗的候選。
-- rc1 前要做（裁決第 1 項，還沒實作）：`eval ingest --replace` 與 `fuse build --replace` 換掉的是量過、而且有主張點名的預測檔時，當下就 WARN。
-- 失敗的候選繞過 `failed_candidate:` 的兩條路：把同一份預測與權重換個 run id 重新 ingest，再把新的 run 當 baseline stage；或者預登記、量測之後一直不判，直接當 baseline stage（`stage` 與 `final` 都只看判過的主張）。使用者已決定 rc1 前關掉後面這一條（裁決第 4 項，還沒實作）；前面那一條維持開放。
+- 換檔的警告已經做了（2026-11-26）。還沒做的：警告只列出受影響的主張，放回去的指令要再跑 `vcp next` 才看得到；把檔放回去時，如果中間量過換上去的那個檔，放回去也會警告（判決這時確實會記 INVALID），訊息裡「量新檔之前先跑 `vcp next`」的說法在這個情況不貼切；`fuse ablate` 在 build 之後因為不是 `VcpError` 的例外（例如磁碟滿）中斷時，失敗的 VERDICT 不帶 `prediction_replaced=`。
+- 失敗的候選繞過 `failed_candidate:` 還開著的路：把同一份預測與權重換個 run id 重新 ingest，再把新的 run 當 baseline stage。「預登記、量測之後一直不判」那一條已經關掉（`unjudged_candidate:`，2026-11-26）。相關的一個做法仍然可以：主張寫了、候選還沒量之前先當 baseline stage，之後才量。`stage` 當時沒有東西可擋；之後它變成量過沒判或失敗的候選時，`final` 不排它。
+- 換檔的警告、融合的同位元組檢查與 `unjudged_candidate:` 讀的是 configs root 裡的主張，所以是每個 checkout 各看各的：共用同一個 data root、卻沒有那份主張 yaml 與紀錄的另一個 checkout 看不到，三條規則在那裡都不會發動。`failed_candidate:` 讀的是 data root 的判決台帳，沒有這個問題。
+- 主張檔如果在 checkout 時被換成 CRLF，雜湊就跟紀錄不符；以前只有 `eval judge` 與 `vcp next` 會因此失敗，現在所有讀主張的命令都會。repo 的 `.gitattributes` 只保護 `docs/benchmarks/**`。
 - 只有一個成員的融合配方：對一個量過的一般 run 建出來的融合 run 有融合紀錄、位元組不同、讀數相同，可以拿來主張。
 - 既有的缺口：`measured_subsets` 與判決時的比對只看主張的 metric 與 params，用別的 params 量過的候選仍然可以主張。
-- `not_found:` 前綴只補了一部分。使用者已決定 rc1 前補 FAIL 類的 21 處、`data/split.py:134` 不補（裁決第 3 項），還沒實作。還沒補的在：`data/importers/common.py`（27、57、89）、`importers/yolo.py:81`、`measure/converters/coco_results.py`（34、106）、`measure/runs.py:53`、`measure/predictions.py:27`、`measure/ingest.py`（107、117）、`data/split.py:134`（這一處是 ABORT 類別）、`fuse/recipes.py:34`、`fuse/build.py:121`、`train/records.py:49`、`train/reader.py:69`、`train/run.py`（184、249）、`data/importers/base.py:117`、`importers/coco.py:52`、`importers/imagefolder.py:24`、`data/audit/dhash.py:72`、`measure/converters/yolo_txt.py:48`。要補的話注意 `src/vcp/code/snapshot.py` 把快照寫入過程中以 `not_found:` 開頭的 `ValidationFailed` 當成寫不成。
+- `not_found:` 前綴：FAIL 類的 21 處已補（2026-11-26）。刻意沒補的是 `data/split.py` 的 `plan not found`（ABORT 類）與 `train run` 的 `command not found:`。
+- `vcp next` 還不知道收窄後的融合規則：融合 run 的位元組已經在別的候選底下、同一格量過時，它仍會建議 `fuse ablate --preregister`，照做會得到 `already_measured:`（什麼都不寫），而且這個建議會一直留著。一般 run 的同一種情況（同一份預測換 run id）也是這樣。
+- 這一輪審查沒有涵蓋的：kernel 提交、真的 plugin 指標配上手寫且參數沒寫全的主張、同時有兩個命令在寫的情況。
 - gc 的連結迴圈：`Path.resolve()` 只在 Python 3.11 丟 `RuntimeError`，3.12 以上回傳路徑，所以「單位略過」的行為只在會丟例外的版本成立；現在的測試是用 monkeypatch 假造的。等 Linux CI 能跑之後用真的 symlink 迴圈測。
 - 還有三處自己算路徑鍵、沒走 `plain_path`：`src/vcp/submit/adopt.py`（約 84–86）、`src/vcp/backup/dest.py`（約 46–47）、gc 的 root（`src/vcp/gc/scan.py`）。只影響解析後帶 `\\?\` 前綴的路徑。
 - 裁決 2 的代價補充：`min_bases` 小於子集數時，某個子集上跟基準逐位元相同的候選以前可能通過，現在是 `already_measured` 或 INVALID。

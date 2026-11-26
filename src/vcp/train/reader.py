@@ -66,7 +66,7 @@ class MaterializedReader:
         self.verify = verify
         manifest = self.root / "manifest.jsonl"
         if not manifest.is_file():
-            raise ValidationFailed(f"materialize cache not found: {manifest}")
+            raise ValidationFailed(f"not_found: materialize cache not found: {manifest}")
         rows: dict[str, list[ManifestRow]] = {}
         for row in read_manifest(manifest).values():
             rows.setdefault(row.sample_id, []).append(row)

@@ -181,7 +181,8 @@ def read_export(export_dir: Path) -> dict[str, Any]:
     manifest = export_dir / "manifest.json"
     if not manifest.is_file():
         raise ValidationFailed(
-            f"--export {export_dir}: manifest.json not found (the directory must be a vcp export)",
+            f"not_found: --export {export_dir}: manifest.json not found (the directory must be a "
+            "vcp export)",
             fields={"export": str(export_dir)},
         )
     return json.loads(manifest.read_text(encoding="utf-8"))
@@ -246,7 +247,7 @@ def config_hash(config: Path | None, command: list[str]) -> str:
     if config is None:
         return sha256_json(command)
     if not config.is_file():
-        raise ValidationFailed(f"--config not found: {config}")
+        raise ValidationFailed(f"not_found: --config not found: {config}")
     return sha256_file(config)
 
 

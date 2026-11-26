@@ -82,7 +82,7 @@ def test_image_csv_multilabel_and_regression(roots, tmp_path):
 
 def test_image_csv_errors(roots, tmp_path):
     src = _csv_src(tmp_path, "path,label\na.jpg,1\nmissing.jpg,2\n")
-    with pytest.raises(ValidationFailed, match="image not found"):
+    with pytest.raises(ValidationFailed, match="^not_found: image not found"):
         get_importer("image_csv").run(_spec(roots, "image_csv", src))
     src2 = _csv_src(tmp_path / "t", "path,label\na.jpg,1\n")
     with pytest.raises(ValidationFailed, match="task"):

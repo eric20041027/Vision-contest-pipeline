@@ -174,7 +174,7 @@ def test_ingest_export_manifest_missing_manifest_json_fails_for_any_format(roots
     )
     wrong_export = tmp_path / "not_an_export_dir"
     wrong_export.mkdir()
-    with pytest.raises(ValidationFailed, match="manifest.json not found"):
+    with pytest.raises(ValidationFailed, match="^not_found: .*manifest.json not found"):
         ingest(_spec(roots, src=tmp_path / "valA.jsonl", export_dir=wrong_export))
 
 

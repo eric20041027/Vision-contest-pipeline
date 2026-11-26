@@ -104,7 +104,7 @@ def _export_sha(export_dir: Path | None) -> str | None:
     manifest = export_dir / "manifest.json"
     if not manifest.is_file():
         raise ValidationFailed(
-            f"--export-manifest {export_dir}: manifest.json not found "
+            f"not_found: --export-manifest {export_dir}: manifest.json not found "
             "(the directory must be a vcp export)"
         )
     return sha256_file(manifest)
@@ -114,7 +114,7 @@ def _file_sha(path: Path | None, what: str) -> str | None:
     if path is None:
         return None
     if not path.is_file():
-        raise ValidationFailed(f"{what} file not found: {path}")
+        raise ValidationFailed(f"not_found: {what} file not found: {path}")
     return sha256_file(path)
 
 

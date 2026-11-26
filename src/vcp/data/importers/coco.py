@@ -49,7 +49,7 @@ class CocoImporter:
         json_path = spec.src / opts.get("json", "instances.json")
         images_dir = spec.src / opts.get("images", "images")
         if not json_path.is_file():
-            raise ValidationFailed(f"COCO json not found: {json_path}")
+            raise ValidationFailed(f"not_found: COCO json not found: {json_path}")
         doc = json.loads(json_path.read_text(encoding="utf-8"))
         for key in ("images", "annotations", "categories"):
             if key not in doc:

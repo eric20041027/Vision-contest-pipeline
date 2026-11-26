@@ -194,7 +194,7 @@ def test_derive_trained_on_from_exports(roots, tmp_path):
     with pytest.raises(PlanMismatchError, match="plan_id") as ei:
         derive_trained_on([train], [], card=ds.card, plan=plan, data_root=roots.data)
     assert ei.value.fields == {"export": str(train)}
-    with pytest.raises(ValidationFailed, match="manifest.json not found"):
+    with pytest.raises(ValidationFailed, match="^not_found: .*manifest.json not found"):
         derive_trained_on([tmp_path / "nowhere"], [], card=ds.card, plan=plan, data_root=roots.data)
 
 
@@ -204,7 +204,7 @@ def test_config_hash_two_routes(tmp_path):
     cfg = tmp_path / "cfg.yaml"
     cfg.write_text("lr: 0.01\n", encoding="utf-8")
     assert config_hash(cfg, cmd) == sha256_file(cfg)
-    with pytest.raises(ValidationFailed, match="--config not found"):
+    with pytest.raises(ValidationFailed, match="^not_found: --config not found"):
         config_hash(tmp_path / "none.yaml", cmd)
 
 

@@ -78,7 +78,7 @@ class YoloImporter:
         images_dir = spec.src / opts.get("images", "images")
         labels_dir = spec.src / opts.get("labels", "labels")
         if not labels_dir.is_dir():
-            raise ValidationFailed(f"labels directory not found: {labels_dir}")
+            raise ValidationFailed(f"not_found: labels directory not found: {labels_dir}")
         categories = load_names(spec.src / opts.get("names", "classes.txt"))
         known = {c.id for c in categories}
         exif_policy = exif_policy_option(opts)

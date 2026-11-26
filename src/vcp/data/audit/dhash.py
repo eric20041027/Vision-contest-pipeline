@@ -69,7 +69,7 @@ def compute_hashes(
     for rel in rel_paths:
         file = image_root / rel
         if not file.is_file():
-            raise ValidationFailed(f"image not found: {file}")
+            raise ValidationFailed(f"not_found: image not found: {file}")
         size = file.stat().st_size
         hit = cache.get(rel)
         if hit is not None and hit[0] == size:

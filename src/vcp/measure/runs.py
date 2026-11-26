@@ -50,7 +50,7 @@ def prediction_path(data_root: Path, run_id: str, subset: str) -> Path:
 def load_run(data_root: Path, run_id: str) -> RunCard:
     path = run_dir(data_root, run_id) / "run.yaml"
     if not path.is_file():
-        raise ValidationFailed(f"run not found: {path}")
+        raise ValidationFailed(f"not_found: run not found: {path}")
     card = load_yaml_model(path, RunCard)
     if card.run_id != run_id:
         raise ValidationFailed(f"run.yaml run_id {card.run_id!r} != {run_id!r}", location=str(path))

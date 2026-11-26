@@ -40,7 +40,7 @@ def test_save_load_and_verify(roots):
     save_run(roots.data, card)
     assert run_dir(roots.data, "r1") == roots.data / "runs" / "r1"
     assert load_run(roots.data, "r1") == card
-    with pytest.raises(ValidationFailed, match="run not found"):
+    with pytest.raises(ValidationFailed, match="^not_found: run not found"):
         load_run(roots.data, "nope")
     path = prediction_path(roots.data, "r1", "valA")
     sha = write_predictions(path, [Prediction(sample_id="a", boxes=[])])

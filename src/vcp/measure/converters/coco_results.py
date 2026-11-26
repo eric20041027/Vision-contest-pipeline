@@ -31,7 +31,9 @@ def image_id_map(ctx: ConvertContext) -> dict[int, str]:
         )
     instances = ctx.export_dir / "instances.json"
     if not instances.is_file():
-        raise ValidationFailed(f"instances.json not found in export dir {ctx.export_dir}")
+        raise ValidationFailed(
+            f"not_found: instances.json not found in export dir {ctx.export_dir}"
+        )
     try:
         doc = json.loads(instances.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
@@ -103,7 +105,7 @@ class CocoResultsConverter:
                 f"{task!r} predicts {field!r}"
             )
         if not src.is_file():
-            raise ValidationFailed(f"results file not found: {src}")
+            raise ValidationFailed(f"not_found: results file not found: {src}")
         try:
             results = json.loads(src.read_text(encoding="utf-8"))
         except json.JSONDecodeError as e:

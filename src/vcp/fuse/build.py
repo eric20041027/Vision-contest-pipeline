@@ -118,7 +118,9 @@ def record_path(data_root: Path, run_id: str) -> Path:
 def load_record(data_root: Path, run_id: str) -> FuseRecord:
     path = record_path(data_root, run_id)
     if not path.is_file():
-        raise ValidationFailed(f"fusion record not found: {path}", fields={"run": run_id})
+        raise ValidationFailed(
+            f"not_found: fusion record not found: {path}", fields={"run": run_id}
+        )
     try:
         record = FuseRecord.model_validate(json.loads(path.read_text(encoding="utf-8")))
     except (json.JSONDecodeError, ValidationError) as e:

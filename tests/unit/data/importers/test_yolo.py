@@ -72,7 +72,7 @@ def test_names_from_yaml_and_errors(roots, tmp_path):
     (src / "nonames.yaml").write_text("path: x\n", encoding="utf-8")
     with pytest.raises(ValidationFailed, match="no usable 'names'"):
         load_names(src / "nonames.yaml")
-    with pytest.raises(ValidationFailed, match="names file not found"):
+    with pytest.raises(ValidationFailed, match="^not_found: names file not found"):
         load_names(src / "nope.txt")
     (src / "labels" / "a.txt").write_text("5 0.5 0.5 0.2 0.4\n", encoding="utf-8")
     with pytest.raises(ValidationFailed, match="unknown class 5"):
@@ -84,5 +84,5 @@ def test_names_from_yaml_and_errors(roots, tmp_path):
 
 def test_missing_labels_dir_fails(roots, tmp_path):
     src = _src(tmp_path)
-    with pytest.raises(ValidationFailed, match="labels directory not found"):
+    with pytest.raises(ValidationFailed, match="^not_found: labels directory not found"):
         get_importer("yolo").run(_spec(roots, src, labels="lbls"))

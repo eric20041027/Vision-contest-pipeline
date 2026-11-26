@@ -114,7 +114,7 @@ def finalize_import(
     """
     paths = spec.paths()
     if not spec.src.is_dir():
-        raise ValidationFailed(f"source directory not found: {spec.src}")
+        raise ValidationFailed(f"not_found: source directory not found: {spec.src}")
     source = SourceInfo(
         importer=importer.name,
         importer_version=importer.version,

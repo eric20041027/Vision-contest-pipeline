@@ -21,7 +21,7 @@ class ImageFolderImporter:
     def run(self, spec: ImportSpec) -> ImportResult:
         root = (spec.src / spec.options.get("root", ".")).resolve()
         if not root.is_dir():
-            raise ValidationFailed(f"image folder root not found: {root}")
+            raise ValidationFailed(f"not_found: image folder root not found: {root}")
         class_dirs = sorted(p for p in root.iterdir() if p.is_dir())
         if not class_dirs:
             raise ValidationFailed(f"no class directories under {root}")

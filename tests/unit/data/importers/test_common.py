@@ -32,14 +32,14 @@ def test_iter_images_recursive_sorted_and_filtered(tmp_path):
     found = [rel_posix(p, tmp_path) for p in iter_images(tmp_path)]
     assert found == ["A.JPG", "b.jpg", "sub/a.png"]
     assert ".jpeg" in IMAGE_EXTS
-    with pytest.raises(ValidationFailed, match="image directory not found"):
+    with pytest.raises(ValidationFailed, match="^not_found: image directory not found"):
         iter_images(tmp_path / "missing")
 
 
 def test_image_size_reads_header_only(tmp_path):
     _img(tmp_path / "x.png", size=(31, 17))
     assert image_size(tmp_path / "x.png") == (31, 17)
-    with pytest.raises(ValidationFailed, match="image not found"):
+    with pytest.raises(ValidationFailed, match="^not_found: image not found"):
         image_size(tmp_path / "nope.png")
     (tmp_path / "fake.jpg").write_text("not an image", encoding="utf-8")
     with pytest.raises(ValidationFailed, match="not a readable image"):
@@ -60,7 +60,7 @@ def test_read_csv_header_bom_and_required(tmp_path):
     assert rows == [{"image": "a.jpg", "label": "1"}, {"image": "b.jpg", "label": "2"}]
     with pytest.raises(ValidationFailed, match="lacks columns"):
         read_csv(p, required=["image", "score"])
-    with pytest.raises(ValidationFailed, match="CSV not found"):
+    with pytest.raises(ValidationFailed, match="^not_found: CSV not found"):
         read_csv(tmp_path / "none.csv", required=[])
 
 
@@ -70,7 +70,7 @@ def test_load_categories_inline_file_and_errors(tmp_path):
     assert [(c.id, c.name) for c in cats] == [(0, "a")]
     (tmp_path / "c.json").write_text('[{"id": 1, "name": "b"}]', encoding="utf-8")
     assert load_categories("c.json", tmp_path)[0].name == "b"
-    with pytest.raises(ValidationFailed, match="categories file not found"):
+    with pytest.raises(ValidationFailed, match="^not_found: categories file not found"):
         load_categories("missing.json", tmp_path)
     with pytest.raises(ValidationFailed, match="bad categories"):
         load_categories('[{"id": "x"}]', tmp_path)

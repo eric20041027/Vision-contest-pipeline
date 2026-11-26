@@ -127,9 +127,9 @@ def test_option_validation_and_missing_inputs(roots, tmp_path):
     src = _src(tmp_path, GOOD)
     with pytest.raises(ValidationFailed, match="box_format"):
         get_importer("csv_boxes").run(_spec(roots, src, box_format="wh"))
-    with pytest.raises(ValidationFailed, match="CSV not found"):
+    with pytest.raises(ValidationFailed, match="^not_found: CSV not found"):
         get_importer("csv_boxes").run(_spec(roots, src, csv="other.csv"))
-    with pytest.raises(ValidationFailed, match="image directory not found"):
+    with pytest.raises(ValidationFailed, match="^not_found: image directory not found"):
         get_importer("csv_boxes").run(_spec(roots, src, images="imgs"))
 
 

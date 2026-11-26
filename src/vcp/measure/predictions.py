@@ -24,7 +24,7 @@ MAPPING_PAYLOADS = frozenset({"scores", "targets"})
 
 def read_predictions(path: Path) -> list[Prediction]:
     if not path.is_file():
-        raise ValidationFailed(f"prediction file not found: {path}")
+        raise ValidationFailed(f"not_found: prediction file not found: {path}")
     out: list[Prediction] = []
     with path.open("r", encoding="utf-8") as f:
         for lineno, line in enumerate(f, start=1):

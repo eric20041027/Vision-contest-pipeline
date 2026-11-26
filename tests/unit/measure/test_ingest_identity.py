@@ -75,7 +75,7 @@ def test_second_ingest_may_fill_but_not_change_identity(roots, tmp_path):
 
 def test_missing_weights_file_writes_nothing(roots, tmp_path):
     ds, plan, weights = _seed(roots, tmp_path)
-    with pytest.raises(ValidationFailed, match="weights file not found"):
+    with pytest.raises(ValidationFailed, match="^not_found: weights file not found"):
         ingest(_spec(roots, tmp_path, ds, plan, "valA", weights=tmp_path / "nope.pt"))
     assert not (roots.data / "runs" / "r1").exists()
 

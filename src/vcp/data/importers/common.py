@@ -24,7 +24,7 @@ def rel_posix(path: Path, root: Path) -> str:
 def iter_images(root: Path) -> list[Path]:
     """Every image file under ``root`` (recursive), sorted by posix relative path."""
     if not root.is_dir():
-        raise ValidationFailed(f"image directory not found: {root}")
+        raise ValidationFailed(f"not_found: image directory not found: {root}")
     files = [p for p in root.rglob("*") if p.is_file() and p.suffix.lower() in IMAGE_EXTS]
     return sorted(files, key=lambda p: rel_posix(p, root))
 
@@ -54,7 +54,7 @@ def image_header(path: Path) -> tuple[int, int, int | None]:
             width, height = im.size
             orientation = im.getexif().get(EXIF_ORIENTATION_TAG)
     except FileNotFoundError:
-        raise ValidationFailed(f"image not found: {path}") from None
+        raise ValidationFailed(f"not_found: image not found: {path}") from None
     except UnidentifiedImageError:
         raise ValidationFailed(f"not a readable image: {path}") from None
     if not isinstance(orientation, int) or orientation == 1:
@@ -86,7 +86,7 @@ def count_exif_rotated(samples: Iterable[Sample]) -> int:
 def read_csv(path: Path, *, required: Iterable[str]) -> tuple[list[str], list[dict[str, str]]]:
     """(header, rows) of a UTF-8 (optionally BOM-prefixed) CSV; missing columns -> error."""
     if not path.is_file():
-        raise ValidationFailed(f"CSV not found: {path}")
+        raise ValidationFailed(f"not_found: CSV not found: {path}")
     with path.open("r", encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f)
         header = list(reader.fieldnames or [])

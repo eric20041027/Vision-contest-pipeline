@@ -413,7 +413,7 @@ def test_eval_ingest_export_manifest_wrong_directory_fails(roots, tmp_path):
     )
     assert r.exit_code == 1
     v = _last_verdict(r.output)
-    assert "status=FAIL" in v and "manifest.json not found" in v
+    assert "status=FAIL" in v and "not_found: " in v and "manifest.json not found" in v
 
 
 def test_eval_ingest_plugin_registers_a_contest_converter(roots, tmp_path, monkeypatch):
@@ -693,7 +693,7 @@ def test_eval_measure_and_anchor_failures_cli(roots, tmp_path):
     assert ingest_perfect(roots, tmp_path, ds, plan, "m1", "valA").exit_code == 0
     only_valA = ["--subsets", "valA"]
     cases = [
-        (["eval", "measure", "--run", "ghost"], 1, "run not found"),
+        (["eval", "measure", "--run", "ghost"], 1, "not_found: run not found"),
         (["eval", "measure", "--run", "m1"], 1, "no predictions"),  # valB never ingested
         (["eval", "measure", "--run", "m1", *only_valA, "--metrics", "nope"], 2, "RegistryError"),
         (
@@ -1029,7 +1029,7 @@ def test_eval_sigma_failures_cli(roots):
         ([*SIGMA_BASE, "--method", "prior", *PRIOR_OK, "--resamples", "1"], 1, "resamples"),
         ([*SIGMA_BASE, "--method", "prior", *PRIOR_OK, "--seed", "-1"], 1, "seed"),
         ([*SIGMA_BASE, "--method", "bootstrap"], 1, "bootstrap needs --run"),
-        ([*SIGMA_BASE, "--method", "bootstrap", "--run", "ghost"], 1, "run not found"),
+        ([*SIGMA_BASE, "--method", "bootstrap", "--run", "ghost"], 1, "not_found: run not found"),
         ([*other, "--metric", "nope", "--method", "prior", *PRIOR_OK], 2, "RegistryError"),
         (
             ["eval", "sigma", "--dataset", "tiny", "--plan", "ghost", "--metric", "coco_map"]

@@ -1,16 +1,25 @@
 import pytest
 
 from helpers import noisy_predictions
-from submit_fixtures import STAMP, ingest_run, random_scores, seed_eval_runs, seed_judgements
+from submit_fixtures import (
+    EVAL,
+    STAMP,
+    ingest_run,
+    random_scores,
+    seed_eval_runs,
+    seed_judgements,
+)
 from vcp.core.config import dump_yaml_model
-from vcp.core.errors import ValidationFailed
+from vcp.core.errors import IntegrityError, ValidationFailed
 from vcp.core.hashing import sha256_file
 from vcp.fuse.schema import FuseRecord, MemberRecord
-from vcp.measure.ledger import JUDGEMENTS_LEDGER, append_row
-from vcp.measure.prereg import PreregLogEntry, prereg_path
+from vcp.measure.judge import JudgeSpec, judge_prereg
+from vcp.measure.ledger import JUDGEMENTS_LEDGER, READINGS_LEDGER, ReadingsLedger, append_row
+from vcp.measure.measure import MeasureSpec, measure_run
+from vcp.measure.prereg import PreregLogEntry, create_prereg, prereg_path, registered_claims
 from vcp.measure.runs import load_run
 from vcp.measure.schema import Judgement, PreRegistration
-from vcp.submit.gate import admit, failed_claims, latest_judgements
+from vcp.submit.gate import admit, failed_claims, latest_judgements, unjudged_claims
 
 
 def test_candidate_needs_a_pass_judgement(pair):
@@ -184,3 +193,122 @@ def test_admit_refuses_a_failed_candidate_as_baseline_but_not_as_probe(pair):
     assert admit(pair.roots.data, pair.eval_paths, good, None, "baseline", "ref").admission == (
         "waived"
     )
+
+
+def _claim(pair, pid, candidate, *, baseline="good", subsets=("valA", "valB"), min_bases=2):
+    """A claim registered the way the CLI does it: refused if the candidate was measured."""
+    create_prereg(
+        pair.eval_paths,
+        PreRegistration(
+            prereg_id=pid,
+            claim="x",
+            component=candidate,
+            component_class="model",
+            baseline_run=baseline,
+            candidate_run=candidate,
+            metric="accuracy",
+            subsets=list(subsets),
+            min_bases=min_bases,
+            created_at=STAMP,
+        ),
+        ReadingsLedger(pair.eval_paths.measure_dir / READINGS_LEDGER),
+    )
+
+
+def _measure(pair, run, subsets=("valA", "valB")):
+    measure_run(
+        MeasureSpec(
+            run_id=run,
+            metrics=["accuracy"],
+            subsets=list(subsets),
+            data_root=pair.roots.data,
+            configs_root=pair.roots.configs,
+        )
+    )
+
+
+def _judge(pair, pid):
+    return judge_prereg(
+        JudgeSpec(
+            dataset=EVAL,
+            prereg_id=pid,
+            resamples=50,
+            seed=0,
+            data_root=pair.roots.data,
+            configs_root=pair.roots.configs,
+        )
+    )
+
+
+def _as_baseline(pair, run):
+    card = load_run(pair.roots.data, run)
+    return admit(pair.roots.data, pair.eval_paths, card, None, "baseline", "ref")
+
+
+def test_a_measured_candidate_that_was_never_judged_cannot_be_a_baseline(pair):
+    """Claim, measure, look at the number, skip the judge: the answer was seen, so the run is
+    not a baseline until the claim has a verdict."""
+    seed_eval_runs(pair)
+    _claim(pair, "p-bad", "bad")
+    assert _as_baseline(pair, "bad").admission == "waived"  # claimed, nothing measured yet
+    _measure(pair, "bad", subsets=["valA"])  # one claimed subset is an answer already
+    with pytest.raises(ValidationFailed, match="^unjudged_candidate: ") as ei:
+        _as_baseline(pair, "bad")
+    message = str(ei.value)
+    assert ei.value.fields == {"run": "bad"}
+    assert "['p-bad']" in message and "vcp eval judge" in message and "--kind probe" in message
+    bad = load_run(pair.roots.data, "bad")
+    gate = admit(pair.roots.data, pair.eval_paths, bad, None, "probe", "look")
+    assert gate.admission == "waived"
+    _measure(pair, "good")
+    _measure(pair, "bad")
+    assert _judge(pair, "p-bad").verdict == "FAIL"  # judged: the verdict decides from here on
+    with pytest.raises(ValidationFailed, match="^failed_candidate: "):
+        _as_baseline(pair, "bad")
+
+
+def test_a_passed_candidate_with_another_measured_claim_must_have_it_judged_too(pair):
+    seed_eval_runs(pair)
+    _claim(pair, "p1", "good", baseline="bad")
+    _claim(pair, "p2", "good", baseline="bad")
+    # a third claim on a subset nobody measures
+    _claim(pair, "p-sealed", "good", baseline="bad", subsets=("holdout",), min_bases=1)
+    _measure(pair, "good")
+    _measure(pair, "bad")
+    assert _judge(pair, "p1").verdict == "PASS"
+    with pytest.raises(ValidationFailed, match="^unjudged_candidate: ") as ei:
+        _as_baseline(pair, "good")
+    assert "['p2']" in str(ei.value)  # not p1 (judged), not p-sealed (its subset was not measured)
+    _judge(pair, "p2")
+    assert _as_baseline(pair, "good").admission == "waived"
+
+
+def test_unjudged_claims_reads_only_registered_claims_of_that_candidate(pair):
+    seed_eval_runs(pair)
+    _claim(pair, "p-bad", "bad")
+    _measure(pair, "good")
+    _measure(pair, "bad")
+    claims = [pr for pr, _ in registered_claims(pair.eval_paths)]
+    readings = ReadingsLedger(pair.eval_paths.measure_dir / READINGS_LEDGER)
+    assert unjudged_claims(claims, {}, readings, "bad") == ["p-bad"]
+    assert unjudged_claims(claims, {}, readings, "good") == []  # the baseline of p-bad
+    judged = {"p-bad": _judgement("p-bad", "bad", "INVALID")}
+    assert unjudged_claims(claims, judged, readings, "bad") == []
+
+
+def test_a_removed_or_edited_claim_stops_the_baseline_gate_instead_of_opening_it(pair):
+    seed_eval_runs(pair)
+    _claim(pair, "p-bad", "bad")
+    _measure(pair, "bad")
+    path = prereg_path(pair.eval_paths, "p-bad")
+    kept = path.read_bytes()
+    path.write_bytes(kept.replace(b"candidate_run: bad", b"candidate_run: nobody"))
+    with pytest.raises(IntegrityError, match="^mismatch: "):
+        _as_baseline(pair, "bad")
+    path.unlink()
+    with pytest.raises(ValidationFailed, match="^not_found: .*yaml is gone") as ei:
+        _as_baseline(pair, "bad")
+    assert ei.value.fields == {"prereg": "p-bad"}
+    path.write_bytes(kept)
+    with pytest.raises(ValidationFailed, match="^unjudged_candidate: "):
+        _as_baseline(pair, "bad")

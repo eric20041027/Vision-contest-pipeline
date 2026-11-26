@@ -20,6 +20,7 @@ from vcp.code.grade import code_info
 from vcp.code.scan import scan_root
 from vcp.code.snapshot import code_ref, write_snapshot
 from vcp.core.config import dump_yaml_model
+from vcp.core.hashing import sha256_file
 from vcp.core.paths import DatasetPaths
 from vcp.core.time import stamp
 from vcp.data.dataset import Dataset
@@ -28,10 +29,10 @@ from vcp.data.source_audit import write_source_audit
 from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
 from vcp.measure.ingest import IngestSpec, ingest
 from vcp.measure.judge import JudgeSpec, judge_prereg
-from vcp.measure.ledger import READINGS_LEDGER, ReadingsLedger
+from vcp.measure.ledger import READINGS_LEDGER, ReadingsLedger, append_row
 from vcp.measure.measure import MeasureSpec, measure_run
 from vcp.measure.predictions import write_predictions
-from vcp.measure.prereg import create_prereg
+from vcp.measure.prereg import PreregLogEntry, create_prereg, prereg_path
 from vcp.measure.runs import load_run, save_run
 from vcp.measure.schema import Prediction, PreRegistration
 from vcp.submit.ledger import SubmissionLedger
@@ -251,6 +252,29 @@ def seed_judgements(pair, *, bad_claim: bool = True) -> None:
                 configs_root=pair.roots.configs,
             )
         )
+
+
+def log_claim(pair, pid: str, candidate: str, baseline: str) -> None:
+    """A claim on accuracy over valA / valB written into the prereg directory and log without
+    ``create_prereg``'s refusals: what a claim registered after its candidate was measured
+    looks like on disk."""
+    claim = PreRegistration(
+        prereg_id=pid,
+        claim=f"{candidate} beats {baseline}",
+        component=candidate,
+        component_class="model",
+        baseline_run=baseline,
+        candidate_run=candidate,
+        metric="accuracy",
+        subsets=["valA", "valB"],
+        created_at=STAMP,
+    )
+    path = prereg_path(pair.eval_paths, pid)
+    dump_yaml_model(claim, path)
+    append_row(
+        pair.eval_paths.prereg_log,
+        PreregLogEntry(prereg_id=pid, sha256=sha256_file(path), ts=stamp()),
+    )
 
 
 # Ledger rows without the ceremony: the least each event must carry (vcp.submit.schema._REQUIRED),

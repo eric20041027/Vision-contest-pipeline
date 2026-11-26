@@ -8,6 +8,7 @@ from submit_fixtures import (
     STAMP,
     TEST,
     ingest_run,
+    log_claim,
     random_scores,
     seed_eval_runs,
     seed_judgements,
@@ -69,6 +70,17 @@ def test_a_failed_candidate_cannot_be_staged_as_a_baseline(ready_bad_claim):
     with pytest.raises(ValidationFailed, match="^failed_candidate: ") as seen:
         stage(_spec(ready, "B1", "bad", "bad.test", kind="baseline", reason="first"))
     assert seen.value.fields == {"run": "bad"} and "--kind probe" in str(seen.value)
+    assert not ready.test_paths.submit_dir.exists()
+    probe = stage(_spec(ready, "P1", "bad", "bad.test", kind="probe", reason="look"))
+    assert probe.staged.gate.admission == "waived"
+
+
+def test_a_measured_candidate_nobody_judged_cannot_be_staged_as_a_baseline(ready):
+    """`ready` measured `bad` and judged nothing about it; a claim naming it is still open."""
+    log_claim(ready, "p-open", "bad", "good")
+    with pytest.raises(ValidationFailed, match="^unjudged_candidate: ") as seen:
+        stage(_spec(ready, "B1", "bad", "bad.test", kind="baseline", reason="first"))
+    assert seen.value.fields == {"run": "bad"} and "['p-open']" in str(seen.value)
     assert not ready.test_paths.submit_dir.exists()
     probe = stage(_spec(ready, "P1", "bad", "bad.test", kind="probe", reason="look"))
     assert probe.staged.gate.admission == "waived"

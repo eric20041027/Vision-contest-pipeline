@@ -3,6 +3,7 @@ never by the public board."""
 
 from __future__ import annotations
 
+import functools
 import json
 import math
 from collections.abc import Callable, Iterator
@@ -20,10 +21,17 @@ from vcp.data.evidence import IntactMemo
 from vcp.data.split import load_plan
 from vcp.measure.ledger import READINGS_LEDGER, ReadingsLedger
 from vcp.measure.metrics import effective_params, get_metric, params_key
+from vcp.measure.prereg import registered_claims
 from vcp.measure.provenance import provenance
 from vcp.measure.runs import load_run
 from vcp.measure.schema import Reading, RunCard
-from vcp.submit.gate import FAILED_CANDIDATE, failed_claims, latest_judgements
+from vcp.submit.gate import (
+    FAILED_CANDIDATE,
+    UNJUDGED_CANDIDATE,
+    failed_claims,
+    latest_judgements,
+    unjudged_claims,
+)
 from vcp.submit.guards import assert_unlocked
 from vcp.submit.kernel import (
     code_grades,
@@ -166,26 +174,41 @@ def _errored(ledger: SubmissionLedger, submission_id: str) -> bool:
 
 
 UNSEAL_HINT = "run `vcp eval measure --run R --subsets <sealed> --unseal --reason ...` first"
+_CLAIM_WHYS = (FAILED_CANDIDATE, UNJUDGED_CANDIDATE)  # not ranked whatever the sealed reading
 
 
 def _nothing_ranked(entries: list[FinalEntry]) -> ValidationFailed:
     """``no_sealed_readings:``, and when uploads errored on the platform, how many: unsealing
-    the holdout does not help those (review of spec 2026-10-09, Minor 3). The unseal hint stays
-    for the entries that did not error."""
+    the holdout does not help those (review of spec 2026-10-09, Minor 3). Nor does it help a
+    baseline that is not ranked because of its run's claims. The unseal hint stays for the
+    entries that are neither."""
     errored = [e.submission_id for e in entries if e.why == "errored"]
-    if not errored:
+    failed = [e.submission_id for e in entries if e.why == FAILED_CANDIDATE]
+    unjudged = [e.submission_id for e in entries if e.why == UNJUDGED_CANDIDATE]
+    if not errored and not failed and not unjudged:
         return ValidationFailed(
             "no_sealed_readings: no uploaded candidate or baseline has a usable sealed reading; "
             + UNSEAL_HINT
         )
-    message = (
-        "no_sealed_readings: no uploaded candidate or baseline can be ranked; "
-        f"{len(errored)} of them errored on the platform ({', '.join(errored)}): their newest "
-        "upload has no score, so look there and send them again"
-    )
-    if any(e.why not in (*NOT_RANKED, "errored") for e in entries):
-        message += f"; for the others, {UNSEAL_HINT}"
-    return ValidationFailed(message)
+    parts = ["no_sealed_readings: no uploaded candidate or baseline can be ranked"]
+    if errored:
+        parts.append(
+            f"{len(errored)} of them errored on the platform ({', '.join(errored)}): their "
+            "newest upload has no score, so look there and send them again"
+        )
+    if failed:
+        parts.append(
+            f"{', '.join(failed)} ({FAILED_CANDIDATE}): the run is a claim's candidate and no "
+            "claim of it passed, so it is not ranked as a baseline"
+        )
+    if unjudged:
+        parts.append(
+            f"{', '.join(unjudged)} ({UNJUDGED_CANDIDATE}): a claim naming the run as its "
+            "candidate was measured and never judged; judge it with `vcp eval judge` first"
+        )
+    if any(e.why not in (*NOT_RANKED, "errored", *_CLAIM_WHYS) for e in entries):
+        parts.append(f"for the others, {UNSEAL_HINT}")
+    return ValidationFailed("; ".join(parts))
 
 
 def rank_key(sign: float) -> Callable[[FinalEntry], tuple[float, float, str]]:
@@ -273,6 +296,8 @@ def _final_entries(
     baseline whose run read the sealed subset)."""
     params_hash = params_key(params)
     latest_claims = latest_judgements(eval_paths)
+    # read once, and only if a baseline gets as far as being asked about its claims
+    claims = functools.cache(lambda: [pr for pr, _ in registered_claims(eval_paths)])
     warnings: list[str] = []
     readings = ReadingsLedger(eval_paths.measure_dir / READINGS_LEDGER)
     memo = IntactMemo()  # one for the table: a snapshot several runs share is hashed once
@@ -304,8 +329,11 @@ def _final_entries(
                 ):
                     why = "code_required"
             elif why == "" and st.kind == "baseline":
+                # what `stage --kind baseline` would refuse now is not ranked either
                 if failed_claims(latest_claims, card.run_id):
                     why = FAILED_CANDIDATE
+                elif unjudged_claims(claims(), latest_claims, readings, card.run_id):
+                    why = UNJUDGED_CANDIDATE
                 elif profile.sealed_subset in observed:
                     warnings.append(
                         f"observed_sealed: {sid} ({card.run_id!r}) read "

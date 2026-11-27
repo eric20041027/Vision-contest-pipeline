@@ -507,10 +507,13 @@ def test_concurrent_empty_bootstrap_holds_writer_lock_through_publication(
                 self.events.append("lock")
             elif query == "SELECT to_regnamespace(%s)":
                 assert self.locked, "catalog existence checked before writer lock"
+                if params != (postgres_schema.SCHEMA_NAME,):
+                    return _Cursor([(None,)])  # the schema's other name: never there
                 self.events.append(("exists", catalog["exists"]))
-                return _Cursor([("vcp_provenance" if catalog["exists"] else None,)])
+                name = postgres_schema.SCHEMA_NAME if catalog["exists"] else None
+                return _Cursor([(name,)])
             elif "obj_description" in query:
-                return _Cursor([("vcp_provenance_schema_version=1",)])
+                return _Cursor([(f"{postgres_schema.SCHEMA_NAME}_schema_version=1",)])
             elif query.startswith("CREATE SCHEMA"):
                 assert self.locked
                 self.pending_schema = True

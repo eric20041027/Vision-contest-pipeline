@@ -129,10 +129,10 @@ def _tracked(root: Path) -> list[str]:
     return sorted({name.decode("utf-8") for name in done.stdout.split(b"\0") if name})
 
 
-def _with_history_names(rules: Rules, tracked: Iterable[str]) -> Rules:
+def _with_history_names(rules: Rules, tracked: Iterable[str]) -> tuple[Rules, frozenset[bytes]]:
     """``rules`` plus one mask per file under an untouched prefix whose name holds the old name:
     a link to it from a rewritten file must keep pointing at it. Longest first, so a name that
-    contains another is held whole."""
+    contains another is held whole. Returns the rules and those masks."""
     stems = {
         PurePosixPath(rel).stem
         for rel in tracked
@@ -142,7 +142,7 @@ def _with_history_names(rules: Rules, tracked: Iterable[str]) -> Rules:
     if short:
         raise ValueError(f"untouched file names too short to mask safely: {short}")
     masks = tuple(re.escape(stem.encode("utf-8")) for stem in sorted(stems, key=len, reverse=True))
-    return replace(rules, masks=(*masks, *rules.masks))
+    return replace(rules, masks=(*masks, *rules.masks)), frozenset(masks)
 
 
 def _is_frozen(rel: str, rules: Rules) -> bool:
@@ -281,11 +281,12 @@ def _count(report: Report, reason: str, data: bytes) -> None:
         report.kept[reason] = report.kept.get(reason, 0) + hits
 
 
-def _visible(rel: str, data: bytes, rules: Rules, report: Report) -> bytes:
+def _visible(rel: str, data: bytes, rules: Rules, names: frozenset[bytes], report: Report) -> bytes:
     """``data`` with every old name a mask or a patch explains blanked out (and counted)."""
     for mask in rules.masks:
         for match in re.finditer(mask, data):
-            _count(report, f"mask {mask.decode('utf-8', 'replace')}", match.group(0))
+            label = "the name of an untouched file" if mask in names else f"mask {mask.decode()}"
+            _count(report, label, match.group(0))
         data = re.sub(mask, lambda match: _blank(match.group(0)), data)
     for patch in rules.patches:
         if patch.path == rel and patch.new in data:
@@ -294,14 +295,14 @@ def _visible(rel: str, data: bytes, rules: Rules, report: Report) -> bytes:
     return data
 
 
-def _scan(root: Path, rel: str, rules: Rules, report: Report) -> None:
+def _scan(root: Path, rel: str, rules: Rules, names: frozenset[bytes], report: Report) -> None:
     """Add the old names in the file now at ``rel`` to ``report``: explained or left over."""
     data = (root / rel).read_bytes()
     prefix = rules.reason(rel)
     if prefix is not None:
         _count(report, f"untouched {prefix}", rel.encode("utf-8") + b"\n" + data)
         return
-    if OLD_NAME.search(_visible(rel, rel.encode("utf-8"), rules, report)):
+    if OLD_NAME.search(_visible(rel, rel.encode("utf-8"), rules, names, report)):
         report.leftovers.append(f"{rel}: path")
     if b"\0" in data:
         return
@@ -310,7 +311,7 @@ def _scan(root: Path, rel: str, rules: Rules, report: Report) -> None:
         return
     head, tail = _split(data, _marker(rel, rules))
     _count(report, f"after the marker in {rel}", tail)
-    shown = _visible(rel, head, rules, report).split(b"\n")
+    shown = _visible(rel, head, rules, names, report).split(b"\n")
     for number, (line, original) in enumerate(zip(shown, head.split(b"\n"), strict=True), 1):
         if OLD_NAME.search(line):
             text = original.strip().decode("utf-8", "replace")[:160]
@@ -323,7 +324,7 @@ def rename(root: Path, rules: Rules, *, check: bool = False) -> Report:
     not made: before the rename it would be the whole tree."""
     report = Report()
     tracked = _tracked(root)
-    rules = _with_history_names(rules, tracked)
+    rules, names = _with_history_names(rules, tracked)
     copies = tuple(copy for _, copy in rules.mirrors)
     now: list[str] = []  # every tracked file the scan reads, at the path it has after this run
     patched: set[str] = set()
@@ -361,25 +362,25 @@ def rename(root: Path, rules: Rules, *, check: bool = False) -> Report:
     if not (check and report.changed):
         for rel in now:
             if (root / rel).is_file():
-                _scan(root, rel, rules, report)
+                _scan(root, rel, rules, names, report)
     return report
 
 
-def _run_tools(root: Path, paths: Sequence[str]) -> list[str]:
-    """Regenerate the lock file for the new project name, then sort the imports and format the
-    Python files the rename rewrote (the longer name moves both). Returns what failed."""
-    python = [path for path in paths if path.endswith(".py") and (root / path).is_file()]
-    commands = [["uv", "lock"]]
-    for start in range(0, len(python), 80):
-        batch = python[start : start + 80]
-        commands.append(["uv", "run", "ruff", "check", "--select", "I001", "--fix", "-q", *batch])
-        commands.append(["uv", "run", "ruff", "format", "-q", *batch])
+def _run_tools(root: Path) -> list[str]:
+    """Regenerate the lock file for the new project name, then sort the imports and format (the
+    longer name moves both; ruff's own configuration leaves the untouched trees out). Returns
+    what failed."""
+    commands = (
+        ["uv", "lock"],
+        ["uv", "run", "ruff", "check", "--select", "I001", "--fix", "-q", "."],
+        ["uv", "run", "ruff", "format", "-q", "."],
+    )
     errors = []
     for command in commands:
         done = subprocess.run(command, cwd=root, capture_output=True, text=True, errors="replace")
         if done.returncode != 0:
             said = (done.stderr or done.stdout).strip().splitlines()[-3:]
-            errors.append(f"`{' '.join(command[:6])} ...` failed: {' | '.join(said)}")
+            errors.append(f"`{' '.join(command)}` failed: {' | '.join(said)}")
     return errors
 
 
@@ -414,7 +415,7 @@ def main(argv: Sequence[str] | None = None, *, rules: Rules | None = None) -> in
     report = rename(root, rules, check=args.check)
     if not args.check and not report.errors:
         if report.changed and not args.no_tools:
-            report.errors.extend(_run_tools(root, report.paths))
+            report.errors.extend(_run_tools(root))
         again = rename(root, rules, check=True)  # a second run must find nothing to do
         report.errors.extend(again.errors)
         if again.changed:
@@ -443,6 +444,10 @@ RULES = Rules(
     masks=(
         rb"VCP-\d+",  # ticket ids of the 2026-09 audit and after
         rb"vcp-code/1",  # IDENTITY_PREFIX: part of every code snapshot id, never renamed
+        # names of things outside the repository, which this script does not rename
+        rb"VCP-PostgreSQL-17",  # the scheduled task of the evidence database on one machine
+        rb"vcp-pg17-evidence",  # its libpq service
+        rb"codex/vcp-visual-guide",  # a branch a hand-over note refers to
     ),
     untouched=(
         # records: what was written stays as it was written

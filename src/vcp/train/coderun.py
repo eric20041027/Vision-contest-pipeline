@@ -202,8 +202,9 @@ def _check_free(
     another kind or role (``check_name``), and it is not a ``--labels`` id of this call."""
     check_name(existing, name, role, kind)
     if name in labels:
+        ours = f"vcp's {kind} ref"
         raise ValidationFailed(
-            f"evidence_conflict: {name!r} is both a --labels id and the name of vcp's {kind} ref",
+            f"evidence_conflict: {name!r} is both a --labels id and the name of {ours}",
             fields={"evidence_name": name},
         )
 

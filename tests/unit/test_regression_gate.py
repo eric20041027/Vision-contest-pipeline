@@ -282,8 +282,8 @@ GATE: list[tuple[str, str, dict[str, list[str]]]] = [
     ),
     (
         "VCP-043 (#26)",
-        "train: the child learns its attempt number (VCP_ATTEMPT, Session.attempt) and it agrees "
-        "with its receipt ids, after --resume and after a crash too",
+        "train: the child learns its attempt number (VCP_ATTEMPT, Session.attempt) and it "
+        "agrees with its receipt ids, after --resume and after a crash too",
         {
             "tests/unit/train/test_run.py": [
                 "test_the_child_knows_its_attempt_and_its_receipts_agree",
@@ -451,8 +451,8 @@ GATE: list[tuple[str, str, dict[str, list[str]]]] = [
         "submit: select --record writes one selected row per distinct set and status says "
         "missing / slots / differs; sync and upload count the platform CLI's warning lines; "
         "train: low_disk: before the first write and after a failed attempt, disk_full: from "
-        "the console and from vcp's own writes, tmp= in train status; a yaml rewrite keeps the "
-        "old file whole and retries a shared target on Windows; an interrupted "
+        "the console and from vcp's own writes, tmp= in train status; a yaml rewrite keeps "
+        "the old file whole and retries a shared target on Windows; an interrupted "
         "train.log.jsonl append leaves no half line; a first checkpoint save that failed in a "
         "directory where nothing was registered is still found by train status",
         {

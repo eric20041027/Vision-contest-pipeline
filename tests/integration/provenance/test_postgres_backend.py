@@ -409,8 +409,9 @@ def test_verify_rejects_graph_gap_metadata_drift(postgres_harness, roots, stored
     generation = postgres_harness.reader_generation()
     with postgres_harness.connect() as connection:
         if stored is None:
+            gaps = "generation_id=%s AND key='graph_gaps'"
             connection.execute(
-                "DELETE FROM vcp_provenance.metadata WHERE generation_id=%s AND key='graph_gaps'",
+                f"DELETE FROM vcp_provenance.metadata WHERE {gaps}",
                 (generation,),
             )
         else:

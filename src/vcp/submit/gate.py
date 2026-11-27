@@ -109,8 +109,8 @@ def _assert_no_open_claim(eval_paths: DatasetPaths, run_id: str) -> None:
     if unjudged:
         raise ValidationFailed(
             f"{UNJUDGED_CANDIDATE}: run {run_id!r} is the candidate of {unjudged}, was measured "
-            "on their subsets and was never judged; judge them first (vcp eval judge --dataset "
-            f"{eval_paths.name} --prereg <id>), or use --kind probe to see its score",
+            "on their subsets and was never judged; judge them first (vcp eval judge "
+            f"--dataset {eval_paths.name} --prereg <id>), or use --kind probe to see its score",
             fields={"run": run_id},
         )
 

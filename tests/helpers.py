@@ -542,7 +542,8 @@ FAKE = """
 import os, sys, time
 from pathlib import Path
 print("VCP_RUN_ID", os.environ.get("VCP_RUN_ID"))
-print("VCP_SEED", os.environ.get("VCP_SEED"), "HASHSEED", os.environ.get("PYTHONHASHSEED"))
+seed = os.environ.get("VCP_SEED")
+print("VCP_SEED", seed, "HASHSEED", os.environ.get("PYTHONHASHSEED"))
 code = int(sys.argv[1]) if len(sys.argv) > 1 else 0
 Path("weights").mkdir(exist_ok=True)
 Path("weights/best.pt").write_bytes(b"best-" + str(code).encode())

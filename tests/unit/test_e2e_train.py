@@ -22,7 +22,8 @@ runner = CliRunner()
 FAKE = """
 import os, sys
 from pathlib import Path
-print("training with seed", os.environ.get("VCP_SEED"), "run", os.environ.get("VCP_RUN_ID"))
+seed, run = os.environ.get("VCP_SEED"), os.environ.get("VCP_RUN_ID")
+print("training with seed", seed, "run", run)
 Path("weights").mkdir(exist_ok=True)
 Path("weights/best.pt").write_bytes(b"best-" + os.environ.get("VCP_SEED", "").encode())
 Path("weights/last.pt").write_bytes(b"last")

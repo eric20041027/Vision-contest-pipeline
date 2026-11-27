@@ -94,8 +94,8 @@ class MaterializedReader:
                     # train silently on the run's own plan with no signal.
                     if record.dataset != name or record.plan_id != plan_id:
                         raise ValidationFailed(
-                            f"mismatch: reader asked for {name!r}/{plan_id!r} but vcp train run "
-                            f"bound {record.dataset!r}/{record.plan_id!r}",
+                            f"mismatch: reader asked for {name!r}/{plan_id!r} but "
+                            f"vcp train run bound {record.dataset!r}/{record.plan_id!r}",
                             fields={"run": record.run_id},
                         )
                     self.access = session.access(
@@ -120,8 +120,9 @@ class MaterializedReader:
                 samples = list(self.access.iter(subset))
             else:
                 if under_run:
+                    scope = "plan_id and subset"
                     raise AccessDeniedError(
-                        "denied: a training reader must name plan_id and subset under vcp train run"
+                        f"denied: a training reader must name {scope} under vcp train run"
                     )
                 dataset = Dataset.load(name, data_root=data_root, configs_root=configs_root)
                 self.card = dataset.card

@@ -101,7 +101,8 @@ def test_a_record_is_one_lf_terminated_line_in_the_days_file(tmp_path, monkeypat
     assert (
         path.read_bytes()
         == (
-            f'{{"ts": "{STAMP}", "level": "INFO", "logger": "vcp", "msg": "hello 中文", "k": 1}}\n'
+            f'{{"ts": "{STAMP}", "level": "INFO", "logger": "vcp", '
+            f'"msg": "hello 中文", "k": 1}}\n'
             f'{{"ts": "{STAMP}", "level": "WARNING", "logger": "vcp", "msg": "second"}}\n'
         ).encode()
     )

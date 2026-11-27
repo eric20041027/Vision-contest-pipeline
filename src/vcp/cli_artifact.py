@@ -249,8 +249,9 @@ def show_cmd(
             fields["supersedes"] = s.supersedes
         if superseded_by:
             fields["superseded_by"] = ",".join(superseded_by)
+        version = m.vcp_version
         human = [
-            f"{kind}/{artifact_id}  created_at={m.created_at}  vcp_version={m.vcp_version}",
+            f"{kind}/{artifact_id}  created_at={m.created_at}  vcp_version={version}",
             f"dataset={s.dataset or '-'}  plan_id={s.plan_id or '-'}  "
             f"seed={'-' if s.seed is None else s.seed}  params={s.params or '{}'}",
         ]
@@ -386,15 +387,13 @@ def status_cmd(
             for k in kinds
         ]
         for k in kinds:
+            relink = f"vcp artifact relink --kind {k.kind}"
             human += [
                 f"  partial {k.kind}/{p.id}  opened_at={p.opened_at or '?'}  "
                 f"failure={p.failure or '-'}"
                 for p in k.partial
             ]
-            human += [
-                f"  unlinked {k.kind}/{i}  (run `vcp artifact relink --kind {k.kind} --id {i}`)"
-                for i in k.unlinked
-            ]
+            human += [f"  unlinked {k.kind}/{i}  (run `{relink} --id {i}`)" for i in k.unlinked]
         if not kinds:
             human = ["no artifacts"]
         return status, fields, {"kinds": [asdict(k) for k in kinds]}, human

@@ -104,8 +104,8 @@ def snapshot_cmd(
         ]
         lines += [
             f"not_kept: {w.root.label} holds {w.outcome.not_kept} file(s) by sha only (an "
-            "earlier writer capped this snapshot); `vcp code export` and `vcp code verify --dir` "
-            "check them once you put them in"
+            "earlier writer capped this snapshot); `vcp code export` and "
+            "`vcp code verify --dir` check them once you put them in"
             for w in written
             if w.outcome.not_kept
         ]
@@ -358,7 +358,8 @@ def export_cmd(
         if res.not_kept:
             lines.append(
                 f"not_kept: {res.not_kept} file(s) have no bytes in the snapshot (see "
-                ".vcp-code/index.jsonl); put them in by hand and run `vcp code verify --dir`"
+                ".vcp-code/index.jsonl); put them in by hand and run "
+                "`vcp code verify --dir`"
             )
         payload = {"out": str(out), **fields}
         status: Status = "WARN" if res.not_kept else "OK"

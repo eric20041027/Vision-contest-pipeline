@@ -57,7 +57,7 @@ def _manifest(ctx: ConvertContext) -> tuple[dict[str, str], dict[int, int]]:
     )
     if sample_of is None or not valid_categories:
         raise ValidationFailed(
-            f"{path}: expected the vcp YOLO export's manifest ('images' mapping each flattened "
+            f"{path}: expected the vcp YOLO export's manifest ('images' maps each flattened "
             "image name to a row with 'sample_id', 'categories' entries with 'index' and 'id'); "
             "point --export-manifest at the vcp export directory, not somewhere else "
             "(re-export with the current vcp)"

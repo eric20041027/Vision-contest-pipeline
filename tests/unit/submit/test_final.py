@@ -405,10 +405,8 @@ def test_final_on_best_prints_next_and_warns_only_when_the_recorded_selection_di
     _best(uploaded)
     dry = final(TEST, dry_run=True, **_kw(uploaded))
     assert dry.selection is None and dry.recorded is None
-    assert (
-        dry.next_step
-        == "select S1 on the platform, then: vcp submit select --dataset beach-test --record S1"
-    )
+    command = "vcp submit select --dataset beach-test --record S1"
+    assert dry.next_step == f"select S1 on the platform, then: {command}"
     led = SubmissionLedger(uploaded.test_paths.submissions_log)
     led.append(selected_row(["S2"]))
     res = final(TEST, dry_run=True, **_kw(uploaded))

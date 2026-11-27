@@ -121,15 +121,16 @@ def write_source_audit(
         existing = store.reuse(spec, data_root, check_files=True)
     except IntegrityError as e:
         raise IntegrityError(
-            f"{e}; move artifacts/source_audit/{spec.id}/ aside and re-run `vcp data validate` "
-            "to rebuild it (content-addressed: the id stays the same)",
+            f"{e}; move artifacts/source_audit/{spec.id}/ aside and re-run "
+            "`vcp data validate` to rebuild it (content-addressed: the id stays the same)",
             fields=e.fields,
         ) from e
     except ValidationFailed as e:
         if not str(e).startswith("partial:"):
             raise
+        clean = "`vcp artifact clean --older-than 0 --apply`"
         raise ValidationFailed(
-            f"{e}; run `vcp artifact clean --older-than 0 --apply` then re-run `vcp data validate`",
+            f"{e}; run {clean} then re-run `vcp data validate`",
             fields=e.fields,
         ) from e
     if existing is not None:

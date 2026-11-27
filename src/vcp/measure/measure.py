@@ -325,8 +325,8 @@ def measure_run(spec: MeasureSpec) -> MeasureResult:
                 states.append("OK" if cell.anchored else "none")
                 if not cell.anchored:
                     warnings.append(
-                        f"no anchor for {cell.key}; run `vcp eval anchor` once a reference run "
-                        "exists"
+                        f"no anchor for {cell.key}; run `vcp eval anchor` once a reference "
+                        "run exists"
                     )
                 if cell.is_new:
                     pending.append(cell.reading)

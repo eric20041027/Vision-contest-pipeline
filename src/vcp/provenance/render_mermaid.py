@@ -414,8 +414,9 @@ def prepare_output(out: Path, data_root: Path) -> tuple[Path, str]:
         if not target.is_file():
             raise ValidationFailed(f"not_a_file: {target}")
         if not _is_ours(target):
+            writer = "vcp provenance graph"
             raise ValidationFailed(
-                f"exists: {target} was not written by vcp provenance graph; choose another --out"
+                f"exists: {target} was not written by {writer}; choose another --out"
             )
     return target, fmt
 

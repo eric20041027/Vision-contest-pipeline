@@ -326,8 +326,9 @@ def anchor_cmd(
             and r.prediction_sha == entry.sha256
         ]
         if not match:
+            cell = f"{subset}/{metric}/{pk}"
             raise ValidationFailed(
-                f"no reading for run {run!r} {subset}/{metric}/{pk}; run `vcp eval measure` first"
+                f"no reading for run {run!r} {cell}; run `vcp eval measure` first"
             )
         reading = match[-1]
         key = anchor_key(plan.plan_id, subset, metric, pk)

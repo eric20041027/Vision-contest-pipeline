@@ -295,8 +295,8 @@ class ArtifactWriter:
             raise IntegrityError(
                 f"mismatch: superseded artifact {self.spec.kind}/{old} no longer matches its "
                 f"manifest (mismatch={len(res.mismatch)} missing={len(res.missing)} "
-                f"extra={len(res.extra)}); it cannot be superseded until `vcp artifact verify` "
-                "passes",
+                f"extra={len(res.extra)}); it cannot be superseded until "
+                "`vcp artifact verify` passes",
                 fields={**self._ident(), "supersedes": old},
             )
         return sha256_file(store.manifest_path(self.data_root, self.spec.kind, old))

@@ -208,8 +208,9 @@ def _find_own_dir(directory: Path) -> str:
     found = [name for name in CODE_EXPORT_DIRS if os.path.lexists(directory / name / INDEX_FILE)]
     if not found:
         names = " or ".join(f"{name}/{INDEX_FILE}" for name in CODE_EXPORT_DIRS)
+        writer = "`vcp code export`"
         raise ValidationFailed(
-            f"not_found: {directory} has no {names}: it is not a directory `vcp code export` wrote"
+            f"not_found: {directory} has no {names}: it is not a directory {writer} wrote"
         )
     if len(found) > 1:
         raise ValidationFailed(

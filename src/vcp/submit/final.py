@@ -131,7 +131,8 @@ def resend_hint(profile: PlatformProfile, submission_id: str) -> str:
             f"upload {sid} again by hand, then: vcp submit record --dataset {test} --id {sid} "
             '--at "YYYY-MM-DD HH:MM"'
         )
-    return f'send it again: vcp submit upload --dataset {test} --id {sid} --force "{RESEND_REASON}"'
+    force = f'--force "{RESEND_REASON}"'
+    return f"send it again: vcp submit upload --dataset {test} --id {sid} {force}"
 
 
 def next_step_hint(profile: PlatformProfile, chosen: list[str]) -> str:

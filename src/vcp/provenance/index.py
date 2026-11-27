@@ -570,8 +570,8 @@ class ProvenanceIndex:
         if legacy != self.path and legacy.is_file():
             message += (
                 f". {legacy} is the index vcp 0.12 and earlier kept for the whole data root, "
-                "which 0.13 no longer reads: run `vcp provenance rebuild` once in each checkout, "
-                "and delete it once no 0.12 user remains"
+                "which 0.13 no longer reads: run `vcp provenance rebuild` once in each "
+                "checkout, and delete it once no 0.12 user remains"
             )
         return message
 

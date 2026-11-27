@@ -84,8 +84,8 @@ def check_evidence_file(name: str, path: Path, role: str) -> None:
         )
     if is_reserved_name(name):
         raise ValidationFailed(
-            f"role_reserved: name {name!r} is vcp's own (authorization, code.*, code_trace.*); "
-            "pick another name",
+            f"role_reserved: name {name!r} is vcp's own (authorization, code.*, "
+            "code_trace.*); pick another name",
             fields={"evidence_name": name},
         )
     if not path.exists():

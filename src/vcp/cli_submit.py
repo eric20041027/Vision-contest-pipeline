@@ -355,8 +355,8 @@ def upload_cmd(
             )
         if not out.row.confirmed:
             human.append(
-                f"unconfirmed: vcp could not tie this upload of {submission_id} to an entry on "
-                f"the platform. Before uploading it again, look there for a {submission_id} "
+                f"unconfirmed: vcp could not tie this upload of {submission_id} to an entry "
+                f"on the platform. Before uploading it again, look there for a {submission_id} "
                 f"entry near {out.row.at}: if there is one, another upload spends a submission. "
                 f"`vcp submit sync --dataset {dataset}` matches it later"
             )

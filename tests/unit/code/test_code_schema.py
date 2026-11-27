@@ -19,7 +19,7 @@ def test_the_low_code_layer_never_imports_the_training_layer(module):
     src = (
         "import sys\n"
         f"import vcp.code.{module}\n"
-        "bad = sorted(m for m in sys.modules if m == 'vcp.train' or m.startswith('vcp.train.'))\n"
+        "bad = sorted(m for m in sys.modules if (m + '.').startswith('vcp.train.'))\n"
         "print(bad)\n"
         "sys.exit(1 if bad else 0)\n"
     )

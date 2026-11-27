@@ -1,11 +1,11 @@
 """Project transform parity on real DICOM, with all derived files under tmp_path."""
 
-import importlib
 from pathlib import Path
 
 import numpy as np
 import pytest
 
+from helpers import contest_module
 from integration_helpers import load_real
 from vcp.core.paths import DatasetPaths
 from vcp.data.dataset import Dataset
@@ -17,7 +17,7 @@ pytestmark = pytest.mark.realdata
 
 def test_notebook_raw_transform_matches_materialized_reader(real_roots, tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "projects" / "rsna-knee"))
-    project = importlib.import_module("rsna_knee.data")
+    project = contest_module("rsna_knee.data")
     real = load_real("rsna-knee", real_roots)
     source = DatasetPaths.resolve(
         "rsna-knee", data_root=real_roots.data, configs_root=real_roots.configs

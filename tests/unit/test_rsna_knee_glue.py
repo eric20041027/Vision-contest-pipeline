@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from helpers import contest_module
 from vcp.core.errors import ValidationFailed
 from vcp.data.schema import Labels, Sample, View
 from vcp.train.reader import Record
@@ -71,7 +72,7 @@ def test_bundle_contains_only_declared_artifacts_and_private_notebook(knee_data,
 @pytest.fixture
 def knee_data(monkeypatch):
     monkeypatch.syspath_prepend(str(PROJECT))
-    return importlib.import_module("rsna_knee.data")
+    return contest_module("rsna_knee.data")
 
 
 def study():

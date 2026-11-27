@@ -721,3 +721,27 @@ def clear_tool_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
     for name in (*ENV_RENAMED, *ENV_RENAMED.values()):
         monkeypatch.delenv(name, raising=False)
+
+
+def contest_module(name: str) -> Any:
+    """Import a module of a finished contest under ``projects/``, or skip the test.
+
+    That code is a record: its checkpoints carry the hash of its files, so it is never edited,
+    and it imports the package under the name the package had when the contest ran. Once the
+    package is renamed the code runs only in the contest's own tagged worktree, and a test that
+    needs it has nothing to run against here."""
+    import importlib
+
+    from legacy_names import other_name
+    from vcp.core.legacy import DISTRIBUTION_RENAMED
+
+    try:
+        return importlib.import_module(name)
+    except ModuleNotFoundError as error:
+        missing = (error.name or "").split(".")[0]
+        if missing != other_name(DISTRIBUTION_RENAMED, vcp.__name__):
+            raise
+        pytest.skip(
+            f"{name} imports `{missing}`, the name this package had when the contest ran; "
+            "projects/ is a record and is not rewritten"
+        )

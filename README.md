@@ -2,10 +2,10 @@
   <img src="docs/assets/readme/hero.svg" width="100%" alt="MLverify. Your agent trains. MLverify decides which score counts. For image-recognition contests, with or without an agent. In the example terminal an agent reports that its candidate wins on both validation subsets, and mlverify eval judge returns verdict=FAIL because neither gain clears the pre-registered threshold.">
 </p>
 
-[![CI](https://github.com/eric20041027/mlverify/actions/workflows/ci.yml/badge.svg)](https://github.com/eric20041027/mlverify/actions/workflows/ci.yml)
+[![CI](https://github.com/eric20041027/Vision-contest-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/eric20041027/Vision-contest-pipeline/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/mlverify.svg)](https://pypi.org/project/mlverify/)
 [![Python versions](https://img.shields.io/pypi/pyversions/mlverify.svg)](https://pypi.org/project/mlverify/)
-[![Tests 4176](https://img.shields.io/badge/tests-4176%20passed-success.svg)](CONTRIBUTING.md)
+[![Tests 4333](https://img.shields.io/badge/tests-4333%20passed-success.svg)](CONTRIBUTING.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **English** · [繁體中文](README.zh-TW.md)
@@ -14,7 +14,7 @@
 
 MLverify is a command-line tool for image-recognition contests on Kaggle, AIdea and similar platforms. Your coding agent (Claude Code, Codex or another) keeps training with PyTorch, Ultralytics or anything else. MLverify runs the steps around the training: checking and splitting the data, measuring models, deciding which one to trust, submitting, and backing up. Without an agent it works the same way, and you type the commands yourself.
 
-Left alone, an agent can measure a candidate until it wins, look at the holdout, or quote the last score it saw. MLverify does not rely on the agent being careful. Where it can see the shortcut, the command refuses: a claim written after the candidate was first measured, a sealed subset opened without a reason, a candidate staged without a passing verdict. Where it cannot refuse, it keeps the record: a second judgement, a replaced prediction file and a submission staged under a waiver all stay in ledgers you can read later. The scores that count come from those ledgers, not from what the agent remembers.
+Left alone, an agent can measure a candidate until it wins, look at the holdout, or quote the last score it saw. MLverify does not rely on the agent being careful. Where it can see the shortcut, the command refuses: a claim written after the candidate was first measured, the same predictions brought back under another run id, a verdict asked for again with another seed, a sealed subset opened without a reason, a candidate staged without a passing verdict. A measured prediction file that is swapped for another makes its claim invalid. Where it cannot refuse, it keeps the record: every judgement, every opening of the holdout, every replaced file and every upload stay in ledgers you can read later. The scores that count come from those ledgers, not from what the agent remembers.
 
 ## What you get
 
@@ -54,7 +54,7 @@ You need Python 3.11 or newer.
 
 ```bash
 pip install mlverify
-curl -LO https://raw.githubusercontent.com/eric20041027/mlverify/v1.0.0rc1/examples/quickstart.py
+curl -LO https://raw.githubusercontent.com/eric20041027/Vision-contest-pipeline/v1.0.0rc1/examples/quickstart.py
 python quickstart.py
 ```
 
@@ -101,7 +101,7 @@ The candidate still scores higher on both subsets, and the verdict is `FAIL`. Ne
 To read the code or change it, run the same script from a checkout. This route needs [uv](https://docs.astral.sh/uv/), which installs the Python 3.12 the repository develops on if you do not have it.
 
 ```bash
-git clone https://github.com/eric20041027/mlverify && cd mlverify
+git clone https://github.com/eric20041027/Vision-contest-pipeline && cd Vision-contest-pipeline
 uv sync
 uv run python examples/quickstart.py
 ```
@@ -137,11 +137,11 @@ This is the last step of the quickstart, with the `next:` line shortened. The de
 Ten skills teach an agent the rules, so it does not have to guess. An agent learns, for example, not to pre-register after measuring, not to open the holdout casually, and not to stage a candidate whose verdict was `FAIL`. They ship as a Claude Code plugin:
 
 ```bash
-claude plugin marketplace add eric20041027/mlverify
+claude plugin marketplace add eric20041027/Vision-contest-pipeline
 claude plugin install mlverify@mlverify
 ```
 
-In any project the skills then answer to `/mlverify:<skill>`; start a session with `/mlverify:mlverify-orientation`. The agent also needs the tool itself, so install `mlverify` in the environment it runs commands from. Inside this repository the same skills live in `.claude/skills/` for Claude Code and `.agents/skills/` for Codex. A local checkout works as a marketplace too (`claude plugin marketplace add C:/path/to/mlverify`); it is loaded in place, so `git pull` updates the skills.
+In any project the skills then answer to `/mlverify:<skill>`; start a session with `/mlverify:mlverify-orientation`. The agent also needs the tool itself, so install `mlverify` in the environment it runs commands from. Inside this repository the same skills live in `.claude/skills/` for Claude Code and `.agents/skills/` for Codex. A local checkout works as a marketplace too (`claude plugin marketplace add C:/path/to/Vision-contest-pipeline`); it is loaded in place, so `git pull` updates the skills.
 
 [docs/guides/AGENT_SKILLS.md](docs/guides/AGENT_SKILLS.md) lists every skill, when it fires, what it stops the agent from doing wrong, and the prompt to delegate a whole contest.
 
@@ -158,8 +158,8 @@ The first rules answered the failures we could not catch that time, and the RSNA
 | What goes wrong | What MLverify does about it |
 |---|---|
 | **Leakage.** Validation looks great and the private leaderboard collapses. Near-duplicate images sit on both sides of the split, test images overlap the training data, or the holdout gets peeked at. | `mlverify data audit` flags near-duplicates and test overlap before you split. The split plan is written once and never edited. The holdout is sealed: opening it through MLverify needs a reason, is logged and is counted at the final pick. |
-| **Wishful model selection.** A candidate "wins" because it was measured until it did. | The claim is written down before the candidate is measured. `mlverify eval judge` admits the candidate only if it wins on as many independent validation subsets as the claim requires. Every judgement is appended, so a pass reached on the fifth try shows the four before it. Ensemble members are admitted one by one in the same way. |
-| **Submission chaos.** Which model was submission 37? How much quota is left? Which two did you pick as final? | Every submission is staged from a pair of runs and identified by its weights hash. Staging refuses a deadline that has passed and a candidate that was never admitted; staging it as a baseline instead needs a written reason, which stays in the ledger. Uploads count against the quota, and everything lands in an append-only ledger. `mlverify submit final` picks from sealed readings and locks the ledger. |
+| **Wishful model selection.** A candidate "wins" because it was measured until it did. | The claim is written down before the candidate is measured. `mlverify eval judge` admits the candidate only if it wins on as many independent validation subsets as the claim requires. Every judgement is appended, and the same readings cannot be judged again with another seed, so when the fifth candidate passes, the four that failed are still on record. Ensemble members are admitted one by one in the same way. |
+| **Submission chaos.** Which model was submission 37? How much quota is left? Which two did you pick as final? | Every submission is staged from a pair of runs and identified by its weights hash. Staging refuses a deadline that has passed and a candidate that was never admitted. A run whose claim failed, or that was measured and never judged, cannot be staged as a baseline instead; a baseline or a probe needs a written reason, which stays in the ledger. Uploads count against the quota, and everything lands in an append-only ledger. `mlverify submit final` picks from sealed readings and locks the ledger. |
 | **Lost evidence.** A week later nobody can rebuild the score. A teammate or an agent picking the work up cannot tell what was trained on what. | Every command leaves its evidence on disk. A backup manifest is generated backwards from a result and verified copy by copy. When the organiser changes the data, `mlverify provenance stale` marks the runs the change invalidates. |
 
 <p align="center">
@@ -179,9 +179,9 @@ VERDICT cmd=eval.judge status=OK dataset=demo prereg=p1 verdict=PASS bases_posit
 | `OK` | 0 | The command did its work. |
 | `WARN` | 0 | The command did its work, and there is something you should read. |
 | `FAIL` | 1 | A check did not pass, or MLverify refused the request. |
-| `ABORT` | 2 | The command stopped on an error: a lock timeout, a nearly full disk, a missing input or plugin, an unexpected exception. A few refusals end here too, such as opening a sealed subset without a reason. |
+| `ABORT` | 2 | The command could not do its work: a lock timeout, a nearly full disk, a missing input or plugin, an unknown name, a split plan that does not fit the dataset, an anchor reading that no longer reproduces, an unexpected exception. |
 
-Commands never ask questions. With `--json` the result goes to stdout and the verdict to stderr, so a script or an agent can read both. The one exception to the `VERDICT` line is a mistyped command or option: it prints a usage error and exits 2.
+Commands never ask questions. With `--json` the result goes to stdout and the verdict to stderr, so a script or an agent can read both. A mistyped command or option is refused before any command runs: it prints the usage error, exits 2, and still ends with a `VERDICT` line (`cmd=usage status=ABORT`).
 
 ### Records are written once or only grow
 
@@ -218,7 +218,7 @@ flowchart TD
 
 The commands themselves refuse to break gates 1, 3, 4, 6 and 7, and an upload needs a staged submission. Gate 2 and the verify step of gate 5 are the order `next` recommends.
 
-Ensembles follow the same pattern. `mlverify fuse` records the recipe, and each member has to pass its own with-it versus without-it claim. The full lifecycle with every branch is in [the visual guide](docs/guides/VCP_VISUAL_GUIDE.md) (in Chinese).
+Ensembles follow the same pattern. `mlverify fuse` records the recipe, and each member has to pass its own with-it versus without-it claim. The full lifecycle with every branch is in [the visual guide](docs/guides/MLVERIFY_VISUAL_GUIDE.md) (in Chinese).
 
 ## Commands
 
@@ -273,7 +273,7 @@ Contest-specific metrics, converters, fusers and output formats live in your own
 
 1. **Install one version.** Install a release in the environment you run commands from, for example `pip install "mlverify==1.0.0rc1"`; `uv tool install` works too if you only need the command. A training environment needs MLverify only when the training script reads data through its accessor or `Session`. Then it needs the same minor version: `mlverify train run` refuses to start a training venv that has another one.
 2. **Give the contest its own folder.** A typical folder holds `prepare.py` (organiser format to `samples.jsonl`), `train.py` and `predict.py`, a `metrics.py` with the official scorer when MLverify does not ship it, and a `RUNBOOK.md` that records every real id, command and verdict, failures included. If the folder holds plugins, give it a valid Python module name such as `my_contest`.
-3. **Walk the chart above** and read each verdict before the next command, or let `mlverify next` name the next one. [`projects/rsna-knee/`](projects/rsna-knee/) is a real contest folder, and its [RUNBOOK](projects/rsna-knee/RUNBOOK.md) shows what such a record looks like.
+3. **Walk the chart above** and read each verdict before the next command, or let `mlverify next` name the next one. [`projects/rsna-knee/`](projects/rsna-knee/) is a real contest folder, and its [RUNBOOK](projects/rsna-knee/RUNBOOK.md) shows what such a record looks like. Its code imports the package under the name it had then, so read it as a record: it runs only from the release that contest was pinned to.
 
 If you also work on MLverify itself while a contest runs, pin the contest to a detached worktree at a release tag instead; `.claude/skills/mlverify-release-and-environments` has the exact commands.
 
@@ -297,8 +297,8 @@ MLverify sits next to the tools you already use rather than replacing them.
 
 MLverify is at `1.0.0rc1`, the release candidate for 1.0.0. [CHANGELOG.md](CHANGELOG.md) says what each release changed.
 
-- **1.0.0.** From 1.0.0 on, the artifact and ledger formats, the `VERDICT` fields, the `reason=` words and the exit code classes are a promise. Changing them means a major version. A minor version may add fields, events, commands and `reason=` words, and an older MLverify may still fail to read records that a newer one wrote.
-- **Coming from vcp.** MLverify was called vcp up to 0.18.0. The rename migrates nothing: records that vcp wrote are read as they are. Environment variables are now `MLVERIFY_*`; an old `VCP_*` variable without its new counterpart stops the command with a hint. The default data root moved to `~/mlverify-data` (`C:/mlverify-data` on Windows), and an old `vcp-data` directory is never adopted silently. The 1.0.0 entry in the changelog has the full list.
+- **1.0.0.** From 1.0.0 on, the artifact and ledger formats, the `VERDICT` fields, the `reason=` words and the exit code classes are a promise. Changing them means a major version. A minor version may add fields, events, commands and `reason=` words. It may also add refusals of shortcuts, each under a new `reason=` word. An older MLverify may still fail to read records that a newer one wrote.
+- **Coming from vcp.** MLverify was called vcp up to 0.18.0. The rename migrates nothing: records that vcp wrote are read as they are. Environment variables are now `MLVERIFY_*`; an old `VCP_*` variable without its new counterpart stops the command with a hint. The default data root moved to `~/mlverify-data` (`C:/mlverify-data` on Windows), and an old `vcp-data` directory is never adopted silently. A training environment needs `mlverify` installed in place of `vcp`. A training script that read `VCP_SEED` has to read `MLVERIFY_SEED`; that is the one name no command can check for you. The Claude Code plugin is now `mlverify@mlverify`. The 1.0.0 entry in the changelog has the full list.
 - **After 1.0.** A Python API for notebooks, an accessor that reads selected rows from a dataset stored as one large array, an end-to-end synthetic plugin flow, and, in 2.0, tabular and text data with K-fold and time-series splits.
 
 ## Documentation

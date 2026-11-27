@@ -2,10 +2,10 @@
   <img src="docs/assets/readme/zh-TW/hero.svg" width="100%" alt="MLverify。你的 agent 負責訓練，哪個分數算數，由 MLverify 決定。給影像辨識比賽用，有沒有 agent 都能用。範例終端機裡，agent 回報候選在兩個驗證子集都贏了，mlverify eval judge 卻判 verdict=FAIL，因為兩個進步幅度都沒過預登記的門檻。">
 </p>
 
-[![CI](https://github.com/eric20041027/mlverify/actions/workflows/ci.yml/badge.svg)](https://github.com/eric20041027/mlverify/actions/workflows/ci.yml)
+[![CI](https://github.com/eric20041027/Vision-contest-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/eric20041027/Vision-contest-pipeline/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/mlverify.svg)](https://pypi.org/project/mlverify/)
 [![Python versions](https://img.shields.io/pypi/pyversions/mlverify.svg)](https://pypi.org/project/mlverify/)
-[![Tests 4176](https://img.shields.io/badge/tests-4176%20passed-success.svg)](CONTRIBUTING.md)
+[![Tests 4333](https://img.shields.io/badge/tests-4333%20passed-success.svg)](CONTRIBUTING.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 [English](README.md) · **繁體中文**
@@ -14,7 +14,7 @@
 
 MLverify 是一個命令列工具，給在 Kaggle、AIdea 這類平台打影像辨識比賽的人用。你的 coding agent（Claude Code、Codex 或其他）照樣用 PyTorch、Ultralytics 或任何框架訓練，訓練周邊的步驟交給 MLverify：檢查和切分資料、量測模型、決定該相信哪一個模型、提交、備份。沒有 agent 也一樣能用，命令改由你自己下。
 
-放著不管的話，agent 可能會一直量到候選贏為止、偷看 holdout，或拿最後看到的那個分數來報。MLverify 不靠 agent 自己小心。看得到的捷徑，命令直接拒絕：候選量過之後才寫的主張、沒有理由就打開的封存子集、沒有通過判決就 stage 的候選。擋不了的，就留下紀錄：第二次判決、被換掉的預測檔、以豁免理由 stage 的提交，都留在之後讀得到的台帳裡。算數的分數來自這些台帳，而不是 agent 記得的那一個。
+放著不管的話，agent 可能會一直量到候選贏為止、偷看 holdout，或拿最後看到的那個分數來報。MLverify 不靠 agent 自己小心。看得到的捷徑，命令直接拒絕：候選量過之後才寫的主張、同一份預測換個 run id 再來一次、換個種子重判、沒有理由就打開的封存子集、沒有通過判決就 stage 的候選。量過的預測檔被換成別的內容，那條主張就判無效。擋不了的，就留下紀錄：每一次判決、每一次打開 holdout、每一個被換掉的檔、每一次上傳，都留在之後讀得到的台帳裡。算數的分數來自這些台帳，而不是 agent 記得的那一個。
 
 ## 你會得到什麼
 
@@ -54,7 +54,7 @@ MLverify 目前處理的是影像資料。表格和文字資料排在 2.0，見[
 
 ```bash
 pip install mlverify
-curl -LO https://raw.githubusercontent.com/eric20041027/mlverify/v1.0.0rc1/examples/quickstart.py
+curl -LO https://raw.githubusercontent.com/eric20041027/Vision-contest-pipeline/v1.0.0rc1/examples/quickstart.py
 python quickstart.py
 ```
 
@@ -101,7 +101,7 @@ VERDICT cmd=eval.judge status=OK dataset=demo prereg=p1 verdict=FAIL bases_posit
 想讀程式碼或改程式碼的話，從 checkout 跑同一個腳本。這條路需要 [uv](https://docs.astral.sh/uv/)；你沒有 repo 開發用的 Python 3.12 時，uv 會自己裝。
 
 ```bash
-git clone https://github.com/eric20041027/mlverify && cd mlverify
+git clone https://github.com/eric20041027/Vision-contest-pipeline && cd Vision-contest-pipeline
 uv sync
 uv run python examples/quickstart.py
 ```
@@ -137,11 +137,11 @@ VERDICT cmd=next status=OK dataset=demo plan=fixed-v1 gate=3 step=claim pending=
 十個 skill 把規則教給 agent，agent 就不用猜。例如 agent 會學到不在量完之後才預登記、不隨手打開 holdout、不把判決是 `FAIL` 的候選 stage 上去。它們做成了 Claude Code plugin：
 
 ```bash
-claude plugin marketplace add eric20041027/mlverify
+claude plugin marketplace add eric20041027/Vision-contest-pipeline
 claude plugin install mlverify@mlverify
 ```
 
-之後在任何專案都用 `/mlverify:<skill>` 呼叫，session 一開始先用 `/mlverify:mlverify-orientation`。agent 也需要工具本身，所以要在它下命令的那個環境裝 `mlverify`。在這個 repo 裡，同一組 skill 放在 `.claude/skills/`（Claude Code）和 `.agents/skills/`（Codex）。本機的 checkout 也可以當 marketplace（`claude plugin marketplace add C:/path/to/mlverify`）；它是原地載入的，所以 `git pull` 就會更新 skill。
+之後在任何專案都用 `/mlverify:<skill>` 呼叫，session 一開始先用 `/mlverify:mlverify-orientation`。agent 也需要工具本身，所以要在它下命令的那個環境裝 `mlverify`。在這個 repo 裡，同一組 skill 放在 `.claude/skills/`（Claude Code）和 `.agents/skills/`（Codex）。本機的 checkout 也可以當 marketplace（`claude plugin marketplace add C:/path/to/Vision-contest-pipeline`）；它是原地載入的，所以 `git pull` 就會更新 skill。
 
 [docs/guides/AGENT_SKILLS.md](docs/guides/AGENT_SKILLS.md)（英文）列出每個 skill、它的觸發時機、它擋掉 agent 的哪種錯，以及委派整場比賽用的 prompt。
 
@@ -158,8 +158,8 @@ MLverify 來自一份賽後報告。在 2026 AIdea 海洋廢棄物偵測比賽�
 | 出什麼錯 | MLverify 怎麼處理 |
 |---|---|
 | **洩漏。** 驗證分數很好看，private 榜一開就垮。近重複的影像跨在切分兩邊、測試影像和訓練資料重疊，或 holdout 被偷看了。 | `mlverify data audit` 在切分之前標出近重複和測試重疊。切分計畫寫一次就不再改。holdout 是封存的：透過 MLverify 打開要寫理由、會留紀錄，決選時也會算進開啟次數。 |
-| **一廂情願的選模。** 候選會「贏」，是因為一直量到它贏為止。 | 主張在量測候選之前就寫下來。`mlverify eval judge` 只在候選贏過主張要求數量的獨立驗證子集時才准它進來。每一次判決都會附加進台帳，所以第五次才通過的話，前面四次也都看得到。融合的成員也用同樣的方式逐一審。 |
-| **提交亂掉。** 第 37 發是哪個模型？配額還剩幾發？最後選了哪兩發？ | 每一發都從一組 run 配對 stage 出來，用權重的 hash 辨認身分。過了截止時間的提交、沒通過判決的候選，stage 都會拒絕；改用 baseline 的身分 stage 要寫理由，理由會留在台帳裡。上傳會扣配額，全部寫進只增不改的台帳。`mlverify submit final` 依封存子集的讀數決選，然後把台帳鎖起來。 |
+| **一廂情願的選模。** 候選會「贏」，是因為一直量到它贏為止。 | 主張在量測候選之前就寫下來。`mlverify eval judge` 只在候選贏過主張要求數量的獨立驗證子集時才准它進來。每一次判決都會附加進台帳，同一批讀數也不能換個種子重判，所以第五個候選才通過的話，前面失敗的四個也都看得到。融合的成員也用同樣的方式逐一審。 |
+| **提交亂掉。** 第 37 發是哪個模型？配額還剩幾發？最後選了哪兩發？ | 每一發都從一組 run 配對 stage 出來，用權重的 hash 辨認身分。過了截止時間的提交、沒通過判決的候選，stage 都會拒絕。主張失敗、或量過卻沒判的 run，也不能改用 baseline 的身分 stage；baseline 與 probe 都要寫理由，理由會留在台帳裡。上傳會扣配額，全部寫進只增不改的台帳。`mlverify submit final` 依封存子集的讀數決選，然後把台帳鎖起來。 |
 | **證據散掉。** 一週後沒有人重建得出那個分數。隊友或 agent 接手時，看不出什麼是用什麼訓練的。 | 每個命令都把證據留在磁碟上。備份清單從一個結果反向產生，並逐份驗證副本。主辦方改了資料時，`mlverify provenance stale` 標出哪些 run 因此失效。 |
 
 <p align="center">
@@ -179,9 +179,9 @@ VERDICT cmd=eval.judge status=OK dataset=demo prereg=p1 verdict=PASS bases_posit
 | `OK` | 0 | 命令做完了。 |
 | `WARN` | 0 | 命令做完了，但有東西需要你看一下。 |
 | `FAIL` | 1 | 有一項檢查沒過，或 MLverify 拒絕了這個要求。 |
-| `ABORT` | 2 | 命令因為錯誤停下來：等鎖逾時、磁碟快滿、缺少輸入或 plugin、預期外的例外。少數拒絕也會落在這裡，例如沒有理由就打開封存子集。 |
+| `ABORT` | 2 | 命令沒辦法做它的工作：等鎖逾時、磁碟快滿、缺少輸入或 plugin、沒登記過的名字、跟資料集對不上的切分 plan、錨點讀數重現不出來、預期外的例外。 |
 
-命令從不發問。加上 `--json` 時，結果進 stdout、判決進 stderr，腳本和 agent 兩邊都讀得到。唯一沒有 `VERDICT` 的情況是命令或選項打錯：這時會印出用法錯誤，exit code 是 2。
+命令從不發問。加上 `--json` 時，結果進 stdout、判決進 stderr，腳本和 agent 兩邊都讀得到。命令或選項打錯時，還沒有任何命令開始跑就被拒絕：照樣印出用法錯誤、exit code 是 2，最後一樣有一行 `VERDICT`（`cmd=usage status=ABORT`）。
 
 ### 紀錄只寫一次，或只增不改
 
@@ -218,7 +218,7 @@ flowchart TD
 
 第 1、3、4、6、7 關由命令本身把關，違反就拒絕；上傳也一定要先 stage。第 2 關和第 5 關的 verify 是 `next` 建議的順序。
 
-融合走同一套做法。`mlverify fuse` 記下配方，每個成員都要通過自己那條「有它」對「沒有它」的主張。包含所有分支的完整流程在[視覺導覽](docs/guides/VCP_VISUAL_GUIDE.md)。
+融合走同一套做法。`mlverify fuse` 記下配方，每個成員都要通過自己那條「有它」對「沒有它」的主張。包含所有分支的完整流程在[視覺導覽](docs/guides/MLVERIFY_VISUAL_GUIDE.md)。
 
 ## 命令群
 
@@ -273,7 +273,7 @@ COCO mAP、mIoU 和 Dice 需要 `eval` 這組額外相依，DICOM 匯入器需�
 
 1. **只裝一個版本。** 在你下命令的那個環境裝一個發行版，例如 `pip install "mlverify==1.0.0rc1"`；只需要命令本身的話，`uv tool install` 也可以。訓練環境只有在訓練腳本經由 MLverify 的存取器或 `Session` 讀資料時才需要 MLverify，而且這時要是同一個 MINOR 版：訓練 venv 裝的是別的 MINOR 時，`mlverify train run` 會拒絕開始。
 2. **給比賽一個自己的資料夾。** 通常會有 `prepare.py`（主辦方格式轉成 `samples.jsonl`）、`train.py` 和 `predict.py`、MLverify 沒有內建官方計分器時的 `metrics.py`，以及一份 `RUNBOOK.md`，記下每個真實的 id、命令和判決，失敗的也留著。資料夾裡有 plugin 的話，名稱必須是合法的 Python 模組名，例如 `my_contest`。
-3. **照上面那張圖走**，每個命令先讀判決再下一個，或讓 `mlverify next` 告訴你下一個命令。[`projects/rsna-knee/`](projects/rsna-knee/) 是一個真實比賽的資料夾，它的 [RUNBOOK](projects/rsna-knee/RUNBOOK.md) 可以看到這種紀錄實際的樣子。
+3. **照上面那張圖走**，每個命令先讀判決再下一個，或讓 `mlverify next` 告訴你下一個命令。[`projects/rsna-knee/`](projects/rsna-knee/) 是一個真實比賽的資料夾，它的 [RUNBOOK](projects/rsna-knee/RUNBOOK.md) 可以看到這種紀錄實際的樣子。它的程式碼 import 的是這個套件當時的名字，請當成紀錄來讀：要執行得用那場比賽釘住的那一版。
 
 如果比賽進行中你也在開發 MLverify 本身，改成把比賽釘在某個 release tag 的 detached worktree 上；確切的命令在 `.claude/skills/mlverify-release-and-environments`。
 
@@ -297,8 +297,8 @@ MLverify 和你已經在用的工具並排使用，而不是取代它們。
 
 MLverify 目前是 `1.0.0rc1`，也就是 1.0.0 的候選版。每一版改了什麼都寫在 [CHANGELOG.md](CHANGELOG.md)。
 
-- **1.0.0。** 從 1.0.0 起，產物和台帳的格式、`VERDICT` 欄位、`reason=` 字彙和 exit code 的類別都是對外的承諾，要改就是 MAJOR 版。MINOR 版可以新增欄位、事件、命令和 `reason=` 字；舊版的 MLverify 讀到新版寫的紀錄，仍然可能讀不了。
-- **從 vcp 升上來。** MLverify 到 0.18.0 為止叫 vcp。改名不搬動任何東西：vcp 寫下的紀錄照原樣讀。環境變數改成 `MLVERIFY_*`；設了舊的 `VCP_*`、卻沒有對應的新名字時，命令會停下來並提示要改成什麼。預設的資料根目錄改成 `~/mlverify-data`（Windows 是 `C:/mlverify-data`），舊的 `vcp-data` 目錄不會被默默沿用。完整清單在 changelog 的 1.0.0 條目。
+- **1.0.0。** 從 1.0.0 起，產物和台帳的格式、`VERDICT` 欄位、`reason=` 字彙和 exit code 的類別都是對外的承諾，要改就是 MAJOR 版。MINOR 版可以新增欄位、事件、命令和 `reason=` 字，也可以新增擋捷徑的拒絕，每一種各帶新的 `reason=` 字。舊版的 MLverify 讀到新版寫的紀錄，仍然可能讀不了。
+- **從 vcp 升上來。** MLverify 到 0.18.0 為止叫 vcp。改名不搬動任何東西：vcp 寫下的紀錄照原樣讀。環境變數改成 `MLVERIFY_*`；設了舊的 `VCP_*`、卻沒有對應的新名字時，命令會停下來並提示要改成什麼。預設的資料根目錄改成 `~/mlverify-data`（Windows 是 `C:/mlverify-data`），舊的 `vcp-data` 目錄不會被默默沿用。訓練環境裡要把 `vcp` 換成 `mlverify`。訓練腳本原本讀 `VCP_SEED` 的，要改讀 `MLVERIFY_SEED`；只有這一個名字沒有命令能替你檢查。Claude Code plugin 現在是 `mlverify@mlverify`。完整清單在 changelog 的 1.0.0 條目。
 - **1.0 之後。** 給 notebook 用的 Python API、一個能從單一大陣列形式的資料集裡讀取指定列的存取器、一條合成 plugin 的端到端流程；2.0 再加表格和文字資料，以及 K-fold 和時序切分。
 
 ## 文件

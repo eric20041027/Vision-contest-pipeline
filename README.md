@@ -14,7 +14,7 @@
 
 MLverify is a command-line tool for image-recognition contests on Kaggle, AIdea and similar platforms. Your coding agent (Claude Code, Codex or another) keeps training with PyTorch, Ultralytics or anything else. MLverify runs the steps around the training: checking and splitting the data, measuring models, deciding which one to trust, submitting, and backing up. Without an agent it works the same way, and you type the commands yourself.
 
-Left alone, an agent can measure a candidate until it wins, look at the holdout, or quote the last score it saw. MLverify does not rely on the agent being careful. Where it can see the shortcut, the command refuses: a claim written after the candidate was first measured, the same predictions brought back under another run id, a verdict asked for again with another seed, a sealed subset opened without a reason, a candidate staged without a passing verdict. A measured prediction file that is swapped for another makes its claim invalid. Where it cannot refuse, it keeps the record: every judgement, every opening of the holdout, every replaced file and every upload stay in ledgers you can read later. The scores that count come from those ledgers, not from what the agent remembers.
+Left alone, an agent can measure a candidate until it wins, look at the holdout, or quote the last score it saw. MLverify does not rely on the agent being careful. Where it can see the shortcut, the command refuses: a claim written after the candidate's predictions were measured, under its own run id or another one, a verdict asked for again with another seed, a sealed subset opened without a reason, a candidate staged without a passing verdict. A claim is judged INVALID if, after it was written, the same predictions are measured under another run id or a measured prediction file is swapped for another. Where it cannot refuse, it keeps the record: every judgement, every opening of the holdout, every replaced file and every upload stay in ledgers you can read later. The scores that count come from those ledgers, not from what the agent remembers.
 
 ## What you get
 
@@ -141,7 +141,7 @@ claude plugin marketplace add eric20041027/Vision-contest-pipeline
 claude plugin install mlverify@mlverify
 ```
 
-In any project the skills then answer to `/mlverify:<skill>`; start a session with `/mlverify:mlverify-orientation`. The agent also needs the tool itself, so install `mlverify` in the environment it runs commands from. Inside this repository the same skills live in `.claude/skills/` for Claude Code and `.agents/skills/` for Codex. A local checkout works as a marketplace too (`claude plugin marketplace add C:/path/to/Vision-contest-pipeline`); it is loaded in place, so `git pull` updates the skills.
+In any project the skills then answer to `/mlverify:<skill>`; start a session with `/mlverify:mlverify-orientation`. The agent also needs the tool itself, so install `mlverify` in the environment it runs commands from. Inside this repository the same skills live in `.claude/skills/` for Claude Code and `.agents/skills/` for Codex. A local checkout works as a marketplace too (`claude plugin marketplace add C:/path/to/Vision-contest-pipeline`); the plugin is installed as a copy, so after a `git pull`, update it (`claude plugin update mlverify@mlverify`) and restart.
 
 [docs/guides/AGENT_SKILLS.md](docs/guides/AGENT_SKILLS.md) lists every skill, when it fires, what it stops the agent from doing wrong, and the prompt to delegate a whole contest.
 
@@ -178,8 +178,8 @@ VERDICT cmd=eval.judge status=OK dataset=demo prereg=p1 verdict=PASS bases_posit
 |---|---|---|
 | `OK` | 0 | The command did its work. |
 | `WARN` | 0 | The command did its work, and there is something you should read. |
-| `FAIL` | 1 | A check did not pass, or MLverify refused the request. |
-| `ABORT` | 2 | The command could not do its work: a lock timeout, a nearly full disk, a missing input or plugin, an unknown name, a split plan that does not fit the dataset, an anchor reading that no longer reproduces, an unexpected exception. |
+| `FAIL` | 1 | A check did not pass, MLverify refused the request, or a run, claim, file or dataset it was given does not exist (`not_found:`). |
+| `ABORT` | 2 | The command could not do its work: a lock timeout, a nearly full disk, a missing plugin or split plan, a name no registry knows (a metric, an importer), a split plan that does not fit the dataset, an anchor reading that no longer reproduces, an unexpected exception. Two refusals of `data split` end here too: a plan id already taken, and grouping by an audit that was never run. |
 
 Commands never ask questions. With `--json` the result goes to stdout and the verdict to stderr, so a script or an agent can read both. A mistyped command or option is refused before any command runs: it prints the usage error, exits 2, and still ends with a `VERDICT` line (`cmd=usage status=ABORT`).
 
@@ -298,7 +298,7 @@ MLverify sits next to the tools you already use rather than replacing them.
 MLverify is at `1.0.0rc1`, the release candidate for 1.0.0. [CHANGELOG.md](CHANGELOG.md) says what each release changed.
 
 - **1.0.0.** From 1.0.0 on, the artifact and ledger formats, the `VERDICT` fields, the `reason=` words and the exit code classes are a promise. Changing them means a major version. A minor version may add fields, events, commands and `reason=` words. It may also add refusals of shortcuts, each under a new `reason=` word. An older MLverify may still fail to read records that a newer one wrote.
-- **Coming from vcp.** MLverify was called vcp up to 0.18.0. The rename migrates nothing: records that vcp wrote are read as they are. Environment variables are now `MLVERIFY_*`; an old `VCP_*` variable without its new counterpart stops the command with a hint. The default data root moved to `~/mlverify-data` (`C:/mlverify-data` on Windows), and an old `vcp-data` directory is never adopted silently. A training environment needs `mlverify` installed in place of `vcp`. A training script that read `VCP_SEED` has to read `MLVERIFY_SEED`; that is the one name no command can check for you. The Claude Code plugin is now `mlverify@mlverify`. The 1.0.0 entry in the changelog has the full list.
+- **Coming from vcp.** MLverify was called vcp up to 0.18.0. The rename migrates nothing: records that vcp wrote are read as they are. Environment variables are now `MLVERIFY_*`; an old `VCP_*` variable without its new counterpart stops any command that reads it, with a hint. The default data root moved to `~/mlverify-data` (`C:/mlverify-data` on Windows), and an old `vcp-data` directory is never adopted silently. A training environment needs `mlverify` installed in place of `vcp`. `train run` passes the training command only the `MLVERIFY_*` names, so a training script that reads `VCP_SEED` or another `VCP_*` name itself has to switch; no command can check that for you. The Claude Code plugin is now `mlverify@mlverify`. The 1.0.0 entry in the changelog has the full list.
 - **After 1.0.** A Python API for notebooks, an accessor that reads selected rows from a dataset stored as one large array, an end-to-end synthetic plugin flow, and, in 2.0, tabular and text data with K-fold and time-series splits.
 
 ## Documentation

@@ -14,7 +14,7 @@
 
 MLverify 是一個命令列工具，給在 Kaggle、AIdea 這類平台打影像辨識比賽的人用。你的 coding agent（Claude Code、Codex 或其他）照樣用 PyTorch、Ultralytics 或任何框架訓練，訓練周邊的步驟交給 MLverify：檢查和切分資料、量測模型、決定該相信哪一個模型、提交、備份。沒有 agent 也一樣能用，命令改由你自己下。
 
-放著不管的話，agent 可能會一直量到候選贏為止、偷看 holdout，或拿最後看到的那個分數來報。MLverify 不靠 agent 自己小心。看得到的捷徑，命令直接拒絕：候選量過之後才寫的主張、同一份預測換個 run id 再來一次、換個種子重判、沒有理由就打開的封存子集、沒有通過判決就 stage 的候選。量過的預測檔被換成別的內容，那條主張就判無效。擋不了的，就留下紀錄：每一次判決、每一次打開 holdout、每一個被換掉的檔、每一次上傳，都留在之後讀得到的台帳裡。算數的分數來自這些台帳，而不是 agent 記得的那一個。
+放著不管的話，agent 可能會一直量到候選贏為止、偷看 holdout，或拿最後看到的那個分數來報。MLverify 不靠 agent 自己小心。看得到的捷徑，命令直接拒絕：候選的預測已經量過（不論用它自己的或別的 run id）才寫的主張、換個種子重判、沒有理由就打開的封存子集、沒有通過判決就 stage 的候選。主張寫下之後，同一份預測換個 run id 量過，或量過的預測檔被換成別的內容，那條主張就判無效。擋不了的，就留下紀錄：每一次判決、每一次打開 holdout、每一個被換掉的檔、每一次上傳，都留在之後讀得到的台帳裡。算數的分數來自這些台帳，而不是 agent 記得的那一個。
 
 ## 你會得到什麼
 
@@ -141,7 +141,7 @@ claude plugin marketplace add eric20041027/Vision-contest-pipeline
 claude plugin install mlverify@mlverify
 ```
 
-之後在任何專案都用 `/mlverify:<skill>` 呼叫，session 一開始先用 `/mlverify:mlverify-orientation`。agent 也需要工具本身，所以要在它下命令的那個環境裝 `mlverify`。在這個 repo 裡，同一組 skill 放在 `.claude/skills/`（Claude Code）和 `.agents/skills/`（Codex）。本機的 checkout 也可以當 marketplace（`claude plugin marketplace add C:/path/to/Vision-contest-pipeline`）；它是原地載入的，所以 `git pull` 就會更新 skill。
+之後在任何專案都用 `/mlverify:<skill>` 呼叫，session 一開始先用 `/mlverify:mlverify-orientation`。agent 也需要工具本身，所以要在它下命令的那個環境裝 `mlverify`。在這個 repo 裡，同一組 skill 放在 `.claude/skills/`（Claude Code）和 `.agents/skills/`（Codex）。本機的 checkout 也可以當 marketplace（`claude plugin marketplace add C:/path/to/Vision-contest-pipeline`）；plugin 裝進去的是一份複本，`git pull` 之後要再 `claude plugin update mlverify@mlverify` 並重開。
 
 [docs/guides/AGENT_SKILLS.md](docs/guides/AGENT_SKILLS.md)（英文）列出每個 skill、它的觸發時機、它擋掉 agent 的哪種錯，以及委派整場比賽用的 prompt。
 
@@ -178,8 +178,8 @@ VERDICT cmd=eval.judge status=OK dataset=demo prereg=p1 verdict=PASS bases_posit
 |---|---|---|
 | `OK` | 0 | 命令做完了。 |
 | `WARN` | 0 | 命令做完了，但有東西需要你看一下。 |
-| `FAIL` | 1 | 有一項檢查沒過，或 MLverify 拒絕了這個要求。 |
-| `ABORT` | 2 | 命令沒辦法做它的工作：等鎖逾時、磁碟快滿、缺少輸入或 plugin、沒登記過的名字、跟資料集對不上的切分 plan、錨點讀數重現不出來、預期外的例外。 |
+| `FAIL` | 1 | 有一項檢查沒過、MLverify 拒絕了這個要求，或指定的 run、主張、檔案、資料集不存在（`not_found:`）。 |
+| `ABORT` | 2 | 命令沒辦法做它的工作：等鎖逾時、磁碟快滿、缺少 plugin 或切分 plan、沒登記過的名字（指標、匯入器）、跟資料集對不上的切分 plan、錨點讀數重現不出來、預期外的例外。`data split` 有兩種拒絕也落在這裡：plan id 已經被用過，以及用從沒跑過的稽核來分組。 |
 
 命令從不發問。加上 `--json` 時，結果進 stdout、判決進 stderr，腳本和 agent 兩邊都讀得到。命令或選項打錯時，還沒有任何命令開始跑就被拒絕：照樣印出用法錯誤、exit code 是 2，最後一樣有一行 `VERDICT`（`cmd=usage status=ABORT`）。
 
@@ -298,7 +298,7 @@ MLverify 和你已經在用的工具並排使用，而不是取代它們。
 MLverify 目前是 `1.0.0rc1`，也就是 1.0.0 的候選版。每一版改了什麼都寫在 [CHANGELOG.md](CHANGELOG.md)。
 
 - **1.0.0。** 從 1.0.0 起，產物和台帳的格式、`VERDICT` 欄位、`reason=` 字彙和 exit code 的類別都是對外的承諾，要改就是 MAJOR 版。MINOR 版可以新增欄位、事件、命令和 `reason=` 字，也可以新增擋捷徑的拒絕，每一種各帶新的 `reason=` 字。舊版的 MLverify 讀到新版寫的紀錄，仍然可能讀不了。
-- **從 vcp 升上來。** MLverify 到 0.18.0 為止叫 vcp。改名不搬動任何東西：vcp 寫下的紀錄照原樣讀。環境變數改成 `MLVERIFY_*`；設了舊的 `VCP_*`、卻沒有對應的新名字時，命令會停下來並提示要改成什麼。預設的資料根目錄改成 `~/mlverify-data`（Windows 是 `C:/mlverify-data`），舊的 `vcp-data` 目錄不會被默默沿用。訓練環境裡要把 `vcp` 換成 `mlverify`。訓練腳本原本讀 `VCP_SEED` 的，要改讀 `MLVERIFY_SEED`；只有這一個名字沒有命令能替你檢查。Claude Code plugin 現在是 `mlverify@mlverify`。完整清單在 changelog 的 1.0.0 條目。
+- **從 vcp 升上來。** MLverify 到 0.18.0 為止叫 vcp。改名不搬動任何東西：vcp 寫下的紀錄照原樣讀。環境變數改成 `MLVERIFY_*`；設了舊的 `VCP_*`、卻沒有對應的新名字時，會讀到它的命令會停下來並提示要改成什麼。預設的資料根目錄改成 `~/mlverify-data`（Windows 是 `C:/mlverify-data`），舊的 `vcp-data` 目錄不會被默默沿用。訓練環境裡要把 `vcp` 換成 `mlverify`。`train run` 只把 `MLVERIFY_*` 名字交給訓練命令，訓練腳本自己讀 `VCP_SEED` 或其他 `VCP_*` 名字的，要改讀新名字；這沒有命令能替你檢查。Claude Code plugin 現在是 `mlverify@mlverify`。完整清單在 changelog 的 1.0.0 條目。
 - **1.0 之後。** 給 notebook 用的 Python API、一個能從單一大陣列形式的資料集裡讀取指定列的存取器、一條合成 plugin 的端到端流程；2.0 再加表格和文字資料，以及 K-fold 和時序切分。
 
 ## 文件

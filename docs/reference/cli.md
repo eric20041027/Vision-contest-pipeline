@@ -90,6 +90,8 @@ VERDICT cmd=next status=OK dataset=demo plan=fixed-v1 gate=3 step=claim pending=
 
 每個命令以 `VERDICT cmd=... status=OK|WARN|FAIL|ABORT ...` 收尾；`--json` 時結果到 stdout、VERDICT 到 stderr。終端機的 code page 編不出的字元改印成 ASCII 跳脫（`--json` 則是 ASCII 跳脫的同一份 JSON），VERDICT 一定印得出來。eval / fuse / train / submit / backup 失敗時仍帶命令已知的 dataset / run / recipe / id 等識別欄位；深層錯誤可提供更精確的身分。
 
+命令列本身被拒絕時（選項或命令打錯、少了必要的選項、值的型別不對）沒有任何命令跑過，用法與錯誤照舊印到 stderr、exit 照舊是 2，之後多一行 `VERDICT cmd=usage status=ABORT reason="usage: <錯誤訊息>"`（`cmd=usage` 是固定值；參數裡有 `--json` 時這一行到 stderr）。`--help` 與不帶子命令時印出的說明不是拒絕，沒有 VERDICT。
+
 讀資料的失敗用固定的 reason 字：`samples.jsonl`、dataset card、`categories` / `names` / `id_map` 檔不在是 `not_found:`；`source_audit` 的 `audit.json` 或索引列讀不動是 `mismatch: bad source audit …` / `mismatch: bad index row …`（`IntegrityError`，帶 `audit=`，FAIL）；開子集時 `subsets` 是空的 → FAIL `subsets: no subset given for plan …`（`plan=`）；開封存子集沒給理由 → FAIL（`SealedSubsetError:`，不是 ABORT）；不是 UTF-8 的 YAML 檔 → FAIL `invalid YAML`（不是 ABORT）。`vcp data labels` 的 `meta.<key>` 欄是空白的列不參與重複檢查（不會撞成 `duplicate_id:`）。
 
 ## Dataset evolution 與 provenance index

@@ -58,7 +58,7 @@ Changelog = "https://github.com/eric20041027/Vision-contest-pipeline/blob/main/C
 Issues = "https://github.com/eric20041027/Vision-contest-pipeline/issues"
 
 [project.scripts]
-vcp = "vcp.cli:app"
+vcp = "vcp.cli:main"
 
 [dependency-groups]
 dev = [

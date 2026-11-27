@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, NoReturn
 
 import typer
 from pydantic import TypeAdapter, ValidationError
@@ -17,6 +19,7 @@ from vcp.cli_common import (
     DataRootOpt,
     JsonOpt,
     NameOpt,
+    echo_line,
     parse_opts,
     render_table,
     run_command,
@@ -662,3 +665,46 @@ def materialize_cmd(
         return status, fields, payload, human
 
     run_command("materialize", json_mode, data_root, fn)
+
+
+# Click's exception classes, found through the ones Typer exports: Typer has carried its own copy
+# of Click since 0.2x and used the separate package before that, and both shapes are supported.
+_USAGE_ERROR = next(c for c in typer.BadParameter.__mro__ if c.__name__ == "UsageError")
+_CLICK_ERROR = next(c for c in typer.BadParameter.__mro__ if c.__name__ == "ClickException")
+
+
+def _show(error: Exception) -> None:
+    """Print a Click error as Typer's own entry point does: a rich panel when it can."""
+    try:
+        from typer import rich_utils
+    except ImportError:  # a Typer installed without rich
+        error.show()  # type: ignore[attr-defined]
+    else:
+        rich_utils.rich_format_error(error)  # type: ignore[arg-type]
+
+
+def main(argv: Sequence[str] | None = None) -> NoReturn:
+    """The console entry point: ``app``, and a VERDICT line for a command line Click refuses.
+
+    An unknown option or command, a missing option or a bad value never reaches a command, so
+    until now it ended with Click's message and exit 2 but no VERDICT. It still prints that
+    message to stderr and still exits 2; after it comes ``VERDICT cmd=usage status=ABORT
+    reason="usage: <message>"``, on stdout, or on stderr when ``--json`` is among the arguments
+    (where a command's own VERDICT goes). ``--help`` and the help a bare group prints are not
+    refusals and get no VERDICT. Everything else is exactly ``app()``.
+    """
+    try:
+        code = app(args=None if argv is None else list(argv), standalone_mode=False)
+    except typer.Abort:
+        typer.echo("Aborted!", err=True)
+        sys.exit(1)
+    except _CLICK_ERROR as error:
+        _show(error)
+        refused = isinstance(error, _USAGE_ERROR) and type(error).__name__ != "NoArgsIsHelpError"
+        if refused:
+            message = " ".join(error.format_message().split())  # type: ignore[attr-defined]
+            verdict = Verdict(cmd="usage", status="ABORT", fields={"reason": f"usage: {message}"})
+            args = sys.argv[1:] if argv is None else list(argv)
+            echo_line(verdict.line(), err="--json" in args)
+        sys.exit(error.exit_code)  # type: ignore[attr-defined]
+    sys.exit(code if isinstance(code, int) else 0)

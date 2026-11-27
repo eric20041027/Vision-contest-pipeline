@@ -135,16 +135,16 @@ def run_command(
             typer.echo(json.dumps(doc, ensure_ascii=True, default=str))  # same JSON, \u escapes
         for line in human:
             if line.startswith("VERDICT "):
-                _echo(line, err=True)
-        _echo(verdict.line(), err=True)
+                echo_line(line, err=True)
+        echo_line(verdict.line(), err=True)
     else:
         for line in human:
-            _echo(line)
-        _echo(verdict.line())
+            echo_line(line)
+        echo_line(verdict.line())
     raise typer.Exit(code=exit_code(status))
 
 
-def _echo(line: str, *, err: bool = False) -> None:
+def echo_line(line: str, *, err: bool = False) -> None:
     """``typer.echo`` that cannot cost a command its VERDICT. A piped Windows stdout encodes with
     the locale code page, so a name it has no character for (a simplified-Chinese run id on
     cp950) raised after the work was done; such a line is written with ASCII escapes instead.

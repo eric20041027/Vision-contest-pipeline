@@ -325,7 +325,7 @@ def test_main_reports_a_clean_tree_with_exit_0(tmp_path, capsys):
     root = _repo(tmp_path, {"src/vcp/a.py": b"import vcp\n"})
 
     assert script.main(["--root", str(root), "--no-tools"], rules=MINI) == 0
-    assert script.main(["--root", str(root), "--check"], rules=MINI) == 0
+    assert script.main(["--root", str(root), "--check", "--no-tools"], rules=MINI) == 0
     assert "nothing to do" in capsys.readouterr().out
 
 
@@ -377,12 +377,113 @@ def test_every_rule_of_this_repository_names_a_tracked_file():
 
 def test_a_renamed_checkout_holds_no_old_name_the_rules_do_not_explain():
     """Once the rename has run, the script finds nothing to do here and every old name left in
-    the tracked files is one a rule names. Before it has run there is nothing to hold."""
+    the tracked files is one a rule names: an old name somebody writes afterwards fails this,
+    whether a substitution would rewrite it (``changed``) or not (``leftovers``). Before the
+    rename there is nothing to hold."""
     if not (ROOT / ".git").exists():
         pytest.skip("not a git checkout")
-    if rename(ROOT, script.RULES, check=True).changed:
+    if not (ROOT / "src" / "mlverify" / "__init__.py").is_file():
         pytest.skip("this checkout is not renamed yet")
 
     report = rename(ROOT, script.RULES, check=True)
 
+    assert report.changed == 0, report.paths[:10]
     assert report.errors == [] and report.leftovers == []
+
+
+def test_a_failed_tool_step_is_run_again_by_the_next_run(tmp_path):
+    """The tools are not a consequence of "something changed": a run that failed in them left
+    the tree renamed, and the next run must still regenerate the lock file and format."""
+    root = _repo(tmp_path, {"src/vcp/a.py": b"import vcp\n"})
+    calls = []
+
+    def failing(root_, files, check):
+        calls.append(check)
+        return ["`uv lock` failed"]
+
+    def fine(root_, files, check):
+        calls.append(check)
+        return []
+
+    assert script.main(["--root", str(root)], rules=MINI, tools=failing) == 1
+    assert script.main(["--root", str(root)], rules=MINI, tools=fine) == 0
+    assert script.main(["--root", str(root), "--check"], rules=MINI, tools=failing) == 1
+    assert script.main(["--root", str(root), "--check"], rules=MINI, tools=fine) == 0
+    assert calls == [False, False, True, True]
+
+
+def test_check_does_not_ask_the_tools_about_a_tree_not_yet_renamed(tmp_path):
+    root = _repo(tmp_path, {"src/vcp/a.py": b"import vcp\n"})
+    calls = []
+
+    code = script.main(
+        ["--root", str(root), "--check"],
+        rules=MINI,
+        tools=lambda root_, files, check: calls.append(check) or [],
+    )
+
+    assert code == 1 and calls == []
+
+
+def test_the_tools_are_given_the_tracked_python_files_the_rules_cover(tmp_path):
+    root = _repo(
+        tmp_path,
+        {"src/vcp/a.py": b"import vcp\n", "docs/history/old.py": b"x = 1\n", "b.md": b"vcp\n"},
+        untracked={"notes.py": b"import vcp\n"},
+    )
+    seen = []
+
+    script.main(
+        ["--root", str(root)],
+        rules=MINI,
+        tools=lambda root_, files, check: seen.append(list(files)) or [],
+    )
+
+    assert seen == [["src/mlverify/a.py"]]
+    assert (root / "notes.py").read_bytes() == b"import vcp\n"
+
+
+@pytest.mark.parametrize("tracked", [True, False])
+def test_a_target_that_already_exists_is_an_error_and_is_kept(tmp_path, tracked):
+    there = {"src/mlverify/a.py": b"KEEP ME\n"}
+    root = _repo(
+        tmp_path,
+        {"src/vcp/a.py": b"import vcp\n", **(there if tracked else {})},
+        untracked={} if tracked else there,
+    )
+
+    report = rename(root, MINI)
+
+    assert (root / "src/mlverify/a.py").read_bytes() == b"KEEP ME\n"
+    assert (root / "src/vcp/a.py").read_bytes() == b"import vcp\n"
+    assert any("src/mlverify/a.py" in error and "exists" in error for error in report.errors)
+    assert script.main(["--root", str(root), "--check", "--no-tools"], rules=MINI) == 1
+
+
+def test_a_run_interrupted_between_the_write_and_the_removal_converges(tmp_path):
+    """The new file is there with what the run would write, the old one not yet removed."""
+    root = _repo(tmp_path, {"src/vcp/a.py": b"import vcp\n"})
+    (root / "src" / "mlverify").mkdir()
+    (root / "src" / "mlverify" / "a.py").write_bytes(b"import mlverify\n")
+
+    report = rename(root, MINI)
+
+    assert report.errors == [] and report.leftovers == []
+    assert _tree(root)["src/mlverify/a.py"] == b"import mlverify\n"
+    assert not (root / "src" / "vcp").exists()
+
+
+def test_a_cache_that_cannot_be_removed_is_an_error(tmp_path, monkeypatch):
+    """The old package directory must be gone (an empty one still imports): when its cache
+    cannot be deleted the run says so instead of ending clean."""
+    root = _repo(
+        tmp_path,
+        {"src/vcp/a.py": b"import vcp\n"},
+        untracked={"src/vcp/__pycache__/a.cpython-312.pyc": b"\x00"},
+    )
+    monkeypatch.setattr(script.shutil, "rmtree", lambda *args, **kwargs: None)
+
+    report = rename(root, MINI)
+
+    assert (root / "src" / "vcp").exists()
+    assert any("src/vcp" in error and "could not" in error for error in report.errors)

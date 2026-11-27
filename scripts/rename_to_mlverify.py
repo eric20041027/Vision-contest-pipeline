@@ -4,7 +4,9 @@
                                                     the environment, sort imports and format
                                                     (`uv lock`, `uv sync`, ruff)
     python scripts/rename_to_mlverify.py --check    write nothing; exit 1 when a run would change
-                                                    something or an old name is left unexplained
+                                                    something, an old name is left unexplained,
+                                                    or the lock file, the import order or the
+                                                    format are not what the tools would leave
     --root DIR    the checkout to work on (default: the one this script is in)
     --no-tools    do not call uv or ruff
 
@@ -39,7 +41,7 @@ import re
 import shutil
 import subprocess
 import sys
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 
@@ -47,6 +49,7 @@ OLD_NAME = re.compile(rb"vcp", re.IGNORECASE)
 _HELD = re.compile(rb"\x00(\d+)\x00")
 _MIN_MASKED_STEM = 8
 _SHOWN = 60
+_BATCH = 80  # files per ruff call: a Windows command line has a length limit
 
 
 @dataclass(frozen=True)
@@ -85,10 +88,12 @@ class Rules:
 class Report:
     """``changed``: paths a run moved or rewrote (or, with ``check``, would). ``leftovers``: old
     names no rule explains, as ``path:line: text`` (or ``path: path``). ``errors``: what stopped
-    a rule from applying. ``kept``: why the remaining old names stay, with how many each."""
+    a rule from applying. ``kept``: why the remaining old names stay, with how many each.
+    ``files``: every tracked file the rules cover, at the path it has after the run."""
 
     changed: int = 0
     paths: list[str] = field(default_factory=list)
+    files: list[str] = field(default_factory=list)
     leftovers: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     kept: dict[str, int] = field(default_factory=dict)
@@ -279,10 +284,15 @@ def _clear_old_directories(
                 path.rmdir()
         if not any(top.iterdir()):
             top.rmdir()
+        elif not {p.relative_to(root).as_posix() for p in top.rglob("*") if p.is_file()} & strays:
+            report.errors.append(f"could not remove {name}: a cache in it would not delete")
     report.errors.extend(
         f"left in a directory the rename moved away, not deleted: {stray}"
         for stray in sorted(strays)
     )
+
+
+Tools = Callable[[Path, Sequence[str], bool], list[str]]
 
 
 def _blank(text: bytes) -> bytes:
@@ -356,7 +366,14 @@ def rename(root: Path, rules: Rules, *, check: bool = False) -> Report:
         data = (root / current).read_bytes()
         new = _patched(target, _rewritten(rel, target, data, rules), rules, report.errors)
         patched.add(target)
+        taken = current != target and (root / target).exists()
+        if taken and (not (root / target).is_file() or (root / target).read_bytes() != new):
+            # not this script's own half-finished move: somebody's file, never written over
+            report.errors.append(f"{current} cannot move: {target} already exists")
+            now.append(current)
+            continue
         now.append(current if check else target)
+        report.files.append(current if check else target)
         if current == target and new == data:
             continue
         report.changed += 1
@@ -381,23 +398,29 @@ def rename(root: Path, rules: Rules, *, check: bool = False) -> Report:
     return report
 
 
-def _run_tools(root: Path) -> list[str]:
+def _python(files: Sequence[str]) -> list[str]:
+    return [name for name in files if name.endswith(".py")]
+
+
+def _run_tools(root: Path, files: Sequence[str], check: bool) -> list[str]:
     """Regenerate the lock file for the new project name, rebuild the environment from it (an
-    exact sync: `uv run` alone would leave the old distribution installed beside the new
-    one), then sort the imports and format (the longer name moves both; ruff's own
-    configuration leaves the untouched trees out). Returns what failed."""
-    commands = (
-        ["uv", "lock"],
-        ["uv", "sync"],
-        ["uv", "run", "ruff", "check", "--select", "I001", "--fix", "-q", "."],
-        ["uv", "run", "ruff", "format", "-q", "."],
-    )
+    exact sync: `uv run` alone would leave the old distribution installed beside the new one),
+    then sort the imports and format ``files``, the tracked Python files the rules cover (the
+    longer name moves both). With ``check`` nothing is written: the same tools only say whether
+    they would have work to do. Returns what failed."""
+    python = [name for name in files if (root / name).is_file()]
+    commands = [["uv", "lock", "--check"]] if check else [["uv", "lock"], ["uv", "sync"]]
+    sort = ["uv", "run", "ruff", "check", "--select", "I001", "-q", *([] if check else ["--fix"])]
+    style = ["uv", "run", "ruff", "format", "-q", *(["--check"] if check else [])]
+    for first in range(0, len(python), _BATCH):
+        commands += [[*sort, *python[first : first + _BATCH]]]
+        commands += [[*style, *python[first : first + _BATCH]]]
     errors = []
     for command in commands:
         done = subprocess.run(command, cwd=root, capture_output=True, text=True, errors="replace")
         if done.returncode != 0:
             said = (done.stderr or done.stdout).strip().splitlines()[-3:]
-            errors.append(f"`{' '.join(command)}` failed: {' | '.join(said)}")
+            errors.append(f"`{' '.join(command[:8])}` failed: {' | '.join(said)}")
     return errors
 
 
@@ -420,19 +443,26 @@ def _print(report: Report, *, check: bool) -> None:
             print(f"  ... and {len(report.leftovers) - _SHOWN} more")
 
 
-def main(argv: Sequence[str] | None = None, *, rules: Rules | None = None) -> int:
+def main(
+    argv: Sequence[str] | None = None, *, rules: Rules | None = None, tools: Tools | None = None
+) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--no-tools", action="store_true")
     args = parser.parse_args(argv)
     rules = RULES if rules is None else rules
+    tools = _run_tools if tools is None else tools
     root = args.root.resolve()
 
     report = rename(root, rules, check=args.check)
+    if args.check and not args.no_tools and not report.changed and not report.errors:
+        report.errors.extend(tools(root, _python(report.files), True))
     if not args.check and not report.errors:
-        if report.changed and not args.no_tools:
-            report.errors.extend(_run_tools(root))
+        # Every time, not only when this run moved something: a run that stopped in the tools
+        # left a renamed tree with the old lock file, and the next run has to finish the job.
+        if not args.no_tools:
+            report.errors.extend(tools(root, _python(report.files), False))
         again = rename(root, rules, check=True)  # a second run must find nothing to do
         report.errors.extend(again.errors)
         if again.changed:
@@ -523,6 +553,23 @@ _PATCHES = (
     ),
     _text("CLAUDE.md", _AGENTS_TITLE, _AGENTS_TITLE + _AGENTS_NOTE),
     _text(
+        "docs/reference/cli.md",
+        "（不會默默沿用）。預設資料根目錄也一樣",
+        "（不會默默沿用）。`MLVERIFY_SEED` 是 `train run` 設給訓練腳本讀的，工具自己不讀，"
+        "所以沒有這項檢查：還在讀 `VCP_SEED` 的腳本只會讀到空值，要自己改。預設資料根目錄也一樣",
+    ),
+    _text(
+        ".claude/skills/mlverify-release-and-environments/SKILL.md",
+        "產生自己的 `.venv/Scripts/mlverify.exe`。",
+        "產生自己的 `.venv/Scripts/mlverify.exe`（1.0 之前的 tag 是 `vcp.exe`）。",
+    ),
+    _text(
+        "docs/guides/AGENT_SKILLS.md",
+        "(append `@v0.9.1` to pin a release)",
+        "(append `@v<X.Y.Z>` to pin a release; a tag before 1.0 has the old names, plugin `vcp` "
+        "in marketplace `vision-contest-pipeline`)",
+    ),
+    _text(
         "CHANGELOG.md",
         "舊版本寫下的 `mlverify_version` 永遠留著",
         "舊版本寫下的版本欄位（1.0 之前是 `vcp_version`）永遠留著",
@@ -546,6 +593,10 @@ RULES = Rules(
         rb"VCP-PostgreSQL-17",  # the scheduled task of the evidence database on one machine
         rb"vcp-pg17-evidence",  # its libpq service
         rb"codex/vcp-visual-guide",  # a branch a hand-over note refers to
+        rb"C:/vcp-backup",  # where that machine's backup was pushed (the backup log says so)
+        rb"C:/vcp-data/services/postgresql-17\.11-vcp",  # the database's directory there
+        rb"C:/vcp-data/bench",  # the benchmark supervisor and its outputs there
+        "本機 `C:/vcp-data`".encode(),  # "on this machine": where its real data is today
     ),
     untouched=(
         # records: what was written stays as it was written

@@ -500,8 +500,8 @@ def test_what_the_link_check_calls_a_link_is_never_hashed(roots, tmp_path, monke
 
 # -- the export directory under either name -------------------------------------------------------
 
-# ``export`` writes VCP_CODE_DIR; the other spelling of it comes from the table (before the rename
-# that is the new name, after it the old one, and either has to read)
+# ``export`` writes VCP_CODE_DIR; the other spelling of it comes from the table (before the
+# rename that is the new name, after it the old one, and either has to read)
 OTHER_CODE_DIR = other_name(CODE_EXPORT_DIRS, VCP_CODE_DIR)
 
 

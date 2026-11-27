@@ -148,8 +148,9 @@ def test_local_vault_story(world, monkeypatch):
         "unseal_log",
     } <= set(files)
     assert sum(f.bytes for f in manifest.files if f.tier == 1) < 16 << 20
-    # the `all` manifest lists logs/vcp-<date>.jsonl, which this very command grew after hashing
-    # it: push sends the snapshot the manifest describes, so the evacuation recipe still works.
+    # the `all` manifest lists logs/vcp-<date>.jsonl, which this very command grew after
+    # hashing it: push sends the snapshot the manifest describes, so the evacuation recipe still
+    # works.
     r = _backup("manifest", "--dataset", "beach", "--conclusion", "all", "--id", "all1")
     assert r.exit_code == 0 and "status=OK" in _verdict(r.output), r.output
     vault_all = world.tmp / "vault-all"

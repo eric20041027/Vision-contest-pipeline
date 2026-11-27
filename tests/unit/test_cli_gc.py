@@ -1,5 +1,6 @@
-"""``vcp gc scan`` through the CLI (0.17.0 spec 5.1, 5.6-5.8 and 7): the human lines, ``--json``,
-the VERDICT contract, the ``gc_scan`` artifact it leaves and that nothing else changes."""
+"""``vcp gc scan`` through the CLI (0.17.0 spec 5.1, 5.6-5.8 and 7): the human lines,
+``--json``, the VERDICT contract, the ``gc_scan`` artifact it leaves and that nothing else
+changes."""
 
 from __future__ import annotations
 

@@ -395,7 +395,8 @@ def test_the_probe_embeds_the_one_distribution_reader():
 
 
 def test_the_distribution_reader_needs_nothing_but_the_standard_library():
-    """Run on its own with no site-packages and no environment: the training venv has no vcp."""
+    """Run on its own with no site-packages and no environment: the training venv has no
+    vcp."""
     src = _DISTRIBUTIONS_SRC + "\nimport json\nprint(json.dumps(installed_distributions()))\n"
     out = subprocess.run(
         [sys.executable, "-I", "-S", "-c", src], capture_output=True, text=True, check=True
@@ -513,8 +514,8 @@ def _shadowing_egg_infos(directory: Path) -> Path:
 
 def test_the_probe_does_not_depend_on_the_working_directory(tmp_path, monkeypatch):
     """``python -c`` puts ``''`` first on ``sys.path``: an egg-info in the wrapper's cwd must not
-    become the environment's distribution, its identity, its editables or its vcp (final review,
-    Important 2)."""
+    become the environment's distribution, its identity, its editables or its vcp (final
+    review, Important 2)."""
     monkeypatch.setattr(code_roots, "editables_of", editables_of)  # the real reader
     clean = tmp_path / "clean"
     clean.mkdir()

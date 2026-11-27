@@ -58,8 +58,8 @@ def lock_path(data_root: Path, prefix: str, target: Path) -> Path:
     """``<data_root>/locks/<prefix>-<first 16 hex of sha256(target's absolute path)>.lock``: one
     lock file per locked file, in the data root and never beside the file (spec §3.3). The path
     is resolved and case-folded the platform's way (``os.path.normcase``) before hashing, so two
-    spellings of one Windows path share a lock. The hash is ``vcp.core.paths.path_id``, the rule
-    a provenance index uses for its roots (spec 2026-10-04 §3.1)."""
+    spellings of one Windows path share a lock. The hash is ``vcp.core.paths.path_id``, the
+    rule a provenance index uses for its roots (spec 2026-10-04 §3.1)."""
     return Path(data_root) / LOCKS_DIR / f"{prefix}-{path_id(target)}.lock"
 
 

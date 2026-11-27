@@ -277,8 +277,9 @@ def log_claim(pair, pid: str, candidate: str, baseline: str) -> None:
     )
 
 
-# Ledger rows without the ceremony: the least each event must carry (vcp.submit.schema._REQUIRED),
-# so a test says only what it is about. ``ts`` is the moment the row is built.
+# Ledger rows without the ceremony: the least each event must carry
+# (vcp.submit.schema._REQUIRED), so a test says only what it is about. ``ts`` is the moment the
+# row is built.
 PROFILE_SHA = "p" * 64
 
 

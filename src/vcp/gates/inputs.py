@@ -61,9 +61,10 @@ class GateInputs:
     # prereg_id -> when the claim was first logged (binding from then on), for every claim of
     # ``preregs`` the log holds
     claimed_at: Mapping[str, str]
-    # run_id -> the recorded replacements of its predictions (``vcp.measure.runs.replacements``:
-    # subset, ts, old sha256), for every run of `runs` a claim names; None when its
-    # history.jsonl does not load (`eval judge` fails on it and writes nothing)
+    # run_id -> the recorded replacements of its predictions
+    # (``vcp.measure.runs.replacements``: subset, ts, old sha256), for every run of `runs` a
+    # claim names; None when its history.jsonl does not load (`eval judge` fails on it and writes
+    # nothing)
     replacements: Mapping[str, tuple[tuple[str, str, str], ...] | None]
 
 

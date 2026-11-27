@@ -1,4 +1,5 @@
-"""Gates 5 to 7 of `vcp next`: upload, final, backup (plus two fixes to the eval-side rules)."""
+"""Gates 5 to 7 of `vcp next`: upload, final, backup (plus two fixes to the eval-side
+rules)."""
 
 from __future__ import annotations
 

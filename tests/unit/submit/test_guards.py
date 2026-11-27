@@ -143,7 +143,8 @@ def test_quota_counts_uploaded_and_foreign(tmp_path):
 
 
 def test_an_id_with_any_upload_row_is_already_uploaded(tmp_path):
-    """VCP-014 (spec 2026-09-28 §4.5): vcp's, a person's or a binding sync found -- all count."""
+    """VCP-014 (spec 2026-09-28 §4.5): vcp's, a person's or a binding sync found -- all
+    count."""
     led = SubmissionLedger(tmp_path / "s.jsonl")
     assert already_uploaded(led, "S1") is None
     assert_not_uploaded(led, "S1")

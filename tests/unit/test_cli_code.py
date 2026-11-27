@@ -1,5 +1,5 @@
-"""``vcp code snapshot | verify | diff | export`` through the CLI (spec 2026-10-31 §5.7, §6, §10.6;
-controller ruling C4; audit §12 release gate item 10): the VERDICT of each, ``--json``, the
+"""``vcp code snapshot | verify | diff | export`` through the CLI (spec 2026-10-31 §5.7, §6,
+§10.6; controller ruling C4; audit §12 release gate item 10): the VERDICT of each, ``--json``, the
 refusals, and the two questions kept apart -- ``verify`` asks whether a snapshot still holds and
 never looks at the working tree, ``diff`` asks whether the working tree has moved from it."""
 
@@ -507,7 +507,8 @@ def test_a_long_list_of_differences_is_cut_in_the_reason_and_the_lines(
 
 def _rewrite(out: Path, *, snapshot_json: bool) -> None:
     """Put other bytes in ``a.py`` of an exported directory and give its index row the new sha and
-    size; with ``snapshot_json`` also write the ``.vcp-code/snapshot.json`` that index makes."""
+    size; with ``snapshot_json`` also write the ``.vcp-code/snapshot.json`` that index
+    makes."""
     data = b"a = 999\n"
     (out / "a.py").write_bytes(data)
     index = out / ".vcp-code" / "index.jsonl"

@@ -129,8 +129,8 @@ def test_decode_rle_uncompressed_counts_not_summing_to_area_is_validation_failed
 
 
 # --- compressed RLE failure modes: an empty counts string (pycocotools does not error on this
-# itself -- it reads past the end of the buffer -- so vcp must reject it before calling in), and
-# a non-empty string pycocotools genuinely cannot decode.
+# itself -- it reads past the end of the buffer -- so vcp must reject it before calling in),
+# and a non-empty string pycocotools genuinely cannot decode.
 
 
 def test_decode_rle_compressed_rejects_empty_counts():

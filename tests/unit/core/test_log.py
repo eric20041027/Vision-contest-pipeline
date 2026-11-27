@@ -68,7 +68,8 @@ STAMP = f"{DAY}T00:00:00.000Z"
 
 @pytest.fixture(autouse=True)
 def _restore_vcp_logger():
-    """``setup_logging`` configures the one global ``vcp`` logger: put it back after each test."""
+    """``setup_logging`` configures the one global ``vcp`` logger: put it back after each
+    test."""
     logger = logging.getLogger("vcp")
     state = (logger.level, logger.propagate, list(logger.handlers))
     yield
@@ -88,8 +89,8 @@ def _handler(logger) -> WholeLineFileHandler:
 
 def test_a_record_is_one_lf_terminated_line_in_the_days_file(tmp_path, monkeypatch):
     """The file name and the line bytes are what ``logging.FileHandler`` produced (on Windows it
-    wrote ``\\r\\n``, which no other vcp jsonl has: the line is now exactly the formatted record
-    and one ``\\n``)."""
+    wrote ``\\r\\n``, which no other vcp jsonl has: the line is now exactly the formatted
+    record and one ``\\n``)."""
     monkeypatch.setattr("vcp.core.log.stamp", lambda: STAMP)
     logger = setup_logging(tmp_path / "logs")
     logger.info("hello 中文", extra={"vcp": {"k": 1}})

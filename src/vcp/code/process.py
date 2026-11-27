@@ -10,13 +10,13 @@ refusal (``strict``), never the downgrade a ``train run`` without an authorizati
 The snapshots come back as ``code_snapshot.<label>`` inputs, and this process remembers which
 directory each was taken of (``_TRACKED``, per data root). ``ArtifactWriter`` calls
 ``check_imports`` at ``create`` and again at ``commit``: every module the process has loaded is
-classified against those roots (``vcp.code.trace``). A module outside them, or under one but not
-in its snapshot, is ``code_outside:``; an imported file whose bytes changed since its snapshot is
-``drift:``; a file nobody imported may change. A snapshot another process took is in no
+classified against those roots (``vcp.code.trace``). A module outside them, or under one but
+not in its snapshot, is ``code_outside:``; an imported file whose bytes changed since its snapshot
+is ``drift:``; a file nobody imported may change. A snapshot another process took is in no
 ``_TRACKED`` here: the writer checks it statically, nothing more.
 
-``snapshot_roots`` is the same for the roots ``vcp code snapshot`` is given by hand (spec §5.7):
-each is taken as given, keeps every byte, and a root that cannot be snapshotted is a refusal.
+``snapshot_roots`` is the same for the roots ``vcp code snapshot`` is given by hand (spec
+§5.7): each is taken as given, keeps every byte, and a root that cannot be snapshotted is a refusal.
 Nothing is tracked for ``check_imports``; no job is running.
 
 ``loaded_modules`` and ``main_file`` are the seams tests replace: they are reached as module
@@ -335,8 +335,8 @@ def check_imports(spec: ArtifactSpec, data_root: Path) -> None:
     """spec §5.5: the modules this process has loaded, held against the roots of the spec's
     snapshots taken here (none: nothing to do). Outside them, or under one and not in its
     snapshot -> ``code_outside:``; an imported file with other bytes than its snapshot holds ->
-    ``drift:``. Generated modules (``vcp.code.generated``) are no gap, and a file nobody imported
-    is not looked at."""
+    ``drift:``. Generated modules (``vcp.code.generated``) are no gap, and a file nobody
+    imported is not looked at."""
     data_root = Path(data_root)
     tracked = _tracked_roots(spec, data_root)
     if not tracked:

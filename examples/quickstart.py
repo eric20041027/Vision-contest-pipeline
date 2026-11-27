@@ -182,7 +182,8 @@ def closing_lines(judge_stdout: str) -> list[str]:
 
 
 def check_next(expected_step: str, **roots: Path | None) -> None:
-    """Stop unless ``vcp next`` names ``expected_step`` as the open step of the demo contest."""
+    """Stop unless ``vcp next`` names ``expected_step`` as the open step of the demo
+    contest."""
     out = run(
         f"next? the open step should be {expected_step}",
         "next",

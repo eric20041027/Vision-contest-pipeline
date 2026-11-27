@@ -1,6 +1,6 @@
-"""``vcp code``: code snapshots (spec 2026-10-31 §5.7). ``snapshot`` writes (or finds) the snapshot
-of directories you name, ``verify`` asks whether a snapshot or an exported directory still holds,
-``diff`` asks whether the working tree has moved since, ``export`` writes a snapshot out as a
+"""``vcp code``: code snapshots (spec 2026-10-31 §5.7). ``snapshot`` writes (or finds) the
+snapshot of directories you name, ``verify`` asks whether a snapshot or an exported directory still
+holds, ``diff`` asks whether the working tree has moved since, ``export`` writes a snapshot out as a
 plain directory. ``verify`` never looks at the working tree and ``diff`` never looks at the
 snapshot's bytes: they answer different questions. Every command ends with a VERDICT line."""
 

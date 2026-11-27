@@ -1,11 +1,11 @@
 """No half lines in any append-only jsonl (item 11 of the 0.16.0 follow-ups).
 
-Every append-only file vcp keeps is written through ``vcp.core.atomic.append_whole_line``: a
-write that dies partway (a full disk, a kill) leaves the file as it was, so the next append
-cannot join onto half a line and no strict reader (``bad ledger row``) or ``backup verify``
+Every append-only file vcp keeps is written through ``vcp.core.atomic.append_whole_line``:
+a write that dies partway (a full disk, a kill) leaves the file as it was, so the next append cannot
+join onto half a line and no strict reader (``bad ledger row``) or ``backup verify``
 (``bad_stamps:``) fails on it for ever. The helper's own contract is tested in
-``tests/unit/core/test_atomic.py``; here each call site is driven through its public function,
-with the same fake full disk, and its success bytes are pinned.
+``tests/unit/core/test_atomic.py``; here each call site is driven through its public function, with
+the same fake full disk, and its success bytes are pinned.
 """
 
 from __future__ import annotations

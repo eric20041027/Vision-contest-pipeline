@@ -1,5 +1,6 @@
-"""``vcp gc``: the disk inventory (0.17.0 spec 5). It lists what is on disk and which vcp record
-names it; it never deletes, and has no flag that would. Every command ends with a VERDICT line."""
+"""``vcp gc``: the disk inventory (0.17.0 spec 5). It lists what is on disk and which vcp
+record names it; it never deletes, and has no flag that would. Every command ends with a VERDICT
+line."""
 
 from __future__ import annotations
 

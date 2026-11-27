@@ -1,5 +1,5 @@
-"""``vcp train run --authorization`` (spec 2026-10-31 §5.1 steps 6 and 8, §5.6, §10.2, §10.5, §16
-items 5-6): before its first write the run computes its own claims and holds them against the
+"""``vcp train run --authorization`` (spec 2026-10-31 §5.1 steps 6 and 8, §5.6, §10.2, §10.5,
+§16 items 5-6): before its first write the run computes its own claims and holds them against the
 authorization -- a claim that differs is ``unauthorized:`` with nothing written -- and, with an
 authorization, a root whose snapshot cannot be written fails closed instead of degrading to a WARN.
 The run pins the authorization as an ``authorization`` ref; it holds for the one call that names

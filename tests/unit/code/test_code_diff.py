@@ -1,6 +1,6 @@
-"""``vcp.code.diff`` (spec 2026-10-31 §5.7): a snapshot held against the files that are there now,
-by the rules the snapshot was taken with. It reads the working tree and writes nothing; whether the
-snapshot itself still holds is ``vcp code verify``'s question, not this one's."""
+"""``vcp.code.diff`` (spec 2026-10-31 §5.7): a snapshot held against the files that are there
+now, by the rules the snapshot was taken with. It reads the working tree and writes nothing; whether
+the snapshot itself still holds is ``vcp code verify``'s question, not this one's."""
 
 import sys
 from pathlib import Path

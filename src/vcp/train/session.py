@@ -1,10 +1,10 @@
 """``Session``: the one thing a hand-written training loop needs from vcp (spec 8.2).
 
-``vcp train run`` exports ``VCP_RUN_ID`` / ``VCP_DATA_ROOT`` / ``VCP_ATTEMPT`` to the command it
-wraps; a loop running under it can register checkpoints as they are written, leave notes in the
-event log, and read ``Session.attempt`` to keep per-attempt files apart after ``--resume``.
-Only the session writes ``train.yaml`` while the command runs -- the wrapper writes it before
-and after -- so there is no concurrent writer.
+``vcp train run`` exports ``VCP_RUN_ID`` / ``VCP_DATA_ROOT`` / ``VCP_ATTEMPT``
+to the command it wraps; a loop running under it can register checkpoints as they are written, leave
+notes in the event log, and read ``Session.attempt`` to keep per-attempt files apart after
+``--resume``. Only the session writes ``train.yaml`` while the command runs -- the wrapper writes it
+before and after -- so there is no concurrent writer.
 """
 
 from __future__ import annotations
@@ -76,9 +76,9 @@ class Session:
 
     @property
     def attempt(self) -> int:
-        """The attempt this process runs in: ``VCP_ATTEMPT`` when ``vcp train run`` exported it
-        for this run, else the record's running attempt. Receipt ids (``<run>-a<n>-<seq>``) and
-        events use the same number."""
+        """The attempt this process runs in: ``VCP_ATTEMPT`` when ``vcp train run``
+        exported it for this run, else the record's running attempt. Receipt ids
+        (``<run>-a<n>-<seq>``) and events use the same number."""
         exported = read_env(ENV_ATTEMPT) or ""
         ours = read_env(ENV_RUN_ID) == self.run_id
         if ours and exported.isascii() and exported.isdigit() and int(exported) > 0:
@@ -187,8 +187,8 @@ class Session:
         notes: str = "",
     ) -> DatasetAccess:
         """A role-scoped access of this run's dataset and plan whose receipt is bound to the
-        running attempt (spec 7.1). ``VCP_CONFIGS_ROOT`` (exported by ``vcp train run``) says
-        where the card and plan are."""
+        running attempt (spec 7.1). ``VCP_CONFIGS_ROOT`` (exported by ``vcp train run``)
+        says where the card and plan are."""
         record = load_record(self.data_root, self.run_id)
         return DatasetAccess.open(
             record.dataset,

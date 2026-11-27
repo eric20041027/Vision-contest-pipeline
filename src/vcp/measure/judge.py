@@ -443,8 +443,8 @@ def replaced_shas(
     of bytes nobody measured, or one that wrote the same bytes back is a legitimate correction:
     the stale-reading check asks for a re-measure, or nothing at all.
 
-    ``events`` is the run's ``vcp.measure.runs.replacements``. Pure, so that `vcp next` asks
-    the question the judge asks instead of a copy of it.
+    ``events`` is the run's ``vcp.measure.runs.replacements``. Pure, so that `vcp next`
+    asks the question the judge asks instead of a copy of it.
     """
     found: list[str] = []
     for event_subset, ts, old in events:

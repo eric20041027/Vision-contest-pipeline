@@ -238,7 +238,8 @@ def test_main_file_is_the_file_main_runs(tmp_path, monkeypatch):
     assert process._main_file() == job
 
 
-# -- the roots `vcp code snapshot` is given (spec §5.7; Wave 1c preflight R4) -------------------
+# -- the roots `vcp code snapshot` is given (spec §5.7; Wave 1c preflight R4)
+# -------------------
 
 BIG_FILE = b"# " + b"x" * (rules.KEEP_FILE_LIMIT + 1) + b"\n"
 

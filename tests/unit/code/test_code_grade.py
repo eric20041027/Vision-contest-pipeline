@@ -1,7 +1,7 @@
-"""``vcp.code.grade`` (spec 2026-10-31 §5.4, §10.4): the code grade ``traced > snapshot > commit >
-declared``, computed on read from ``train.yaml``, ``env.<n>.json``, the event log and the artifacts
-the run's refs point at. The records are written by hand; snapshots and traces are the real
-artifacts."""
+"""``vcp.code.grade`` (spec 2026-10-31 §5.4, §10.4): the code grade ``traced > snapshot >
+commit > declared``, computed on read from ``train.yaml``, ``env.<n>.json``, the event log and the
+artifacts the run's refs point at. The records are written by hand; snapshots and traces are the
+real artifacts."""
 
 import json
 import shutil

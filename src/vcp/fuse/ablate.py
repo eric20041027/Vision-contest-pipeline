@@ -1,6 +1,7 @@
-"""``vcp fuse ablate``: one variant per member (the recipe without it), built alongside the full
-recipe, and -- with ``--preregister`` -- one admission claim per member for ``vcp eval judge``:
-candidate = the full recipe, baseline = the recipe without the member (spec 6.3; postmortem 9.6).
+"""``vcp fuse ablate``: one variant per member (the recipe without it), built alongside the
+full recipe, and -- with ``--preregister`` -- one admission claim per member for ``vcp eval
+judge``: candidate = the full recipe, baseline = the recipe without the member (spec 6.3; postmortem
+9.6).
 
 All-or-nothing: every check runs before the first file is written, including "the candidate has
 not been measured yet" -- an admission claim written after the answer is known is not a claim.

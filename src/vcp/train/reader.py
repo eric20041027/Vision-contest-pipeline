@@ -3,9 +3,9 @@
 Arrays come from ``cache/materialize/<mode_dir>/`` through its manifest -- the data layer's
 authoritative map -- and labels from ``samples.jsonl`` via ``DatasetAccess``: with a plan and a
 subset only that subset's rows are ever parsed, and the receipt is committed when the reader is
-closed (``with MaterializedReader(...) as reader:``). Under ``vcp train run`` (``VCP_RUN_ID``)
-the receipt is bound to the running attempt and a reader must name its subset. Nothing here
-augments, batches or depends on a training framework.
+closed (``with MaterializedReader(...) as reader:``). Under ``vcp train run``
+(``VCP_RUN_ID``) the receipt is bound to the running attempt and a reader must name its subset.
+Nothing here augments, batches or depends on a training framework.
 """
 
 from __future__ import annotations

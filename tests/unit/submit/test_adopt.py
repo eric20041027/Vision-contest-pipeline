@@ -201,8 +201,8 @@ def test_merge_orders_by_time_across_sources():
 
 def test_merge_dedupes_by_parsed_content_not_raw_bytes(tmp_path):
     """spec 2026-09-28 §4.1: the same row written with its JSON keys in a different order (two
-    vcp versions, or two editors, serializing the same event) is still one row -- dedup compares
-    parsed fields, not the source text."""
+    vcp versions, or two editors, serializing the same event) is still one row -- dedup
+    compares parsed fields, not the source text."""
     row = _staged("S1", T[0])
     canonical = row.model_dump_json(exclude_none=True)
     reordered = json.dumps(_reverse_keys(json.loads(canonical)))

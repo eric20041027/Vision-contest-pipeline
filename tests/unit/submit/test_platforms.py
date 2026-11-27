@@ -807,8 +807,8 @@ def test_a_platform_error_carries_no_warnings_unless_given_some():
 
 
 def test_every_vcp_error_can_carry_cli_warnings_and_with_cli_warnings_never_overrides():
-    """spec 2026-11-01 §4.1: the warning lines ride on any vcp error; ``with_cli_warnings`` merges
-    lines (each once) and sets the count only when the failure has not said one itself."""
+    """spec 2026-11-01 §4.1: the warning lines ride on any vcp error; ``with_cli_warnings``
+    merges lines (each once) and sets the count only when the failure has not said one itself."""
     assert VcpError("x").cli_warnings == ()
     assert ValidationFailed("x", cli_warnings=("a",)).cli_warnings == ("a",)
     e = PlatformError("y", fields={"exit_code": 1}, cli_warnings=("b",))

@@ -223,8 +223,9 @@ def _dataset_task(paths: DatasetPaths) -> str:
 def measured_subsets(readings: ReadingsLedger, pr: PreRegistration, params_hash: str) -> list[str]:
     """The claimed subsets on which the candidate already has a reading for this metric.
 
-    Public because ``vcp fuse ablate`` must ask this BEFORE it writes anything (all-or-nothing),
-    while ``create_prereg`` asks it again at the moment of writing; one implementation, two callers.
+    Public because ``vcp fuse ablate`` must ask this BEFORE it writes anything
+    (all-or-nothing), while ``create_prereg`` asks it again at the moment of writing; one
+    implementation, two callers.
     """
     return sorted(
         {

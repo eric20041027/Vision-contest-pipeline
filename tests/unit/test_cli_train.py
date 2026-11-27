@@ -557,8 +557,8 @@ def test_train_run_cli_names_low_disk_after_a_failed_command(roots, tmp_path, mo
 
 
 def test_train_run_cli_aborts_when_vcp_itself_cannot_write(roots, tmp_path, monkeypatch):
-    """vcp's own record failing with ENOSPC is an ABORT ``disk_full:`` with ``disk_evidence=vcp``
-    that still names the run."""
+    """vcp's own record failing with ENOSPC is an ABORT ``disk_full:`` with
+    ``disk_evidence=vcp`` that still names the run."""
     seed_det(roots)
     work = _work(tmp_path)
     assert _run(work).exit_code == 0

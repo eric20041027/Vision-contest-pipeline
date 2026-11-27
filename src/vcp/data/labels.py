@@ -2,9 +2,9 @@
 split plan -- every row labels a sample of the subsets it is for, or lies outside the dataset
 altogether -- and kept as an immutable ``label_set`` artifact that runs attach.
 
-The check reads the whole dataset the way ``vcp data audit`` does: in vcp's own process, through
-no accessor, with no receipt and no unseal. It needs every sample's views and meta to map ids,
-never a label."""
+The check reads the whole dataset the way ``vcp data audit`` does: in vcp's own process,
+through no accessor, with no receipt and no unseal. It needs every sample's views and meta to map
+ids, never a label."""
 
 from __future__ import annotations
 

@@ -9,7 +9,8 @@ from vcp.code.scan import RootKind as ScanRootKind
 from vcp.code.scan import ScanReason
 from vcp.code.snapshot import WriteReason
 
-# R8: the modules `vcp.train.schema` / `vcp.train.env` import must never import the training layer.
+# R8: the modules `vcp.train.schema` / `vcp.train.env` import must never import the
+# training layer.
 _LOW_LAYER = ["schema", "rules", "scan", "roots", "generated"]
 
 

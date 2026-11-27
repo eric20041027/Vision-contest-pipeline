@@ -1,4 +1,5 @@
-"""Assemble the seven gates of `vcp next` from the rule outputs. Pure: reads a GateInputs only."""
+"""Assemble the seven gates of `vcp next` from the rule outputs. Pure: reads a GateInputs
+only."""
 
 from __future__ import annotations
 

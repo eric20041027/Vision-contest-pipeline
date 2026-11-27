@@ -4,8 +4,8 @@ root, kept as an immutable artifact whose id is its content (``code-<16 hex of t
 One content is one directory, wherever it was scanned and whoever wrote it. The writers of one id
 queue on ``<data_root>/locks/code_snapshot-<id>.lock``; the one that gets the lock finds the
 snapshot already committed (reuse) or writes it. A directory without ``manifest.json`` -- an
-earlier writer was interrupted -- blocks its id until ``vcp artifact clean`` removes it: there is
-no reopening. A snapshot that is there but does not match its id is ``mismatch:``, as a source
+earlier writer was interrupted -- blocks its id until ``vcp artifact clean`` removes it: there
+is no reopening. A snapshot that is there but does not match its id is ``mismatch:``, as a source
 audit is (``vcp.data.source_audit``).
 
 A snapshot that cannot be written is an outcome, not an exception: the caller decides whether a
@@ -188,7 +188,8 @@ def parse_index(raw: bytes) -> list[IndexEntry]:
     """The rows of an ``index.jsonl``'s bytes, in path order. ``ValueError`` says what is wrong
     with them (the words that follow "index.jsonl" in a ``mismatch:``): not UTF-8, ending in the
     middle of a line, a row that is not an index row, a path listed twice or out of order. An
-    exported directory is read with this too (``vcp.code.bundle``), where no snapshot id exists."""
+    exported directory is read with this too (``vcp.code.bundle``), where no snapshot id
+    exists."""
     try:
         # Split on "\n" alone: a path may hold U+2028 or U+0085, which `splitlines` cuts at.
         text = raw.decode("utf-8")

@@ -1,7 +1,7 @@
 """Attaching what a run read (spec 2026-09-26 §3.2, §4.2): an evidence file becomes an immutable
 ``evidence`` artifact, a label set is checked against the run, and either way the caller gets an
-``EvidenceRef``. ``vcp train run``, ``Session`` and ``vcp eval ingest`` share this; writing the
-reference into ``train.yaml`` / ``run.yaml`` is theirs."""
+``EvidenceRef``. ``vcp train run``, ``Session`` and ``vcp eval ingest`` share this;
+writing the reference into ``train.yaml`` / ``run.yaml`` is theirs."""
 
 from __future__ import annotations
 

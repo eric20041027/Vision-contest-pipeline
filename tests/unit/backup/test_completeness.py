@@ -54,7 +54,8 @@ def _verdict(output: str) -> str:
 
 
 def _old_091(world, dataset=EVAL, conclusion="run:good"):
-    """Five folds that each wrote model.pt, and the manifest vcp 0.9.1 wrote of them: fold 4."""
+    """Five folds that each wrote model.pt, and the manifest vcp 0.9.1 wrote of them: fold
+    4."""
     register_folds(world)
     return write_old_manifest(world, dataset, conclusion, "old-091", drop=set(FOLDS[:4]))
 

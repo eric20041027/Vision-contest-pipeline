@@ -106,7 +106,8 @@ def merge_refs(first: list[EvidenceRef], second: list[EvidenceRef]) -> list[Evid
 
 
 def is_reserved_name(name: str) -> bool:
-    """A name only vcp's own refs may carry: ``authorization``, ``code.*``, ``code_trace.*``."""
+    """A name only vcp's own refs may carry: ``authorization``, ``code.*``,
+    ``code_trace.*``."""
     return name == AUTHORIZATION_NAME or name.startswith(RESERVED_NAME_PREFIXES)
 
 

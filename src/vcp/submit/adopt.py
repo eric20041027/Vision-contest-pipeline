@@ -1,8 +1,8 @@
-"""``vcp submit ledger adopt`` (spec 2026-09-28 §4.1): the shared ledger's first content, merged
-once from checkouts' configs ledgers inside the shared ledger's lock -- and the only way the
-shared ledger comes to exist, empty when there is no history. The sources are left as they
-are; vcp stops reading them once ``ledger: shared`` is set, and whether git keeps them is a
-person's call."""
+"""``vcp submit ledger adopt`` (spec 2026-09-28 §4.1): the shared ledger's first content,
+merged once from checkouts' configs ledgers inside the shared ledger's lock -- and the only way the
+shared ledger comes to exist, empty when there is no history. The sources are left as they are;
+vcp stops reading them once ``ledger: shared`` is set, and whether git keeps them is a person's
+call."""
 
 from __future__ import annotations
 

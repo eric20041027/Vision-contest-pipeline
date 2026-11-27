@@ -535,8 +535,8 @@ def seed_tiny(roots: Any, samples: list[Sample] | None = None) -> tuple[Dataset,
     return ds, plan
 
 
-# The training child of the `vcp train run` tests (`fake_train.py` in the conftest's `work`): it
-# prints what the wrapper put in its environment, writes two checkpoints under `weights/`, ticks
+# The training child of the `vcp train run` tests (`fake_train.py` in the conftest's `work`):
+# it prints what the wrapper put in its environment, writes two checkpoints under `weights/`, ticks
 # for five seconds when its second argument is `sleep`, and exits with its first argument.
 FAKE = """
 import os, sys, time
@@ -563,15 +563,15 @@ def seed_train(roots: Any) -> tuple[Dataset, SplitPlan]:
     return seed_tiny(roots, samples)
 
 
-# The vcp package this test session imports. `trace_on` makes it the one editable code root, the
-# way a training venv with an editable vcp has it (as a package, not the whole checkout).
+# The vcp package this test session imports. `trace_on` makes it the one editable code root,
+# the way a training venv with an editable vcp has it (as a package, not the whole checkout).
 VCP_PACKAGE = Path(vcp.__file__).resolve().parent
 
 
 def trace_on(monkeypatch: pytest.MonkeyPatch) -> None:
     """Undo the conftest's ``_code_tracking_off`` for one test: the child may trace its imports
-    (``VCP_CODE_TRACE`` unset) and the training venv has one editable distribution, ``vcp`` at
-    ``VCP_PACKAGE``."""
+    (``VCP_CODE_TRACE`` unset) and the training venv has one editable distribution,
+    ``vcp`` at ``VCP_PACKAGE``."""
     from vcp.code import roots
 
     monkeypatch.delenv("VCP_CODE_TRACE", raising=False)
@@ -667,8 +667,9 @@ def full_disk_on_append(
     in append mode, so our bytes then land after theirs, not at the offset ``tell()`` gave.
 
     The patch is on ``Path.open`` for ``target`` in an append mode, which is how every
-    append-only writer in vcp opens its file (through ``vcp.core.atomic.append_whole_line``);
-    other paths, and reads of ``target``, are untouched."""
+    append-only writer in vcp opens its file (through
+    ``vcp.core.atomic.append_whole_line``); other paths, and reads of ``target``, are
+    untouched."""
     real_open = Path.open
     error = OSError(errno.ENOSPC, "No space left on device")
 

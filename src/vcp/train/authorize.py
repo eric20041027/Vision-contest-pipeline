@@ -2,16 +2,16 @@
 check, and what a finished run -- the basis of an authorization -- gives.
 
 ``train_claims`` is the one place the vocabulary is spelled out: ``run_claims`` calls it with the
-values it reads from a run's records, and ``vcp train run --authorization`` calls it with the same
-values computed from its own inputs before its first write, so a name or a format cannot differ
+values it reads from a run's records, and ``vcp train run --authorization`` calls it with the
+same values computed from its own inputs before its first write, so a name or a format cannot differ
 between the two sides. ``run_claims`` takes the last ``finished`` attempt (else the last one) and
 reads everything from that attempt's point of view: the command and seed it ran with, the code
-snapshots its ``env.<n>.json`` records, the environment identity written there, and the evidence
-and label sets ``train run`` attached up to it. What a loop attached through ``Session`` is not a
-claim: a consumer cannot know it before it starts.
+snapshots its ``env.<n>.json`` records, the environment identity written there, and the evidence and
+label sets ``train run`` attached up to it. What a loop attached through ``Session`` is not a claim:
+a consumer cannot know it before it starts.
 
-This is the training layer's part of ``vcp artifact authorize``; ``vcp.artifact.authorization``
-never imports it (the CLI passes ``run_claims`` in).
+This is the training layer's part of ``vcp artifact authorize``;
+``vcp.artifact.authorization`` never imports it (the CLI passes ``run_claims`` in).
 """
 
 from __future__ import annotations

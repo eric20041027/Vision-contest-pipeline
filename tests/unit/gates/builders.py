@@ -7,8 +7,8 @@ ingest`` left (predictions on disk, hashed), ``write_train_run`` one ``vcp train
 predictions yet), ``write_fused_run`` one ``vcp fuse build`` left (``source.framework`` is
 ``FUSE_FRAMEWORK``, with its ``fuse.json``); a reading carries the prediction sha and sample count
 ``vcp eval measure`` would record; a ``verify`` row has ``dest`` / ``tier`` / ``copies`` and no
-``failed``, as ``vcp backup verify`` writes it; ``write_final`` writes the ``final`` row and the
-``lock`` row after it, as ``vcp submit final`` does.
+``failed``, as ``vcp backup verify`` writes it; ``write_final`` writes the ``final`` row and
+the ``lock`` row after it, as ``vcp submit final`` does.
 """
 
 from __future__ import annotations
@@ -153,9 +153,9 @@ def add_predictions(roots, run_id: str, subset: str) -> RunCard:
 def replace_predictions(
     roots, run_id: str, subset: str, *, rev: int = 1, ts: str = REPLACED
 ) -> RunCard:
-    """``vcp eval ingest --replace``: the bytes of revision ``rev`` for one subset (``write_run``
-    writes revision 0, so ``rev=0`` puts the first file back), the old sha into history at
-    ``ts`` (after the claims of ``write_prereg`` unless said otherwise)."""
+    """``vcp eval ingest --replace``: the bytes of revision ``rev`` for one subset
+    (``write_run`` writes revision 0, so ``rev=0`` puts the first file back), the old sha into
+    history at ``ts`` (after the claims of ``write_prereg`` unless said otherwise)."""
     card = load_run(roots.data, run_id)
     old = card.predictions[subset]
     row = {"event": "replace", "subset": subset, "old_sha256": old.sha256, "ts": ts}
@@ -176,8 +176,9 @@ def write_fused_run(
     subsets: Sequence[str] = EVALS,
     created_at: str = TS,
 ) -> RunCard:
-    """``vcp fuse recipe`` + ``vcp fuse build``: the recipe yaml, then run ``fuse-<recipe>``
-    with ``source.framework == FUSE_FRAMEWORK``, its predictions and its ``fuse.json``."""
+    """``vcp fuse recipe`` + ``vcp fuse build``: the recipe yaml, then run
+    ``fuse-<recipe>`` with ``source.framework == FUSE_FRAMEWORK``, its predictions and its
+    ``fuse.json``."""
     paths = paths_of(roots, dataset)
     recipe = Recipe(
         recipe_id=recipe_id,
@@ -319,9 +320,9 @@ def write_reading(
     params: dict[str, str] | None = None,
     n_samples: int | None = None,
 ) -> Reading:
-    """One reading appended to the dataset's readings ledger, as ``vcp eval measure`` writes it:
-    the prediction sha the run card holds now for that subset, the subset's sample count and
-    the metric's effective params."""
+    """One reading appended to the dataset's readings ledger, as ``vcp eval measure`` writes
+    it: the prediction sha the run card holds now for that subset, the subset's sample count and the
+    metric's effective params."""
     sha = "a" * 64
     if (run_dir(paths.data_root, run_id) / "run.yaml").is_file():
         entry = load_run(paths.data_root, run_id).predictions.get(subset)
@@ -459,8 +460,8 @@ def write_profile(
     metric: str = "accuracy",
     metric_params: dict[str, str] | None = None,
 ) -> DatasetPaths:
-    """``configs/datasets/<test>/submit.yaml`` for a test dataset, as ``vcp submit init`` writes
-    it (``metric_params`` are the metric's effective params); returns the test's paths."""
+    """``configs/datasets/<test>/submit.yaml`` for a test dataset, as ``vcp submit init``
+    writes it (``metric_params`` are the metric's effective params); returns the test's paths."""
     paths_t = paths_of(roots, test)
     _, metric_params = _metric_version_and_params(metric, metric_params)
     profile = PlatformProfile(

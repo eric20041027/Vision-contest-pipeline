@@ -1,9 +1,9 @@
 """Pydantic models of the code layer (spec 2026-10-31 §4.3): what a run records of the code it ran
 and of the distributions it ran on.
 
-The only part of vcp this module imports is ``vcp.core.legacy``, a constants-only leaf, so no cycle
-can form -- it never imports ``vcp.code.roots`` or ``vcp.train``, because the training layer's
-schema imports it.
+The only part of vcp this module imports is ``vcp.core.legacy``, a constants-only leaf, so
+no cycle can form -- it never imports ``vcp.code.roots`` or ``vcp.train``, because the
+training layer's schema imports it.
 """
 
 from __future__ import annotations
@@ -19,8 +19,8 @@ from vcp.core.legacy import VERSION_FIELD_ALIASES
 RootSource = Literal["cwd", "script", "editable", "extra"]
 # What a root is: a directory inside a git work tree (tracked files count), or a plain directory.
 RootKind = Literal["git", "dir"]
-# Why a root has no snapshot (spec §4.3): ``vcp.code.scan.ScanReason`` (the scan found nothing it
-# could keep) plus ``vcp.code.snapshot.WriteReason`` (the snapshot could not be written).
+# Why a root has no snapshot (spec §4.3): ``vcp.code.scan.ScanReason`` (the scan found nothing
+# it could keep) plus ``vcp.code.snapshot.WriteReason`` (the snapshot could not be written).
 RootReason = Literal[
     "too_large", "unreadable", "unwritable", "not_found", "locked", "partial", "drift"
 ]

@@ -1,7 +1,7 @@
-"""``vcp train run`` snapshots the code it runs (spec 2026-10-31 §5.1 steps 2-5 and 7-9, §10.2):
-every root is planned and scanned before the first write, written or reused under ``own_writes``,
-recorded in ``env.<n>.json`` and bound to the run as a ``code.<label>`` ref; a child that uses
-``Session`` traces what it imported into a ``code_trace.a<n>.<seq>`` ref (§5.2)."""
+"""``vcp train run`` snapshots the code it runs (spec 2026-10-31 §5.1 steps 2-5 and 7-9,
+§10.2): every root is planned and scanned before the first write, written or reused under
+``own_writes``, recorded in ``env.<n>.json`` and bound to the run as a ``code.<label>`` ref; a child
+that uses ``Session`` traces what it imported into a ``code_trace.a<n>.<seq>`` ref (§5.2)."""
 
 import builtins
 import errno

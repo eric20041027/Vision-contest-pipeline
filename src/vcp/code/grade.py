@@ -1,11 +1,11 @@
 """The code grade of a run (spec 2026-10-31 §5.4): how much of the code it ran can be tied to, from
 strongest to weakest ``traced > snapshot > commit > declared``.
 
-Computed when read, never stored -- like ``vcp.measure.provenance`` -- from what is on disk: the
-attempt's ``env.<n>.json``, ``train.yaml``'s refs and the artifacts they pin, the event log's notes.
-So the grade falls when a snapshot is deleted or changed, when a file a snapshot lists was changed
-by the child, or when a trace has a gap. A fused run has no code of its own and takes its weakest
-member's grade.
+Computed when read, never stored -- like ``vcp.measure.provenance`` -- from what is on disk:
+the attempt's ``env.<n>.json``, ``train.yaml``'s refs and the artifacts they pin, the event log's
+notes. So the grade falls when a snapshot is deleted or changed, when a file a snapshot lists was
+changed by the child, or when a trace has a gap. A fused run has no code of its own and takes its
+weakest member's grade.
 
 ``code_info`` never raises: what cannot be read is ``declared``, because nothing says what it held.
 This module may import ``vcp.train`` (the record and the event log it reads); the modules
@@ -104,9 +104,9 @@ def lowest(grades: Iterable[CodeGrade]) -> CodeGrade:
 
 def notes_by_attempt(data_root: Path, run_id: str) -> dict[int, set[str]]:
     """The ``key`` of every ``note`` event, by the attempt that wrote it. Read tolerantly, like
-    ``vcp.train.status``'s patterns: a line that does not parse (a torn last line, a half-written
-    character), a row that is not an object and a note without an integer attempt and a string key
-    each add nothing and none stops the read."""
+    ``vcp.train.status``'s patterns: a line that does not parse (a torn last line, a
+    half-written character), a row that is not an object and a note without an integer attempt and a
+    string key each add nothing and none stops the read."""
     try:
         raw = events_path(data_root, run_id).read_bytes()
     except OSError:

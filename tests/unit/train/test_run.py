@@ -1177,7 +1177,8 @@ SAYS_BUT_OK = 'print("No space left on device")'
 
 def _space_after_child(monkeypatch, gib):
     """The disk reads ROOMY_BYTES until the child has printed its first line and ``gib`` GiB
-    after it -- the room vcp finds when it measures again. Returns the ``on_line`` that flips it."""
+    after it -- the room vcp finds when it measures again. Returns the ``on_line`` that flips
+    it."""
     state = {"printed": False}
     monkeypatch.setattr(
         disk,
@@ -1332,9 +1333,9 @@ def test_a_train_yaml_that_cannot_be_replaced_aborts_with_disk_full_and_stays_wh
 
 
 def test_a_destination_that_is_full_stays_a_plain_os_error(roots, work, tmp_path, monkeypatch):
-    """The upload destination is not vcp's record: the ``upload(...)`` call in ``_upload_all`` is
-    outside ``own_writes``, so a full destination keeps its 0.15 behaviour (an OSError) instead of
-    becoming ``disk_full:``."""
+    """The upload destination is not vcp's record: the ``upload(...)`` call in ``_upload_all``
+    is outside ``own_writes``, so a full destination keeps its 0.15 behaviour (an OSError) instead
+    of becoming ``disk_full:``."""
     _seed(roots)
 
     def full_destination(*args, **kwargs):
@@ -1370,8 +1371,8 @@ def _assert_recovery_is_train_upload(error):
 def test_a_train_yaml_that_cannot_be_saved_after_an_upload_aborts_with_disk_full(
     roots, work, tmp_path, monkeypatch
 ):
-    """The bookkeeping after ``upload(...)`` is vcp's own record: ENOSPC there is the same ABORT
-    ``disk_full:`` / ``disk_evidence=vcp`` as anywhere else in ``train run``."""
+    """The bookkeeping after ``upload(...)`` is vcp's own record: ENOSPC there is the same
+    ABORT ``disk_full:`` / ``disk_evidence=vcp`` as anywhere else in ``train run``."""
     _seed(roots)
     armed = _arm_after_upload(monkeypatch)
     real_save = run_module.save_record

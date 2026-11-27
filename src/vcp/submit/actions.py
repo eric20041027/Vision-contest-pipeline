@@ -133,12 +133,12 @@ def _force_reason(force: str | None) -> str | None:
 
 
 def _pre_sync(p: Prepared, runner: Runner | None) -> SyncResult:
-    """spec 2026-09-28 §4.3: what ``vcp submit sync`` does, inside this upload's transaction and
-    before the quota is counted, so an upload the platform lists and the ledger lacks counts. A
+    """spec 2026-09-28 §4.3: what ``vcp submit sync`` does, inside this upload's transaction
+    and before the quota is counted, so an upload the platform lists and the ledger lacks counts. A
     list vcp cannot read -- or cannot store -- stops the upload before anything is sent. That
-    failure counts the warning lines the CLI printed (spec 2026-11-01 §4.2) -- the error's own
-    and those of a list already read -- but reports no ``sync=`` or ``bound=``: the sync did
-    not finish."""
+    failure counts the warning lines the CLI printed (spec 2026-11-01 §4.2) -- the error's own and
+    those of a list already read -- but reports no ``sync=`` or ``bound=``: the sync did not
+    finish."""
     listed: PlatformList | None = None
     try:
         listed = as_platform_list(

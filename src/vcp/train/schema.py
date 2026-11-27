@@ -131,9 +131,9 @@ DiskRole = Literal["run", "cwd", "checkpoints"]
 
 
 class DiskVolume(_Strict):
-    """One volume ``vcp train run`` measured: ``path`` is the first directory found on it (stored
-    like a card path), ``roles`` the writes that land there. Both sizes are None when the probe
-    could not read the volume (spec 2026-10-30 §5.1)."""
+    """One volume ``vcp train run`` measured: ``path`` is the first directory found on it
+    (stored like a card path), ``roles`` the writes that land there. Both sizes are None when the
+    probe could not read the volume (spec 2026-10-30 §5.1)."""
 
     path: str
     roles: list[DiskRole]

@@ -54,7 +54,8 @@ def unjudged_claims(
     Claim, measure, look, and skip the judge: ``failed_claims`` reads judgements only, so a
     candidate whose answer was seen but never recorded would pass it. One claimed subset is
     enough -- the number is known. A claim whose cell was never measured says nothing yet.
-    ``claims`` is ``vcp.measure.prereg.registered_claims``; ``latest`` is ``latest_judgements``.
+    ``claims`` is ``vcp.measure.prereg.registered_claims``; ``latest`` is
+    ``latest_judgements``.
     """
     return sorted(
         pr.prereg_id

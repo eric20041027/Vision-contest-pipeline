@@ -1,8 +1,8 @@
 """The import trace of a training child (spec 2026-10-31 §4.4, §5.2, controller ruling C2).
 
-Under ``vcp train run``, the first ``Session.current()`` of a process arms an ``atexit``: when the
-process ends, every module in ``sys.modules`` is put in one class by where its file is, the first
-that fits --
+Under ``vcp train run``, the first ``Session.current()`` of a process arms an ``atexit``: when
+the process ends, every module in ``sys.modules`` is put in one class by where its file is, the
+first that fits --
 
 - ``generated``: under a location of the generated-code registry (not hashed, not a gap);
 - ``root`` / ``changed`` / ``unlisted``: under the innermost code root that has a snapshot -- in
@@ -19,8 +19,8 @@ that fits --
 
 and the result is a ``code_trace`` artifact bound to the attempt as ``code_trace.a<n>.<seq>``.
 Only files under a root are hashed. Tracing never changes what the process does or how it exits:
-nothing is armed with ``VCP_CODE_TRACE=0``, in a ``multiprocessing`` worker or on a rank other than
-0; at exit nothing is imported, and any failure is one stderr line and no artifact.
+nothing is armed with ``VCP_CODE_TRACE=0``, in a ``multiprocessing`` worker or on a rank other
+than 0; at exit nothing is imported, and any failure is one stderr line and no artifact.
 """
 
 from __future__ import annotations
@@ -476,8 +476,8 @@ def _skipped(error: BaseException) -> None:
 
 
 def _wanted() -> bool:
-    """Not with ``VCP_CODE_TRACE=0``, not in a ``multiprocessing`` worker (a DataLoader's), not on
-    a rank other than 0 (torchrun's other processes would rewrite ``train.yaml`` at once)."""
+    """Not with ``VCP_CODE_TRACE=0``, not in a ``multiprocessing`` worker (a DataLoader's), not
+    on a rank other than 0 (torchrun's other processes would rewrite ``train.yaml`` at once)."""
     if read_env(ENV_CODE_TRACE) == "0":
         return False
     if multiprocessing.parent_process() is not None:

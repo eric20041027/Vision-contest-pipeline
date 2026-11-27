@@ -1,8 +1,8 @@
-"""``vcp eval ingest --code LABEL=ID`` (spec 2026-10-31 §5.8): a snapshot taken with ``vcp code
-snapshot`` is bound to an ingested run as ``code.<label>`` (binding ``manual``, no attempt). A
+"""``vcp eval ingest --code LABEL=ID`` (spec 2026-10-31 §5.8): a snapshot taken with ``vcp
+code snapshot`` is bound to an ingested run as ``code.<label>`` (binding ``manual``, no attempt). A
 snapshot that is not there is ``not_found:``, one that does not hold is ``mismatch:``, a malformed
-item is ``invalid:`` -- every one of them before the first byte is written. ``code_ref`` is the
-one place the ref is made; ``eval status`` grades each run's ``code`` with one shared memo."""
+item is ``invalid:`` -- every one of them before the first byte is written. ``code_ref`` is the one
+place the ref is made; ``eval status`` grades each run's ``code`` with one shared memo."""
 
 from types import SimpleNamespace
 

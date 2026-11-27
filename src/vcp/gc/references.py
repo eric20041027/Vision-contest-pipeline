@@ -1,13 +1,12 @@
 """Who names which path (0.17.0 spec 5.3): every file and directory the canonical records
 reference, read from the records themselves and never from the provenance index.
 
-The walk is backup's: ``vcp.backup.evidence.Collector`` with a ``ReferenceRecorder`` in place of
-the hashing one, so a reference is the path, the role, the conclusion it serves and whatever sha
-and size a record already vouches for -- nothing is hashed. Each walk unit (a run, a judgement,
-a submission, a dataset's own files, an image root, a backup manifest, an artifact) is a
-transaction: a unit that cannot be read is taken back alone, named in ``skipped``, and the files
-it would have referenced may then be reported as unreferenced -- which is why ``skipped`` makes
-a scan WARN.
+The walk is backup's: ``vcp.backup.evidence.Collector`` with a ``ReferenceRecorder`` in place
+of the hashing one, so a reference is the path, the role, the conclusion it serves and whatever sha
+and size a record already vouches for -- nothing is hashed. Each walk unit (a run, a judgement, a
+submission, a dataset's own files, an image root, a backup manifest, an artifact) is a transaction:
+a unit that cannot be read is taken back alone, named in ``skipped``, and the files it would have
+referenced may then be reported as unreferenced -- which is why ``skipped`` makes a scan WARN.
 """
 
 from __future__ import annotations
@@ -69,9 +68,9 @@ class ReferenceRecorder:
     """The recording end gc hands the evidence walk: every file is kept as it comes, and a walk
     unit that fails is taken back by truncation. What a unit may raise and be stepped over is
     wider than backup's: unreadable (``OSError``), malformed (``ValueError``, which holds
-    ``UnicodeDecodeError`` and pydantic's errors) and vcp's own refusals (``VcpError``); anything
-    else is a bug and stops the scan. Paths are resolved here, so a path that cannot be resolved
-    fails the unit that named it, not the whole scan."""
+    ``UnicodeDecodeError`` and pydantic's errors) and vcp's own refusals (``VcpError``);
+    anything else is a bug and stops the scan. Paths are resolved here, so a path that cannot be
+    resolved fails the unit that named it, not the whole scan."""
 
     tolerates: tuple[type[Exception], ...] = (VcpError, OSError, ValueError)
 

@@ -425,8 +425,8 @@ def _replace_attempt(record: TrainRecord, attempt: Attempt) -> TrainRecord:
 
 
 def _close_running(record: TrainRecord, *, data_root: Path, run_id: str) -> TrainRecord:
-    """5-3: an attempt still marked ``running`` is one vcp itself did not survive -- nothing came
-    back to close it, so it WARNed in ``train status`` forever. A ``--resume`` is the moment it
+    """5-3: an attempt still marked ``running`` is one vcp itself did not survive -- nothing
+    came back to close it, so it WARNed in ``train status`` forever. A ``--resume`` is the moment it
     is certainly not running any more. No exit code is invented; the event log records the
     reconciliation so the yaml's new status is never the only trace of it.
     """
@@ -516,11 +516,13 @@ def _upload_all(
     uploaded = verified = skipped = 0
     for dest in spec.uploads:
         before = {(u.dest, u.name, u.sha256) for u in record.uploads}
-        # The destination is not vcp's record: a full disk THERE stays the OSError it always was.
+        # The destination is not vcp's record: a full disk THERE stays the OSError it always
+        # was.
         outcome = upload(record, dest, data_root=data_root, runner=spec.rclone_runner)
         record = merge_uploads(record, outcome.records)
-        # What vcp writes about the upload is its record (§5.3). The attempt has finished by now,
-        # so the recovery is the idempotent `train upload`, not `--resume` (which reruns training).
+        # What vcp writes about the upload is its record (§5.3). The attempt has finished by
+        # now, so the recovery is the idempotent `train upload`, not `--resume` (which reruns
+        # training).
         hint = f"free space, then: vcp train upload --run {spec.run_id} --dest {dest}"
         with own_writes(hint=hint):
             save_record(data_root, record)
@@ -1108,8 +1110,8 @@ def train_run(spec: RunSpec) -> RunResult:
     p = _prepare(spec)
     # §5.3: from here on every write is vcp's own record. A full disk under it is an ABORT
     # `disk_full:` (the child is already stopped by execute() when its console write is the one
-    # that fails). The upload destination is not vcp's record, so `_upload_all` guards only its own
-    # bookkeeping writes, not the `upload(...)` call. The code snapshots come first (spec
+    # that fails). The upload destination is not vcp's record, so `_upload_all` guards only its
+    # own bookkeeping writes, not the `upload(...)` call. The code snapshots come first (spec
     # 2026-10-31 §5.1 step 8): they are artifacts, not the run's files, so a snapshot that cannot be
     # written leaves the run with nothing on disk yet -- which is when a run with an authorization
     # stops (C3: `drift:`, `code_unavailable:`).

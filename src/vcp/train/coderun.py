@@ -1,17 +1,17 @@
 """The code a ``vcp train run`` attempt runs (spec 2026-10-31 §5.1 steps 3-6 and 8-9, §4.3).
 
-Before the first write: the training venv's vcp must share this vcp's MINOR (``check_child_vcp``),
-and the roots are planned and scanned in memory (``plan_code``) -- a ``--code-root`` that is not a
-directory is bad input, every other problem with a root is only that root's ``reason``. The names
-vcp's own refs will take must be free (``check_ref_names``), and a run with ``--authorization``
-computes its claims (``claims_now``) for ``consume``. Then, under ``own_writes``, each scanned
-root's snapshot is written or reused (``write_all``); the attempt's ``env.<n>.json`` records them
-(``code_section``) and the run binds every snapshot as a ``code.<label>`` ref
-(``attach_code_refs``), and the authorization as ``authorization`` (``authorization_ref``). A root
-without a snapshot is a WARN, never a reason not to train -- except in a run that carries an
-authorization, whose snapshots fail closed (``write_all(strict=True)``). After the child exits,
-``changed_since_snapshot`` hashes the files each snapshot lists once more, and ``trace_summary``
-reads the import traces the child's ``Session`` left on the attempt (§5.3).
+Before the first write: the training venv's vcp must share this vcp's MINOR
+(``check_child_vcp``), and the roots are planned and scanned in memory (``plan_code``) -- a
+``--code-root`` that is not a directory is bad input, every other problem with a root is only that
+root's ``reason``. The names vcp's own refs will take must be free (``check_ref_names``), and a
+run with ``--authorization`` computes its claims (``claims_now``) for ``consume``. Then, under
+``own_writes``, each scanned root's snapshot is written or reused (``write_all``); the attempt's
+``env.<n>.json`` records them (``code_section``) and the run binds every snapshot as a
+``code.<label>`` ref (``attach_code_refs``), and the authorization as ``authorization``
+(``authorization_ref``). A root without a snapshot is a WARN, never a reason not to train -- except
+in a run that carries an authorization, whose snapshots fail closed (``write_all(strict=True)``).
+After the child exits, ``changed_since_snapshot`` hashes the files each snapshot lists once more,
+and ``trace_summary`` reads the import traces the child's ``Session`` left on the attempt (§5.3).
 """
 
 from __future__ import annotations
@@ -134,9 +134,9 @@ def _minor(version: str) -> str:
 
 
 def check_child_vcp(report: ProbeReport, venv: Path | None) -> None:
-    """spec §5.1 step 3: a training venv whose vcp is another MINOR cannot read what this vcp
-    writes (its ``Session`` would fail at the first checkpoint), so the run stops here. Only with
-    ``--venv``: without it the child runs in this environment, this vcp."""
+    """spec §5.1 step 3: a training venv whose vcp is another MINOR cannot read what this
+    vcp writes (its ``Session`` would fail at the first checkpoint), so the run stops here.
+    Only with ``--venv``: without it the child runs in this environment, this vcp."""
     found = report.child_tool
     if venv is None or found is None:
         return

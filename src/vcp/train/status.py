@@ -1,4 +1,5 @@
-"""``vcp train status`` (read-only) and ``vcp train upload`` (a later or second backup)."""
+"""``vcp train status`` (read-only) and ``vcp train upload`` (a later or second
+backup)."""
 
 from __future__ import annotations
 

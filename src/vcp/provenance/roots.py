@@ -3,8 +3,8 @@
 A ledger checkpoint is keyed ``configs/<path>`` or ``data/<path>`` and re-anchored at the roots
 of the command that reads it, so an index built from one checkout and read from another compares
 two different ledgers and reports their differences as a shortened or rewritten ledger. An index
-therefore records the roots it was built for -- the ids by ``vcp.core.paths.path_id``, the paths
-for people -- and every path that opens it compares them first, before any replay or prefix
+therefore records the roots it was built for -- the ids by ``vcp.core.paths.path_id``, the
+paths for people -- and every path that opens it compares them first, before any replay or prefix
 check.
 """
 

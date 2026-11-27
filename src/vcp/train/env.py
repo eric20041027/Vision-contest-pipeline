@@ -249,10 +249,10 @@ def _section(data: dict[str, Any], key: str, model: type[_ModelT]) -> _ModelT | 
 def read_sections(path: Path) -> EnvSections:
     """The ``git``, ``code`` and ``identity`` sections of an ``env.<n>.json``, never raising.
 
-    The file is vcp's record of what a venv reported, and it may be absent (a run from before the
-    file existed), cut short, or from another vcp, so a file that is missing, not JSON or not an
-    object gives three None, and each section is validated on its own: one that fails leaves the
-    other two alone."""
+    The file is vcp's record of what a venv reported, and it may be absent (a run from before
+    the file existed), cut short, or from another vcp, so a file that is missing, not JSON or
+    not an object gives three None, and each section is validated on its own: one that fails leaves
+    the other two alone."""
     try:
         data = json.loads(path.read_bytes())
     except (OSError, ValueError, RecursionError):

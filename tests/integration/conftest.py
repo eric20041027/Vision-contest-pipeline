@@ -1,7 +1,7 @@
 """Integration tests run against REAL datasets under VCP_REALDATA_ROOT; they skip when absent.
 
-The unit-test autouse fixture redirects VCP_DATA_ROOT / VCP_CONFIGS_ROOT to tmp dirs, so these
-tests pass explicit roots instead of relying on the environment the CLI would see.
+The unit-test autouse fixture redirects VCP_DATA_ROOT / VCP_CONFIGS_ROOT to tmp dirs, so
+these tests pass explicit roots instead of relying on the environment the CLI would see.
 """
 
 from __future__ import annotations

@@ -76,8 +76,8 @@ def _check_code_snapshot(spec: ArtifactSpec, ref: InputRef, data_root: Path) -> 
 
 def _check_code_inputs(spec: ArtifactSpec, data_root: Path) -> None:
     """Every ``code_snapshot.*`` input is an intact snapshot of this data root; then the snapshots
-    this process took (``vcp.code.process.snapshot_inputs``) hold the modules it has loaded. Not a
-    single import of the code layer unless the spec has such an input."""
+    this process took (``vcp.code.process.snapshot_inputs``) hold the modules it has loaded.
+    Not a single import of the code layer unless the spec has such an input."""
     code = [ref for ref in spec.inputs if ref.name.startswith(CODE_INPUT_PREFIX)]
     if not code:
         return
@@ -90,9 +90,9 @@ def _check_code_inputs(spec: ArtifactSpec, data_root: Path) -> None:
 
 def _check_authorization(spec: ArtifactSpec, data_root: Path) -> None:
     """The ``authorization`` input is ``artifacts/authorization/<id>/manifest.json`` of this data
-    root (``not_found:`` otherwise) and the job meets it (``vcp.artifact.authorization.consume``:
-    ``superseded:`` / ``unauthorized:``). Not an import of the authorization layer unless the spec
-    has such an input."""
+    root (``not_found:`` otherwise) and the job meets it
+    (``vcp.artifact.authorization.consume``: ``superseded:`` / ``unauthorized:``). Not an
+    import of the authorization layer unless the spec has such an input."""
     refs = [ref for ref in spec.inputs if ref.name == AUTHORIZATION_INPUT]
     if not refs:
         return
@@ -126,7 +126,8 @@ class ArtifactWriter:
     """``with ArtifactWriter.create(spec, data_root=root) as art:`` ... ``art.commit()``.
 
     Leaving the block without ``commit()`` keeps the directory as a partial (plus
-    ``failure.json`` when an exception did it); the id stays claimed until ``vcp artifact clean``.
+    ``failure.json`` when an exception did it); the id stays claimed until ``vcp artifact
+    clean``.
     """
 
     def __init__(self, spec: ArtifactSpec, data_root: Path, directory: Path) -> None:

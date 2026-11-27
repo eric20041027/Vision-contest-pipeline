@@ -755,8 +755,8 @@ def test_eval_anchor_rejects_bad_tolerance_cli(roots, tmp_path):
 
 
 def test_eval_measure_with_corrupt_anchors_json_fails_located(roots, tmp_path):
-    """I2: anchors.json is rewritten whole on every `vcp eval anchor`, so a crash partway (or any
-    other corruption) is a real failure mode -- it must be a located FAIL, never a bare pydantic
+    """I2: anchors.json is rewritten whole on every `vcp eval anchor`, so a crash partway (or
+    any other corruption) is a real failure mode -- it must be a located FAIL, never a bare pydantic
     error escaping as an ABORT (blanket G)."""
     ds, plan, paths = seed_det(roots)
     assert ingest_perfect(roots, tmp_path, ds, plan, "m1", "valA").exit_code == 0
@@ -895,8 +895,8 @@ def test_eval_sigma_cli(roots):
 
 def test_eval_sigma_plugin_registers_a_contest_sigma_method(roots, tmp_path, monkeypatch):
     """spec 2.1 lists the sigma_p method as an extension axis, so a contest's own estimator must
-    reach `vcp eval sigma` exactly the way a contest metric reaches `vcp eval measure`: through
-    --plugin and a public registration call, with no edit inside src/vcp."""
+    reach `vcp eval sigma` exactly the way a contest metric reaches `vcp eval measure`:
+    through --plugin and a public registration call, with no edit inside src/vcp."""
     import sys
 
     from vcp.measure.sigma import SIGMA_ESTIMATORS

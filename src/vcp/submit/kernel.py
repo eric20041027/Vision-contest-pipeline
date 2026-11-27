@@ -170,8 +170,8 @@ def submission_runs(eval_run: str, test_run: str | None, weights: Iterable[Weigh
 
 
 def code_grades(data_root: Path, runs: Iterable[str], memo: IntactMemo) -> dict[str, CodeGrade]:
-    """The code grade of each run (``vcp.code.grade``; never raises). One ``memo`` for the whole
-    command, so a snapshot that several runs share is hashed once."""
+    """The code grade of each run (``vcp.code.grade``; never raises). One ``memo`` for the
+    whole command, so a snapshot that several runs share is hashed once."""
     return {run: code_info(data_root, run, intact=memo).grade for run in runs}
 
 

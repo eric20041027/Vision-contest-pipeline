@@ -116,8 +116,8 @@ class Collector:
     recorder: Recorder | None = field(default=None, kw_only=True)
 
     def locate(self, path: Path) -> tuple[str, str, str | None]:
-        """(root, relative posix path, source): ``vcp.backup.manifest.locate_file``, the one rule
-        the completeness check keys files by as well."""
+        """(root, relative posix path, source): ``vcp.backup.manifest.locate_file``, the one
+        rule the completeness check keys files by as well."""
         return locate_file(path, self.data_root, self.configs_root)
 
     def add(

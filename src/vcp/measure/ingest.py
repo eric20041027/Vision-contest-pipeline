@@ -100,7 +100,8 @@ def _export_sha(export_dir: Path | None) -> str | None:
     """sha256 of a vcp export directory's manifest.json, or None when no directory was given.
 
     Reached from a CLI option (``--export-manifest``), so a directory that turns out not to be a
-    vcp export is a located ``ValidationFailed`` here, never a silently-null recorded sha (F1a).
+    vcp export is a located ``ValidationFailed`` here, never a silently-null recorded sha
+    (F1a).
     """
     if export_dir is None:
         return None
@@ -265,8 +266,8 @@ def _attach(
     # Ruling 2026-09-26 (Task 7): names must not conflict before a single byte is copied, exactly
     # as `train run` already enforces (spec §5.2 / §5.4) -- checked against the run's own current
     # list before either a --labels lookup or a --evidence copy happens below.
-    # A run that was trained by `vcp train run` also holds evidence in train.yaml; one name must not
-    # end up as two kinds across the two files.
+    # A run that was trained by `vcp train run` also holds evidence in train.yaml; one name
+    # must not end up as two kinds across the two files.
     from vcp.train.records import has_record, load_record
 
     known = list(card.evidence)
@@ -298,8 +299,8 @@ def ingest(spec: IngestSpec) -> IngestResult:
     assert_plan_matches(plan, dataset.card)  # 4-2 / 5-7: the one plan-hash check
     plan.subset(spec.subset)  # PlanMismatchError for an unknown subset
     ids = plan.ids_in(spec.subset)
-    # Read once, on every path: a --export-manifest that is not a vcp export directory must fail
-    # here (F1a) whether the run is new or already exists.
+    # Read once, on every path: a --export-manifest that is not a vcp export directory must
+    # fail here (F1a) whether the run is new or already exists.
     export_sha = _export_sha(spec.export_dir)
     card, created = _run_card(
         spec, paths.data_root, dataset, {s.name for s in plan.subsets}, export_sha

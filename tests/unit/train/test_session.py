@@ -308,8 +308,8 @@ def test_a_conflicting_attach_evidence_copies_nothing(roots, monkeypatch, tmp_pa
     [("code.cwd", None), ("code_trace.a2.1", None), ("authorization", None), ("x", "code")],
 )
 def test_session_attach_evidence_refuses_a_reserved_name(roots, monkeypatch, tmp_path, name, role):
-    """The code layer's refs are written by vcp itself; a loop cannot claim their names or roles,
-    and nothing is copied or recorded when it tries."""
+    """The code layer's refs are written by vcp itself; a loop cannot claim their names or
+    roles, and nothing is copied or recorded when it tries."""
     ds, _ = seed_tiny(roots)
     _running(roots)
     save_run(roots.data, _card(ds))

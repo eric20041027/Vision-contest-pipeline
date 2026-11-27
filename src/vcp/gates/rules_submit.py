@@ -1,5 +1,5 @@
-"""The rules of `vcp next` for the submission side: stage (gate 4) and upload (gate 5), plus the
-checks the later gates share (``rules_final``).
+"""The rules of `vcp next` for the submission side: stage (gate 4) and upload (gate 5), plus
+the checks the later gates share (``rules_final``).
 
 Every rule is a pure function of ``GateInputs``: nothing is read from disk here.
 """
@@ -25,8 +25,9 @@ def past_deadline(inputs: GateInputs, profile: PlatformProfile) -> bool:
 
 
 def refused_while_locked(ledger: SubmissionLedger, submission_id: str | None) -> bool:
-    """Whether a locked ledger refuses this write (mirrors ``vcp.submit.guards.assert_unlocked``:
-    after ``final``, re-sending a chosen submission is let through)."""
+    """Whether a locked ledger refuses this write (mirrors
+    ``vcp.submit.guards.assert_unlocked``: after ``final``, re-sending a chosen submission is
+    let through)."""
     if ledger.lock_state() is None:
         return False
     final = ledger.latest_final()

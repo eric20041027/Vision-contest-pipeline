@@ -14,8 +14,8 @@ from vcp.core.time import parse_stamp
 from vcp.measure.ledger import read_rows
 from vcp.submit.schema import LedgerRow
 
-# How far vcp's stamp of one of its uploads and the platform's may sit apart -- the tolerance of
-# sync's file-and-time rule (``sync.MATCH_WINDOW``, which cannot be imported here: sync imports
+# How far vcp's stamp of one of its uploads and the platform's may sit apart -- the tolerance
+# of sync's file-and-time rule (``sync.MATCH_WINDOW``, which cannot be imported here: sync imports
 # this module; a test keeps the two equal).
 TWIN_WINDOW = timedelta(minutes=10)
 

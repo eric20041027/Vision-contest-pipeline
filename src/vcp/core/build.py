@@ -73,7 +73,8 @@ def probe_build(package_dir: Path) -> BuildInfo:
 
 @lru_cache(maxsize=1)
 def build_info() -> BuildInfo:
-    """This process's vcp, probed once (git is a subprocess) and stable for the process's life."""
+    """This process's vcp, probed once (git is a subprocess) and stable for the process's
+    life."""
     return probe_build(Path(vcp.__file__).resolve().parent)
 
 

@@ -1,9 +1,10 @@
-"""Free disk space for ``vcp train run`` (spec 2026-10-30 §5.1): measured before the first write.
+"""Free disk space for ``vcp train run`` (spec 2026-10-30 §5.1): measured before the first
+write.
 
-A training run writes to three places -- vcp's own run directory, the child's working directory,
-and wherever the checkpoint globs point -- and a disk that fills halfway through ``torch.save``
-leaves a truncated ``.tmp`` and a run that cannot be trusted. So the run is measured first, once
-per volume, and refused below ``--min-free-gib``.
+A training run writes to three places -- vcp's own run directory, the child's working
+directory, and wherever the checkpoint globs point -- and a disk that fills halfway through
+``torch.save`` leaves a truncated ``.tmp`` and a run that cannot be trusted. So the run is measured
+first, once per volume, and refused below ``--min-free-gib``.
 
 ``free`` is ``shutil.disk_usage().free``: on Windows the free space of the whole volume, not the
 user's quota (controller ruling C5); the quota's symptoms are read from the console afterwards.

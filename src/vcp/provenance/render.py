@@ -221,8 +221,8 @@ def _representative(entity: ProvenanceEntity, detail: str) -> str | None:
 
 
 def _lines(*parts: Any) -> tuple[str, ...]:
-    # The text vcp adds stays ASCII, so the usual label prints cleanly on any code page; a name a
-    # user gave keeps its own characters and the CLI escapes what a console cannot show.
+    # The text vcp adds stays ASCII, so the usual label prints cleanly on any code page; a name
+    # a user gave keeps its own characters and the CLI escapes what a console cannot show.
     out = []
     for part in parts:
         text = " ".join(str(part).split()) if part is not None else ""

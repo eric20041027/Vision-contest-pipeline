@@ -34,9 +34,9 @@ def _isolated_roots(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _roomy_disk(monkeypatch):
-    """`vcp train run` measures free space before its first write; the runner's own disk must not
-    decide a test. Every volume reports ROOMY_BYTES free, so the tests that care about disk space
-    swap the probe again (``monkeypatch.setattr(disk, "usage", ...)``)."""
+    """`vcp train run` measures free space before its first write; the runner's own disk must
+    not decide a test. Every volume reports ROOMY_BYTES free, so the tests that care about disk
+    space swap the probe again (``monkeypatch.setattr(disk, "usage", ...)``)."""
     from helpers import ROOMY_BYTES
     from vcp.train import disk
 
@@ -46,8 +46,8 @@ def _roomy_disk(monkeypatch):
 @pytest.fixture(autouse=True)
 def _code_tracking_off(monkeypatch, _isolated_roots):
     """No editable install is a code root and no child traces its imports unless the test calls
-    helpers.trace_on: the test venv's editable vcp is this whole checkout, which every train run
-    would scan and copy. No snapshot an earlier test took with ``snapshot_inputs`` is tracked:
+    helpers.trace_on: the test venv's editable vcp is this whole checkout, which every train
+    run would scan and copy. No snapshot an earlier test took with ``snapshot_inputs`` is tracked:
     ids are content, so a stale entry would turn another test's static ``code_snapshot.*`` input
     into an import check against this pytest process."""
     from vcp.code import process, roots, trace

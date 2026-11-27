@@ -58,8 +58,8 @@ __all__ = [
 _WILDCARDS = frozenset("*?[")
 _UNREADABLE_URL = "<redacted>"  # what a URL that cannot be taken apart is recorded as
 
-# Standard library only: it runs in the training venv, which has no vcp. One row per PEP 503 name
-# (importlib lists the distributions in ``sys.path`` order, so the first one is the one that
+# Standard library only: it runs in the training venv, which has no vcp. One row per PEP 503
+# name (importlib lists the distributions in ``sys.path`` order, so the first one is the one that
 # resolves); a distribution without a name or a version is no row. A damaged dist-info costs its own
 # ``record_sha256`` or ``direct_url`` -- never the probe. The empty ``sys.path`` entry is left out:
 # ``python -c`` puts it first and it is the current directory, so an ``*.egg-info`` wherever the
@@ -412,6 +412,6 @@ def checkpoint_exclusions(
 
 
 def generated_exclusions(roots: Sequence[PlannedRoot]) -> list[Path]:
-    """The generated-code directories (``vcp.code.generated``) that an environment variable puts
-    strictly inside a root, unless one is or holds another root."""
+    """The generated-code directories (``vcp.code.generated``) that an environment variable
+    puts strictly inside a root, unless one is or holds another root."""
     return _within_roots(generated_locations(env_only=True).values(), roots)

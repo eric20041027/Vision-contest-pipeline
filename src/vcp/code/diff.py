@@ -1,16 +1,16 @@
 """A snapshot held against the files that are there now (spec 2026-10-31 §5.7).
 
-``vcp code verify`` asks whether a snapshot still holds and never looks at the working tree; this
-module asks the other question -- has the checkout moved since the snapshot was taken -- and never
-looks at the snapshot's bytes, only at its index. The current files are scanned by the same rules
-and limits as the snapshot was (``vcp.code.scan``), so a file the rules never take is no
+``vcp code verify`` asks whether a snapshot still holds and never looks at the working tree;
+this module asks the other question -- has the checkout moved since the snapshot was taken -- and
+never looks at the snapshot's bytes, only at its index. The current files are scanned by the same
+rules and limits as the snapshot was (``vcp.code.scan``), so a file the rules never take is no
 difference, and a file counts as ``changed`` only by its sha.
 
 ``diff_root`` compares one directory; ``diff_run`` compares each root of a training attempt that
 has a snapshot, with what the attempt itself left out: the directories its ``env.<n>.json``
 records as excluded and the roots nested in another. Reading only: nothing is written, no lock is
-taken. May import ``vcp.train`` for the record it reads (preflight R8); the modules ``vcp.train``
-imports from ``vcp.code`` never import this one.
+taken. May import ``vcp.train`` for the record it reads (preflight R8); the modules
+``vcp.train`` imports from ``vcp.code`` never import this one.
 """
 
 from __future__ import annotations

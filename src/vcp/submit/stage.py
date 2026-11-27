@@ -1,4 +1,5 @@
-"""``vcp submit stage`` / ``verify`` (spec 6.1): every check, then the file, then the ledger row.
+"""``vcp submit stage`` / ``verify`` (spec 6.1): every check, then the file, then the ledger
+row.
 
 A failed stage leaves nothing: no directory, no row. The three verifications of an artifact's
 bytes live here too -- hashed at stage, re-hashed before an upload (actions.py), and re-rendered

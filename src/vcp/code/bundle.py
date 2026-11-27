@@ -2,9 +2,10 @@
 writes the kept bytes of a snapshot and its index out, ``verify_dir`` checks such a directory
 without git and without the repository it came from.
 
-An export is ``<out>/<path>`` for every file whose bytes the snapshot kept, and ``<out>/.vcp-code/``
-with the snapshot's ``index.jsonl`` and ``snapshot.json``. The directory is a copy for reading,
-shipping to a kernel or hashing again, never a working tree: nothing here writes into one.
+An export is ``<out>/<path>`` for every file whose bytes the snapshot kept, and
+``<out>/.vcp-code/`` with the snapshot's ``index.jsonl`` and ``snapshot.json``. The directory
+is a copy for reading, shipping to a kernel or hashing again, never a working tree: nothing here
+writes into one.
 
 A snapshot taken by ``train run`` keeps no file past 1 MiB, so its export has holes. They are not
 failures: ``verify_dir`` reports them (``not_kept``) and, once somebody puts the file in, checks
@@ -243,10 +244,10 @@ def _check_entry(
 
 def verify_dir(directory: Path) -> VerifyDirResult:
     """Check a directory ``export`` wrote (or one somebody completed by hand) against its own
-    ``.vcp-code/index.jsonl``: no git, no data root, no original repository. A directory with no
-    ``.vcp-code/index.jsonl`` is ``not_found:`` -- it is no export; an index that cannot be read,
-    is unsorted, lists a path twice or has a row it would not have written is a ``mismatch`` of
-    the index file, and nothing else is looked at (there is nothing to hold it against).
+    ``.vcp-code/index.jsonl``: no git, no data root, no original repository. A directory with
+    no ``.vcp-code/index.jsonl`` is ``not_found:`` -- it is no export; an index that cannot be
+    read, is unsorted, lists a path twice or has a row it would not have written is a ``mismatch``
+    of the index file, and nothing else is looked at (there is nothing to hold it against).
 
     Nothing is followed out of ``directory``: a symlink or junction at an index path, above one,
     or in place of a ``.vcp-code`` file is a ``mismatch``. When the index parses and

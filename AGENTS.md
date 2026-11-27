@@ -49,7 +49,7 @@
 - `uv run mlverify data diff --from A --to B [--id I] [--plugin M --policy P]` / `uv run mlverify provenance rebuild|sync|status|verify-index [--backend sqlite|postgresql] [--pg-service S]` / `uv run mlverify provenance ingest --artifact I [--backend postgresql --pg-service S --strategy incremental|full|auto --policy ID]` / `uv run mlverify provenance impact --dataset D [--sample S] [--backend ...]` / `uv run mlverify provenance stale --head D [--backend ...]` / `uv run mlverify provenance explain --entity type:id [--backend ...]` / `uv run mlverify provenance graph --out FILE.html|.md|.mmd [--dataset D | --entity type:id] [--head D] [--detail overview|full]`（唯讀：只讀索引、只寫 `--out`，`--out` 不能落在 data root）
 
 ## 版本
-- SemVer，1.0 起寫在 `CHANGELOG.md` 表頭的契約是對外的承諾：MAJOR = 改掉既有欄位、VERDICT 欄位、`reason=` 字的意思，改 exit code 類別，或移除東西；MINOR = 新增欄位、事件、命令、選項、`reason=` 字、登記項，或帶新 `reason=` 字的擋捷徑拒絕；PATCH = 其餘修正；候選版 `X.Y.ZrcN` 先發，rc 期間的修正發下一個 rc。1.0 之前（`0.x`）MINOR 就是契約改變。規則、build string 格式與發版四步在 `CHANGELOG.md` 表頭。
+- SemVer，1.0 起寫在 `CHANGELOG.md` 表頭的契約是對外的承諾：MAJOR = 改掉既有欄位、VERDICT 欄位、`reason=` 字的意思，改 exit code 類別、產物的佈局與 manifest、紀錄與台帳的形狀，或移除東西；MINOR = 新增欄位、事件、命令、選項、`reason=` 字、登記項，或帶新 `reason=` 字的擋捷徑拒絕；PATCH = 其餘修正；候選版 `X.Y.ZrcN` 先發，rc 期間的修正發下一個 rc。1.0 之前（`0.x`）MINOR 就是契約改變。規則、build string 格式與發版四步在 `CHANGELOG.md` 表頭。
 - `src/mlverify/__init__.py` 的 `__version__` 是唯一來源（`pyproject.toml` 動態讀它）。產物的 `mlverify_version` 是 `mlverify.core.build.build_string()`——版本 + commit + dirty（`0.2.0+g<sha>.dirty`），`mlverify version` 印同一字串；每個 release 一個 `vX.Y.Z` annotated tag。`0.1.0` 是未發版的開發期，該時期的產物回推不到單一 commit（CHANGELOG 有說明）。
 
 ## 文件

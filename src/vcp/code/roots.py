@@ -146,9 +146,9 @@ def canonical_name(name: str) -> str:
 
 
 def twin_name(name: str) -> str | None:
-    """``name`` with its root label swapped for the other name of the same root (``dist-vcp`` and
-    ``dist-mlverify``), or None when the last dotted part is no such label. Fits
-    ``input:code_snapshot.dist-vcp``, ``code.dist-vcp`` and a bare ``dist-vcp``."""
+    """``name`` with its root label swapped for the other name of the same root
+    (``legacy.ROOT_LABEL_TWINS``), or None when the last dotted part is no such label. Fits
+    ``input:code_snapshot.<label>``, ``code.<label>`` and a bare ``<label>``."""
     prefix, sep, label = name.rpartition(".")
     twin = ROOT_LABEL_TWINS.get(label)
     return None if twin is None else prefix + sep + twin

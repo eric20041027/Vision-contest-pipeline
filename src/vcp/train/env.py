@@ -145,8 +145,8 @@ class ProbeReport:
     def child_tool(self) -> tuple[str, str] | None:
         """The ``(name, version)`` of this tool's distribution in the environment: the current
         name first, else the old name when its version is below ``LEGACY_DISTRIBUTION_MAJOR_BELOW``
-        (a later ``vcp`` is somebody else's package, and a version that does not parse is not
-        ours). None when it has neither."""
+        (a later release under the old name is somebody else's package, and a version that does
+        not parse is not ours). None when it has neither."""
         current = roots.canonical_name(TOOL_DISTRIBUTION)
         for dist in self.distributions:
             if roots.canonical_name(dist.name) == current:

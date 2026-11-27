@@ -29,7 +29,7 @@ def default_data_root() -> Path:
 
 
 def read_env(name: str) -> str | None:
-    """The one place the runtime reads a ``VCP_*`` / ``MLVERIFY_*`` variable. A name that was
+    """The one place the runtime reads one of its own environment variables. A name that was
     renamed (``legacy.ENV_RENAMED``, new -> old) whose new spelling has no value while the old one
     does fails with ``renamed:`` instead of silently falling back; an empty string counts as not
     set. Otherwise it is ``os.environ.get(name)``."""

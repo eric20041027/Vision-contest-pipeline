@@ -29,7 +29,7 @@ from vcp.code.grade import code_info
 from vcp.code.schema import CodeGrade
 from vcp.core.errors import IntegrityError, PlanMismatchError, ValidationFailed
 from vcp.core.hashing import sha256_file, sha256_json
-from vcp.core.paths import DatasetPaths, store_path
+from vcp.core.paths import ENV_CONFIGS_ROOT, ENV_DATA_ROOT, DatasetPaths, store_path
 from vcp.core.time import stamp, utc_now
 from vcp.data.dataset import Dataset
 from vcp.data.evidence import RunScope, check_names
@@ -96,6 +96,7 @@ from vcp.train.schema import (
     GitInfo,
     TrainRecord,
 )
+from vcp.train.session import ENV_ATTEMPT, ENV_RUN_ID
 from vcp.train.upload import Runner, merge_uploads, upload
 
 RUN_EXISTS = "run_exists"
@@ -251,15 +252,19 @@ def config_hash(config: Path | None, command: list[str]) -> str:
     return sha256_file(config)
 
 
+# The seed as the child sees it. Nothing here reads it back: it is for the training script.
+ENV_SEED = "VCP_SEED"
+
+
 def child_env(
     spec: RunSpec, *, data_root: Path, configs_root: Path, python: Path | None
 ) -> dict[str, str]:
     env = dict(os.environ)
-    env["VCP_RUN_ID"] = spec.run_id
-    env["VCP_DATA_ROOT"] = str(data_root)
-    env["VCP_CONFIGS_ROOT"] = str(configs_root)
+    env[ENV_RUN_ID] = spec.run_id
+    env[ENV_DATA_ROOT] = str(data_root)
+    env[ENV_CONFIGS_ROOT] = str(configs_root)
     if spec.seed is not None:
-        env["VCP_SEED"] = str(spec.seed)
+        env[ENV_SEED] = str(spec.seed)
         env["PYTHONHASHSEED"] = str(spec.seed)
     if spec.venv is not None and python is not None:
         env["VIRTUAL_ENV"] = str(spec.venv)
@@ -842,7 +847,7 @@ def _execute_attempt(
 ) -> tuple[TrainRecord, Attempt, int]:
     """step 7: the command, then the attempt's end in the record and the event log. Returns the
     exit code too."""
-    env = {**p.env, "VCP_ATTEMPT": str(n)}  # VCP-043: the child's own attempt number
+    env = {**p.env, ENV_ATTEMPT: str(n)}  # VCP-043: the child's own attempt number
     started = utc_now()
     code, status = execute(
         spec.command, cwd=p.cwd, env=env, console=p.run_root / attempt.console, on_line=spec.on_line

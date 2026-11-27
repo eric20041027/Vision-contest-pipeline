@@ -36,7 +36,7 @@ from vcp.data.evidence_ref import add_refs
 from vcp.fuse.build import write_record
 from vcp.fuse.recipes import save_recipe
 from vcp.fuse.schema import FuseRecord, Member, MemberRecord, Recipe, SubsetBuild
-from vcp.measure.runs import load_run, run_dir, save_run
+from vcp.measure.runs import FUSE_FRAMEWORK, load_run, run_dir, save_run
 from vcp.measure.schema import PredictionFile, RunCard, RunSource
 from vcp.submit.profile import init_profile
 from vcp.submit.schema import PlatformProfile
@@ -193,7 +193,7 @@ def make_fusion(world, run_id: str = "fx") -> str:
             samples_hash=good.samples_hash,
             plan_id="fixed-v1",
             trained_on=["train"],
-            source=RunSource(framework="vcp.fuse", config_hash="cc" * 32),
+            source=RunSource(framework=FUSE_FRAMEWORK, config_hash="cc" * 32),
             created_at=STAMP,
             predictions={
                 "valA": PredictionFile(

@@ -7,20 +7,27 @@ tests pass explicit roots instead of relying on the environment the CLI would se
 from __future__ import annotations
 
 import os
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-
-def _default_real_root() -> Path:
-    return Path("C:/vcp-data") if sys.platform == "win32" else Path.home() / "vcp-data"
+from vcp.core.legacy import DATA_ROOT_RENAMED
+from vcp.core.paths import default_data_root
 
 
 @pytest.fixture(scope="session")
 def real_roots():
-    data = Path(os.environ.get("VCP_REALDATA_ROOT", _default_real_root()))
+    given = os.environ.get("VCP_REALDATA_ROOT")
+    data = Path(given) if given else default_data_root()
+    old = DATA_ROOT_RENAMED.get(data.name)
+    if not given and old is not None and not data.exists() and data.with_name(old).is_dir():
+        # The default was renamed and this machine still has the old directory: say so,
+        # instead of every test skipping with "absent".
+        pytest.skip(
+            f"real data is still under {data.with_name(old)}: move it to {data} or set "
+            "VCP_REALDATA_ROOT"
+        )
     configs = Path(
         os.environ.get("VCP_REALDATA_CONFIGS", Path(__file__).resolve().parents[2] / "configs")
     )

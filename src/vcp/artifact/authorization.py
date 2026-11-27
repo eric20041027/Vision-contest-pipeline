@@ -516,7 +516,7 @@ def _unauthorized(authorization_id: str, names: list[str], message: str) -> Vali
 
 def _claimed(claims: Mapping[str, str], name: str) -> str | None:
     """The consumer's value for ``name``: its own name first, and only when the consumer has no
-    such claim the other name of the same root (``dist-vcp`` / ``dist-mlverify``), so an
+    such claim the other name of the same root (``legacy.ROOT_LABEL_TWINS``), so an
     authorization made before the rename still matches and two roots are never merged."""
     got = claims.get(name)
     if got is not None:

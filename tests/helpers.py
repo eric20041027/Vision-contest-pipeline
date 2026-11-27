@@ -709,3 +709,13 @@ def full_disk_on_append(
 
     monkeypatch.setattr(Path, "open", patched)
     return error
+
+
+def clear_tool_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Remove every environment variable of the tool, under its current and its other spelling
+    (``legacy.ENV_RENAMED``), so nothing the machine sets reaches a test: a variable set under
+    the other spelling alone would fail a read with ``renamed:``."""
+    from vcp.core.legacy import ENV_RENAMED
+
+    for name in (*ENV_RENAMED, *ENV_RENAMED.values()):
+        monkeypatch.delenv(name, raising=False)

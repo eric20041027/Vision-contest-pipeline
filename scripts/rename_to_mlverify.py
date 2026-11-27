@@ -50,6 +50,7 @@ _HELD = re.compile(rb"\x00(\d+)\x00")
 _MIN_MASKED_STEM = 8
 _SHOWN = 60
 _BATCH = 80  # files per ruff call: a Windows command line has a length limit
+_NAMED = 9  # how much of a failed command an error message spells out
 
 
 @dataclass(frozen=True)
@@ -402,45 +403,61 @@ def _python(files: Sequence[str]) -> list[str]:
     return [name for name in files if name.endswith(".py")]
 
 
+def _tool_commands(files: Sequence[str], check: bool) -> list[list[str]]:
+    """The commands of the tool step. In check mode none of them writes: `uv run` would lock
+    and sync before running anything, so it is told not to (``--no-sync``, which also keeps
+    the lock file as it is)."""
+    run = ["uv", "run", "--no-sync"] if check else ["uv", "run"]
+    commands = [["uv", "lock", "--check"]] if check else [["uv", "lock"], ["uv", "sync"]]
+    sort = [*run, "ruff", "check", "--select", "I001", "-q", *([] if check else ["--fix"])]
+    style = [*run, "ruff", "format", "-q", *(["--check"] if check else [])]
+    for first in range(0, len(files), _BATCH):
+        commands += [[*sort, *files[first : first + _BATCH]]]
+        commands += [[*style, *files[first : first + _BATCH]]]
+    return commands
+
+
 def _run_tools(root: Path, files: Sequence[str], check: bool) -> list[str]:
     """Regenerate the lock file for the new project name, rebuild the environment from it (an
     exact sync: `uv run` alone would leave the old distribution installed beside the new one),
     then sort the imports and format ``files``, the tracked Python files the rules cover (the
     longer name moves both). With ``check`` nothing is written: the same tools only say whether
     they would have work to do. Returns what failed."""
-    python = [name for name in files if (root / name).is_file()]
-    commands = [["uv", "lock", "--check"]] if check else [["uv", "lock"], ["uv", "sync"]]
-    sort = ["uv", "run", "ruff", "check", "--select", "I001", "-q", *([] if check else ["--fix"])]
-    style = ["uv", "run", "ruff", "format", "-q", *(["--check"] if check else [])]
-    for first in range(0, len(python), _BATCH):
-        commands += [[*sort, *python[first : first + _BATCH]]]
-        commands += [[*style, *python[first : first + _BATCH]]]
+    present = [name for name in files if (root / name).is_file()]
     errors = []
-    for command in commands:
+    for command in _tool_commands(present, check):
         done = subprocess.run(command, cwd=root, capture_output=True, text=True, errors="replace")
         if done.returncode != 0:
             said = (done.stderr or done.stdout).strip().splitlines()[-3:]
-            errors.append(f"`{' '.join(command[:8])}` failed: {' | '.join(said)}")
+            more = f" ... ({len(command) - _NAMED} more)" if len(command) > _NAMED else ""
+            errors.append(f"`{' '.join(command[:_NAMED])}{more}` failed: {' | '.join(said)}")
     return errors
+
+
+def _say(line: str) -> None:
+    """Print ``line``, with what this console cannot encode escaped: a rule or a file may
+    be written in any script, and the report must come out whatever the code page."""
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    print(line.encode(encoding, "backslashreplace").decode(encoding))
 
 
 def _print(report: Report, *, check: bool) -> None:
     if report.changed:
-        print(f"{'would change' if check else 'changed'} {report.changed} path(s)")
+        _say(f"{'would change' if check else 'changed'} {report.changed} path(s)")
         for path in report.paths[:_SHOWN] if check else []:
-            print(f"  {path}")
-    else:
-        print("nothing to do: the tree is already renamed")
+            _say(f"  {path}")
+    elif not report.errors:
+        _say("nothing to do: the tree is already renamed")
     for reason, hits in sorted(report.kept.items()):
-        print(f"kept {hits:6}  {reason}")
+        _say(f"kept {hits:6}  {reason}")
     for error in report.errors:
-        print(f"ERROR {error}")
+        _say(f"ERROR {error}")
     if report.leftovers:
-        print(f"{len(report.leftovers)} old name(s) no rule explains:")
+        _say(f"{len(report.leftovers)} old name(s) no rule explains:")
         for line in report.leftovers[:_SHOWN]:
-            print(f"  {line.encode('ascii', 'backslashreplace').decode('ascii')}")
+            _say(f"  {line}")
         if len(report.leftovers) > _SHOWN:
-            print(f"  ... and {len(report.leftovers) - _SHOWN} more")
+            _say(f"  ... and {len(report.leftovers) - _SHOWN} more")
 
 
 def main(
@@ -556,7 +573,8 @@ _PATCHES = (
         "docs/reference/cli.md",
         "（不會默默沿用）。預設資料根目錄也一樣",
         "（不會默默沿用）。`MLVERIFY_SEED` 是 `train run` 設給訓練腳本讀的，工具自己不讀，"
-        "所以沒有這項檢查：還在讀 `VCP_SEED` 的腳本只會讀到空值，要自己改。預設資料根目錄也一樣",
+        "所以沒有這項檢查：還在讀 `VCP_SEED` 的腳本拿不到 `--seed` 給的值，要自己改。"
+        "預設資料根目錄也一樣",
     ),
     _text(
         ".claude/skills/mlverify-release-and-environments/SKILL.md",

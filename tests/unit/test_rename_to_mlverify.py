@@ -487,3 +487,51 @@ def test_a_cache_that_cannot_be_removed_is_an_error(tmp_path, monkeypatch):
 
     assert (root / "src" / "vcp").exists()
     assert any("src/vcp" in error and "could not" in error for error in report.errors)
+
+
+def test_the_check_tools_write_nothing():
+    """`uv run` locks and syncs before it runs anything: in check mode that would rewrite the
+    very lock file the check is about, and rebuild the environment."""
+    commands = script._tool_commands(["a.py"], check=True)
+
+    assert commands[0] == ["uv", "lock", "--check"]
+    assert ["uv", "sync"] not in commands and ["uv", "lock"] not in commands
+    for command in commands[1:]:
+        assert command[:3] == ["uv", "run", "--no-sync"], command
+        assert "--fix" not in command
+    assert any("--check" in command and "format" in command for command in commands)
+
+
+def test_the_apply_tools_lock_sync_sort_and_format():
+    commands = script._tool_commands(["a.py", "b.py"], check=False)
+
+    assert commands[:2] == [["uv", "lock"], ["uv", "sync"]]
+    assert commands[2][-2:] == ["a.py", "b.py"] and "--fix" in commands[2]
+    assert commands[3][:4] == ["uv", "run", "ruff", "format"] and "--check" not in commands[3]
+
+
+def test_the_report_survives_a_console_that_cannot_encode_a_rule(monkeypatch):
+    """A mask may be written in any script; a console in another code page still gets the
+    report, with what it cannot show escaped."""
+    import io
+
+    raw = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(raw, encoding="cp1252"))
+    report = script.Report(
+        kept={"mask \u672c\u6a5f `C:/vcp-data`": 1}, leftovers=["a.md:1: \u820a vcp"]
+    )
+
+    script._print(report, check=True)
+    sys.stdout.flush()
+
+    said = raw.getvalue().decode("cp1252")
+    assert "\\u672c\\u6a5f" in said and "\\u820a vcp" in said
+
+
+def test_a_refused_move_is_not_reported_as_nothing_to_do(tmp_path, capsys):
+    root = _repo(tmp_path, {"src/vcp/a.py": b"import vcp\n", "src/mlverify/a.py": b"KEEP ME\n"})
+
+    assert script.main(["--root", str(root), "--check", "--no-tools"], rules=MINI) == 1
+
+    said = capsys.readouterr().out
+    assert "nothing to do" not in said and "already exists" in said

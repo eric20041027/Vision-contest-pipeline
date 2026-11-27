@@ -79,7 +79,13 @@ def _logger(data_root: Path | None) -> logging.Logger:
     try:
         return setup_logging(logs_dir(resolve_data_root(data_root)))
     except Exception:
-        return logging.getLogger("vcp")
+        # No data root to log under (the command will fail on the same refusal and say so in
+        # its VERDICT). A logger with no handler would print every record's traceback through
+        # the logging module's last-resort handler, so it gets one that drops them.
+        logger = logging.getLogger("vcp")
+        if not logger.handlers:
+            logger.addHandler(logging.NullHandler())
+        return logger
 
 
 def _error_fields(e: BaseException) -> dict[str, FieldValue]:

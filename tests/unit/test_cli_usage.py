@@ -96,3 +96,41 @@ def test_the_module_entry_point_is_the_same_main():
     assert r.returncode == 2, r
     assert _last_line(r.stdout).startswith(USAGE), r.stdout
     assert "No such option" in r.stderr and "VERDICT" not in r.stderr
+
+
+def test_json_among_the_childs_own_arguments_does_not_move_the_usage_verdict(capsys):
+    """After ``--`` the arguments are the training command's, not this command's."""
+    code, out, err = _main(capsys, "train", "run", "--rnu", "x", "--", "python", "t.py", "--json")
+    assert code == 2
+    assert _last_line(out).startswith(USAGE) and "VERDICT " not in err
+
+
+def test_a_data_root_that_cannot_be_resolved_prints_no_traceback(tmp_path):
+    """The command log lives under the data root. When that cannot be resolved the command
+    still fails with its VERDICT, and logging must not print the traceback through the logging
+    module's last-resort handler."""
+    code = (
+        "import sys\n"
+        f"import {vcp.__name__}.cli_common as common\n"
+        f"from {vcp.__name__}.core.errors import ValidationFailed\n"
+        "def refuse(override=None):\n"
+        "    raise ValidationFailed('renamed: the data root moved')\n"
+        "def body():\n"
+        "    raise ValidationFailed('renamed: the data root moved')\n"
+        "common.resolve_data_root = refuse\n"
+        "try:\n"
+        "    common.run_command('probe', False, None, body)\n"
+        "except BaseException as stop:\n"
+        "    sys.exit(getattr(stop, 'exit_code', 3))\n"
+    )
+    r = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=120,
+    )
+    assert r.returncode == 1, r
+    assert _last_line(r.stdout).startswith("VERDICT cmd=probe status=FAIL"), r.stdout
+    assert "Traceback" not in r.stderr and r.stderr.strip() == "", r.stderr

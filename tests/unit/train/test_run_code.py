@@ -367,6 +367,24 @@ def test_a_release_candidate_checks_the_child_vcp_minor(
     assert ei.value.fields["child_vcp"] == "0.18.0"
 
 
+def test_the_old_name_in_the_venv_is_a_mismatch_at_the_same_minor(monkeypatch, tmp_path):
+    """A release under the old name reads the old environment variables, so the child would run
+    and then find no run id: it is another tool whatever its version. Between the rename and
+    1.0 its MINOR can even equal ours."""
+    new = "mlverify"
+    old = DISTRIBUTION_RENAMED[new]  # the table's: the rename leaves it as it is
+    monkeypatch.setattr(envmod, "TOOL_DISTRIBUTION", new)  # what the rename makes it
+    monkeypatch.setattr(vcp, "__version__", "0.18.0")
+    report = replace(
+        envmod.probe(None),
+        distributions=[Distribution(name=old, version="0.18.5", record_sha256=None)],
+    )
+    with pytest.raises(ValidationFailed, match="^vcp_mismatch:") as ei:
+        coderun.check_child_vcp(report, tmp_path)
+    assert f"{old} 0.18.5" in str(ei.value) and f"install {new} " in str(ei.value)
+    assert ei.value.fields["child_vcp"] == "0.18.5"
+
+
 def test_the_old_name_in_the_venv_is_a_mismatch(monkeypatch, tmp_path):
     new = "mlverify"
     old = DISTRIBUTION_RENAMED[new]  # the table's: the rename leaves it as it is

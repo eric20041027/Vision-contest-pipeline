@@ -29,6 +29,7 @@ from vcp.code import rules
 from vcp.code.process import _UNAVAILABLE, raise_for_outcome
 from vcp.code.roots import (
     PlannedRoot,
+    canonical_name,
     checkpoint_exclusions,
     generated_exclusions,
     plan_roots,
@@ -54,6 +55,7 @@ from vcp.data.evidence_ref import (
     current,
 )
 from vcp.data.labels import LABEL_SET_KIND
+from vcp.train import env
 from vcp.train.authorize import train_claims
 from vcp.train.env import VERSION_HEAD, ProbeReport
 from vcp.train.records import bind_ref
@@ -142,10 +144,14 @@ def check_child_vcp(report: ProbeReport, venv: Path | None) -> None:
         return
     name, child = found
     ours = vcp.__version__
-    if _minor(child) != _minor(ours):
+    tool = env.TOOL_DISTRIBUTION
+    # A release under the tool's other name reads the other environment variables: the child
+    # would start and then find no run id, whatever the two versions are.
+    other_name = canonical_name(name) != canonical_name(tool)
+    if other_name or _minor(child) != _minor(ours):
         raise ValidationFailed(
             f"vcp_mismatch: the training venv has {name} {child}, this vcp is {ours}; "
-            f"install the same MINOR in {venv}",
+            f"install {tool} of the same MINOR in {venv}",
             fields={"child_vcp": child},
         )
 

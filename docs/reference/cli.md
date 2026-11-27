@@ -650,4 +650,4 @@ vcp data materialize --name <name> --mode png --resize 256 --workers 4
 
 把 `vcp-data/datasets/<name>/`（含 `cache/materialize/`）與 `vcp-configs/datasets/<name>/` 打包成 Kaggle Dataset 下載到本機同樣的相對位置即可沿用。`--raw-manifest sizes` 只記檔名與大小，card 的 `raw_manifest_mode` 會如實記錄。
 
-環境變數與預設資料根目錄（`VCP_DATA_ROOT`、`VCP_CONFIGS_ROOT`、`VCP_RUN_ID`、`VCP_ATTEMPT`、`VCP_CODE_TRACE`、`VCP_SEED`）：專案改名為 MLverify 之後只認 `MLVERIFY_*`；只設了舊的 `VCP_*` 名字就 FAIL `renamed:`（不會默默沿用）。預設資料根目錄也一樣：新的預設 `mlverify-data` 不存在、只剩舊的 `vcp-data` 時 FAIL `renamed:`，可設 `MLVERIFY_DATA_ROOT`、給 `--data-root` 或把目錄搬過去。
+環境變數與預設資料根目錄（`VCP_DATA_ROOT`、`VCP_CONFIGS_ROOT`、`VCP_RUN_ID`、`VCP_ATTEMPT`、`VCP_CODE_TRACE`）：專案改名為 MLverify 之後只認 `MLVERIFY_*`；只設了舊的 `VCP_*` 名字就 FAIL `renamed:`（不會默默沿用）。預設資料根目錄也一樣：新的預設 `mlverify-data` 不存在、只剩舊的 `vcp-data` 時 FAIL `renamed:`，可設 `MLVERIFY_DATA_ROOT`、給 `--data-root` 或把目錄搬過去。

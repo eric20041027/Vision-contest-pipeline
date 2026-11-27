@@ -709,6 +709,7 @@ def main(argv: Sequence[str] | None = None) -> NoReturn:
             message = " ".join(error.format_message().split())  # type: ignore[attr-defined]
             verdict = Verdict(cmd="usage", status="ABORT", fields={"reason": f"usage: {message}"})
             args = sys.argv[1:] if argv is None else list(argv)
-            echo_line(verdict.line(), err="--json" in args)
+            own = args[: args.index("--")] if "--" in args else args  # the rest is a child's
+            echo_line(verdict.line(), err="--json" in own)
         sys.exit(error.exit_code)  # type: ignore[attr-defined]
     sys.exit(code if isinstance(code, int) else 0)

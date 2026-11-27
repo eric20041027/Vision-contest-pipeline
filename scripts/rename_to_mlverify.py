@@ -519,6 +519,11 @@ _PATCHES = (
         "你接手的是 `mlverify`（1.0 之前叫 `vcp`，vision contest pipeline，",
     ),
     _text("CLAUDE.md", _AGENTS_TITLE, _AGENTS_TITLE + _AGENTS_NOTE),
+    _text(
+        "CHANGELOG.md",
+        "舊版本寫下的 `mlverify_version` 永遠留著",
+        "舊版本寫下的版本欄位（1.0 之前是 `vcp_version`）永遠留著",
+    ),
 )
 
 

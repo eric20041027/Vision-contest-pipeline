@@ -343,3 +343,33 @@ def test_the_rules_of_this_repository_compile(field):
 
     for entry in getattr(script.RULES, field):
         re.compile(entry[0] if isinstance(entry, tuple) else entry)
+
+
+def test_a_patch_follows_the_line_endings_of_its_file(tmp_path):
+    """A checkout with core.autocrlf has CRLF where the rules, like the index, have LF."""
+    patch = Patch("a.md", b"# mlverify\nrules\n", b"# mlverify\nwas vcp\nrules\n")
+    rules = dataclasses.replace(MINI, patches=(patch,))
+    root = _repo(tmp_path, {"a.md": b"# vcp\r\nrules\r\nvcp\r\n"})
+
+    first = rename(root, rules)
+    second = rename(root, rules)
+
+    assert (root / "a.md").read_bytes() == b"# mlverify\r\nwas vcp\r\nrules\r\nmlverify\r\n"
+    assert first.errors == [] and first.leftovers == [] and second.changed == 0
+
+
+def test_every_rule_of_this_repository_names_a_tracked_file():
+    """Before the rename the paths are the old ones, after it the new ones: either is tracked."""
+    rules = script.RULES
+    tracked = set(script._tracked(ROOT))
+    moved = {script.new_path(rel, rules) for rel in tracked}
+
+    for name in (*rules.frozen, *rules.head_only):
+        assert name in tracked or script.new_path(name, rules) in tracked, name
+    for patch in rules.patches:
+        assert patch.path in tracked | moved, patch.path
+        assert patch.old != patch.new and patch.old not in patch.new.replace(patch.old, b"", 1)
+    for prefix in rules.untouched:
+        assert any(script._under(rel, prefix) for rel in tracked), prefix
+    for source, copy in rules.mirrors:
+        assert (ROOT / source).exists() and (ROOT / copy).exists(), (source, copy)

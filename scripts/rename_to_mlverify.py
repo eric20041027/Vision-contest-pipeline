@@ -168,15 +168,26 @@ def _rewritten(rel: str, target: str, data: bytes, rules: Rules) -> bytes:
     there is held like a mask: its old names are meant, and a second run must not rewrite them."""
     if b"\0" in data or _is_frozen(rel, rules):
         return data
-    done = tuple(re.escape(patch.new) for patch in rules.patches if patch.path == target)
+    done = tuple(re.escape(patch.new) for patch in _patches(target, data, rules))
     head, tail = _split(data, _marker(rel, rules))
     return substitute(head, replace(rules, masks=(*done, *rules.masks))) + tail
 
 
+def _patches(target: str, data: bytes, rules: Rules) -> list[Patch]:
+    """The patches of the file at ``target``, in the line endings ``data`` uses (a checkout
+    with ``core.autocrlf`` has CRLF where the rules, like the index, have LF)."""
+    eol = b"\r\n" if b"\r\n" in data else b"\n"
+    return [
+        Patch(patch.path, patch.old.replace(b"\n", eol), patch.new.replace(b"\n", eol))
+        for patch in rules.patches
+        if patch.path == target
+    ]
+
+
 def _patched(target: str, data: bytes, rules: Rules, errors: list[str]) -> bytes:
-    for patch in rules.patches:
-        if patch.path != target or patch.new in data:
-            continue  # another file's, or already applied
+    for patch in _patches(target, data, rules):
+        if patch.new in data:
+            continue  # already applied
         if data.count(patch.old) != 1:
             errors.append(
                 f"patch for {target}: expected once, found {data.count(patch.old)} times: "
@@ -288,8 +299,8 @@ def _visible(rel: str, data: bytes, rules: Rules, names: frozenset[bytes], repor
             label = "the name of an untouched file" if mask in names else f"mask {mask.decode()}"
             _count(report, label, match.group(0))
         data = re.sub(mask, lambda match: _blank(match.group(0)), data)
-    for patch in rules.patches:
-        if patch.path == rel and patch.new in data:
+    for patch in _patches(rel, data, rules):
+        if patch.new in data:
             _count(report, f"patch in {rel}", patch.new * data.count(patch.new))
             data = data.replace(patch.new, _blank(patch.new))
     return data
@@ -432,6 +443,82 @@ def main(argv: Sequence[str] | None = None, *, rules: Rules | None = None) -> in
 
 _WORD = rb"A-Za-z0-9_"
 
+# The few places a substitution cannot get right: a value that is not text, and sentences that
+# speak of both names. ``old`` is what the substitutions leave; an old name in ``new`` is meant.
+_LEGACY_DOC_OLD = b'''\
+"""Old and new names side by side: what every reader accepts while writers keep the old one.
+
+vcp is being renamed MLverify. Until the writers switch, readers take both spellings; this module
+is the single table of the pairs. The W6 rename script rewrites ``vcp`` to ``mlverify`` in code but
+never edits this file, so the old names stay here as literals. It imports nothing from ``vcp`` and
+holds only constants (stdlib and pydantic only).
+"""
+'''
+_LEGACY_DOC_NEW = b'''\
+"""Old and new names side by side: what every reader accepts now that writers use the new one.
+
+The project was vcp before it was MLverify. Writers use the new names; readers take both
+spellings, and this module is the single table of the pairs. The rename script
+(``scripts/rename_to_mlverify.py``) rewrote ``vcp`` to ``mlverify`` in code and never edits this
+file, so the old names stay here as literals. It imports nothing from the package and holds only
+constants (stdlib and pydantic only).
+"""
+'''
+_LEGACY_FIELD = b"# A record's version field: accepted under either key, always dumped as ``%s``.\n"
+_LOCK_KEY_NEW = b"""\
+WRITER_LOCK_KEY = 0x4D4C564552494659  # ASCII "MLVERIFY" ("VCPPROV1" before the rename)
+"""
+_AGENTS_TITLE = "# mlverify 操作慣例（給 agent 與人看）\n"
+_AGENTS_NOTE = (
+    "\n"
+    "本專案在 1.0 之前叫 `vcp`。`CHANGELOG.md` 的舊條目、`configs/`、`projects/`、"
+    "`docs/superpowers/`、`docs/benchmarks/`、`docs/postmortems/`、`docs/audits/`、"
+    "`docs/skill-evals/` 保留舊名字：那是當時真的跑過的指令與寫下的欄位，不要改。"
+    "讀舊紀錄時新舊名字的對照表在 `src/mlverify/core/legacy.py`；"
+    "改名的規則在 `scripts/rename_to_mlverify.py`。\n"
+)
+
+
+def _text(path: str, old: str, new: str) -> Patch:
+    return Patch(path, old.encode("utf-8"), new.encode("utf-8"))
+
+
+_PATCHES = (
+    Patch(
+        "src/mlverify/provenance/postgres_schema.py",
+        b"WRITER_LOCK_KEY = 0x56435050524F5631\n",
+        _LOCK_KEY_NEW,
+    ),
+    Patch("src/mlverify/core/legacy.py", _LEGACY_DOC_OLD, _LEGACY_DOC_NEW),
+    Patch(
+        "src/mlverify/core/legacy.py",
+        _LEGACY_FIELD % b"vcp_version",
+        _LEGACY_FIELD % b"mlverify_version",
+    ),
+    _text(
+        "docs/reference/cli.md",
+        "只設了舊的 `MLVERIFY_*` 名字就 FAIL `renamed:`",
+        "只設了舊的 `VCP_*` 名字就 FAIL `renamed:`",
+    ),
+    _text(
+        "docs/reference/cli.md",
+        "只剩舊的 `mlverify-data` 時 FAIL `renamed:`",
+        "只剩舊的 `vcp-data` 時 FAIL `renamed:`",
+    ),
+    _text(
+        "docs/handover/HANDOVER.md",
+        "`mlverify`（vision contest pipeline）：",
+        "`mlverify`（1.0 之前叫 `vcp`，vision contest pipeline；歷史文件與舊紀錄保留舊名字）：",
+    ),
+    _text(
+        "docs/handover/CODEX_PROMPT.md",
+        "你接手的是 `mlverify`（vision contest pipeline，",
+        "你接手的是 `mlverify`（1.0 之前叫 `vcp`，vision contest pipeline，",
+    ),
+    _text("CLAUDE.md", _AGENTS_TITLE, _AGENTS_TITLE + _AGENTS_NOTE),
+)
+
+
 RULES = Rules(
     substitutions=(
         (rb"Vcp", b"MLverify"),  # VcpError
@@ -472,7 +559,7 @@ RULES = Rules(
         "tests/compat_v0180.py",  # records as 0.18.0 wrote them
     ),
     head_only={"CHANGELOG.md": rb"(?m)^## \["},  # the entries are history, the header is not
-    patches=(),
+    patches=_PATCHES,
     mirrors=((".claude/skills", ".agents/skills"), ("CLAUDE.md", "AGENTS.md")),
 )
 

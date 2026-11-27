@@ -8,6 +8,9 @@
     --root DIR    the checkout to work on (default: the one this script is in)
     --no-tools    do not call uv or ruff
 
+Run it with a Python outside the project's environment (`uv run --no-project python ...`): the
+tool step rebuilds that environment.
+
 Only files git tracks are touched (at the path they have now, or the one the rename gives them),
 and the index is left alone: stage the result yourself. Bytes are rewritten as bytes, so line
 endings and anything that is not UTF-8 stay as they are.

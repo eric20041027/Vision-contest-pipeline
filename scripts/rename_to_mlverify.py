@@ -1,0 +1,476 @@
+"""Rename the project from vcp to mlverify, in place. A second run changes nothing.
+
+    python scripts/rename_to_mlverify.py            apply, then regenerate uv.lock, sort imports
+                                                    and format (`uv lock`, ruff)
+    python scripts/rename_to_mlverify.py --check    write nothing; exit 1 when a run would change
+                                                    something or an old name is left unexplained
+    --root DIR    the checkout to work on (default: the one this script is in)
+    --no-tools    do not call `uv lock` or ruff
+
+Only files git tracks are touched (at the path they have now, or the one the rename gives them),
+and the index is left alone: stage the result yourself. Bytes are rewritten as bytes, so line
+endings and anything that is not UTF-8 stay as they are.
+
+For each tracked file, in order:
+
+1. a path under an ``untouched`` prefix is skipped: history and records keep the old name;
+2. the path is rewritten by the substitutions and the file moves there;
+3. the contents are rewritten by the same substitutions, except in a binary file, in a ``frozen``
+   file (it moves, its bytes stay) and after the marker of a ``head_only`` file; text a ``mask``
+   matches, and the name of any file under an untouched prefix, is never rewritten;
+4. the ``patches`` for the file are applied: the few sentences and values a substitution cannot
+   get right.
+
+Then every ``mirror`` is replaced by a copy of its source, the directories the moves emptied are
+removed (with the ``__pycache__`` they held), and every old name still in the tree must be one a
+rule above explains; the ones that are not are listed and the exit code is 1.
+
+Standard library only. The rules of this repository are ``RULES`` at the end of the file.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import shutil
+import subprocess
+import sys
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from pathlib import Path, PurePosixPath
+
+OLD_NAME = re.compile(rb"vcp", re.IGNORECASE)
+_HELD = re.compile(rb"\x00(\d+)\x00")
+_MIN_MASKED_STEM = 8
+_SHOWN = 60
+
+
+@dataclass(frozen=True)
+class Patch:
+    """One exact replacement in one file, made after the substitutions: ``path`` is the file's
+    path after the rename, ``old`` what the substitutions leave there, ``new`` what it must say.
+    An old name inside ``new`` is there on purpose and is not reported as left over."""
+
+    path: str
+    old: bytes
+    new: bytes
+
+
+@dataclass(frozen=True)
+class Rules:
+    """What the rename does to one repository (module docstring). Paths are posix, relative to
+    the root; ``frozen`` and ``head_only`` name files by their path before the rename."""
+
+    substitutions: tuple[tuple[bytes, bytes], ...]
+    masks: tuple[bytes, ...] = ()
+    untouched: tuple[str, ...] = ()
+    frozen: tuple[str, ...] = ()
+    head_only: Mapping[str, bytes] = field(default_factory=dict)
+    patches: tuple[Patch, ...] = ()
+    mirrors: tuple[tuple[str, str], ...] = ()
+
+    def is_untouched(self, rel: str) -> bool:
+        return any(_under(rel, prefix) for prefix in self.untouched)
+
+    def reason(self, rel: str) -> str | None:
+        """The untouched prefix ``rel`` is under, or None."""
+        return next((prefix for prefix in self.untouched if _under(rel, prefix)), None)
+
+
+@dataclass
+class Report:
+    """``changed``: paths a run moved or rewrote (or, with ``check``, would). ``leftovers``: old
+    names no rule explains, as ``path:line: text`` (or ``path: path``). ``errors``: what stopped
+    a rule from applying. ``kept``: why the remaining old names stay, with how many each."""
+
+    changed: int = 0
+    paths: list[str] = field(default_factory=list)
+    leftovers: list[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
+    kept: dict[str, int] = field(default_factory=dict)
+
+
+def _under(rel: str, prefix: str) -> bool:
+    """``prefix`` is a directory (trailing slash) holding ``rel``, or ``rel`` itself."""
+    return rel.startswith(prefix) if prefix.endswith("/") else rel == prefix
+
+
+def _inside(rel: str, tops: Sequence[str]) -> bool:
+    """``rel`` is one of ``tops`` or a file under one."""
+    return any(rel == top or rel.startswith(top + "/") for top in tops)
+
+
+def substitute(data: bytes, rules: Rules) -> bytes:
+    """``data`` with every substitution applied in order, and the masked text as it was."""
+    held: list[bytes] = []
+
+    def hold(match: re.Match[bytes]) -> bytes:
+        held.append(match.group(0))
+        return b"\x00%d\x00" % (len(held) - 1)
+
+    for mask in rules.masks:
+        data = re.sub(mask, hold, data)
+    for pattern, replacement in rules.substitutions:
+        data = re.sub(pattern, replacement, data)
+    while _HELD.search(data):  # a later mask may have held an earlier one's placeholder
+        data = _HELD.sub(lambda match: held[int(match.group(1))], data)
+    return data
+
+
+def new_path(rel: str, rules: Rules) -> str:
+    """Where the rename puts the file now at ``rel``."""
+    if rules.is_untouched(rel):
+        return rel
+    return substitute(rel.encode("utf-8"), rules).decode("utf-8")
+
+
+def _tracked(root: Path) -> list[str]:
+    done = subprocess.run(["git", "ls-files", "-z"], cwd=root, check=True, capture_output=True)
+    return sorted({name.decode("utf-8") for name in done.stdout.split(b"\0") if name})
+
+
+def _with_history_names(rules: Rules, tracked: Iterable[str]) -> Rules:
+    """``rules`` plus one mask per file under an untouched prefix whose name holds the old name:
+    a link to it from a rewritten file must keep pointing at it. Longest first, so a name that
+    contains another is held whole."""
+    stems = {
+        PurePosixPath(rel).stem
+        for rel in tracked
+        if rules.is_untouched(rel) and OLD_NAME.search(PurePosixPath(rel).name.encode("utf-8"))
+    }
+    short = sorted(stem for stem in stems if len(stem) < _MIN_MASKED_STEM)
+    if short:
+        raise ValueError(f"untouched file names too short to mask safely: {short}")
+    masks = tuple(re.escape(stem.encode("utf-8")) for stem in sorted(stems, key=len, reverse=True))
+    return replace(rules, masks=(*masks, *rules.masks))
+
+
+def _is_frozen(rel: str, rules: Rules) -> bool:
+    return any(rel in (name, new_path(name, rules)) for name in rules.frozen)
+
+
+def _marker(rel: str, rules: Rules) -> bytes | None:
+    return next(
+        (m for name, m in rules.head_only.items() if rel in (name, new_path(name, rules))), None
+    )
+
+
+def _split(data: bytes, marker: bytes | None) -> tuple[bytes, bytes]:
+    """``data`` as the part the rename rewrites and the part it keeps."""
+    if marker is None:
+        return data, b""
+    found = re.search(marker, data)
+    return (data, b"") if found is None else (data[: found.start()], data[found.start() :])
+
+
+def _rewritten(rel: str, target: str, data: bytes, rules: Rules) -> bytes:
+    """The contents of the tracked file ``rel`` after the substitutions. What a patch already put
+    there is held like a mask: its old names are meant, and a second run must not rewrite them."""
+    if b"\0" in data or _is_frozen(rel, rules):
+        return data
+    done = tuple(re.escape(patch.new) for patch in rules.patches if patch.path == target)
+    head, tail = _split(data, _marker(rel, rules))
+    return substitute(head, replace(rules, masks=(*done, *rules.masks))) + tail
+
+
+def _patched(target: str, data: bytes, rules: Rules, errors: list[str]) -> bytes:
+    for patch in rules.patches:
+        if patch.path != target or patch.new in data:
+            continue  # another file's, or already applied
+        if data.count(patch.old) != 1:
+            errors.append(
+                f"patch for {target}: expected once, found {data.count(patch.old)} times: "
+                f"{patch.old[:80].decode('utf-8', 'replace')!r}"
+            )
+            continue
+        data = data.replace(patch.old, patch.new)
+    return data
+
+
+def _files(top: Path) -> dict[str, bytes]:
+    """The files of a mirror side by relative path (``""`` for a single file); caches left out."""
+    if top.is_file():
+        return {"": top.read_bytes()}
+    return {
+        path.relative_to(top).as_posix(): path.read_bytes()
+        for path in sorted(top.rglob("*"))
+        if path.is_file() and "__pycache__" not in path.parts
+    }
+
+
+def _remove(path: Path) -> None:
+    if path.is_dir():
+        shutil.rmtree(path)
+    elif path.exists():
+        path.unlink()
+
+
+def _mirror(root: Path, rules: Rules, check: bool, report: Report) -> None:
+    for source, copy in rules.mirrors:
+        if not (root / source).exists():
+            if (root / copy).exists():  # a copy of nothing: somebody has to decide
+                report.errors.append(f"mirror {copy}: its source {source} does not exist")
+            continue
+        want = _files(root / source)
+        if want == (_files(root / copy) if (root / copy).exists() else {}):
+            continue
+        report.changed += 1
+        report.paths.append(copy)
+        if check:
+            continue
+        _remove(root / copy)
+        for rel, data in want.items():
+            path = root / copy / rel if rel else root / copy
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+
+
+def _old_directories(tracked: Iterable[str], rules: Rules, copies: Sequence[str]) -> list[str]:
+    """Directories of tracked files that the rename moves away, deepest first."""
+    found: set[str] = set()
+    for rel in tracked:
+        if rules.is_untouched(rel) or _inside(rel, copies):
+            continue
+        for parent in PurePosixPath(rel).parents:
+            name = parent.as_posix()
+            if name != "." and new_path(name + "/", rules) != name + "/":
+                found.add(name)
+    return sorted(found, key=lambda name: (-name.count("/"), name))
+
+
+def _clear_old_directories(
+    root: Path, names: Sequence[str], tracked: Sequence[str], check: bool, report: Report
+) -> None:
+    """A directory the rename moved away must be gone: an empty ``src/<old>`` is still an
+    importable namespace package. Caches go with it; anything else left there is reported and
+    kept, because nobody asked for it to be deleted. A tracked file still there is one a run
+    has yet to move (``check``), not a stray."""
+    known = set(tracked)
+    strays: set[str] = set()
+    for name in names:
+        top = root / name
+        if not top.is_dir():
+            continue
+        left = [path for path in top.rglob("*") if path.is_file()]
+        mine = [path for path in left if "__pycache__" in path.relative_to(top).parts]
+        rest = {path.relative_to(root).as_posix() for path in left if path not in mine}
+        strays.update(rest - known)
+        if check:
+            continue
+        for cache in sorted({path.parent for path in mine}, reverse=True):
+            shutil.rmtree(cache, ignore_errors=True)
+        for path in sorted((p for p in top.rglob("*") if p.is_dir()), reverse=True):
+            if not any(path.iterdir()):
+                path.rmdir()
+        if not any(top.iterdir()):
+            top.rmdir()
+    report.errors.extend(
+        f"left in a directory the rename moved away, not deleted: {stray}"
+        for stray in sorted(strays)
+    )
+
+
+def _blank(text: bytes) -> bytes:
+    """``text`` with everything but its line breaks replaced: same lines, nothing to find."""
+    return re.sub(rb"[^\n]", b"\x00", text)
+
+
+def _count(report: Report, reason: str, data: bytes) -> None:
+    hits = len(OLD_NAME.findall(data))
+    if hits:
+        report.kept[reason] = report.kept.get(reason, 0) + hits
+
+
+def _visible(rel: str, data: bytes, rules: Rules, report: Report) -> bytes:
+    """``data`` with every old name a mask or a patch explains blanked out (and counted)."""
+    for mask in rules.masks:
+        for match in re.finditer(mask, data):
+            _count(report, f"mask {mask.decode('utf-8', 'replace')}", match.group(0))
+        data = re.sub(mask, lambda match: _blank(match.group(0)), data)
+    for patch in rules.patches:
+        if patch.path == rel and patch.new in data:
+            _count(report, f"patch in {rel}", patch.new * data.count(patch.new))
+            data = data.replace(patch.new, _blank(patch.new))
+    return data
+
+
+def _scan(root: Path, rel: str, rules: Rules, report: Report) -> None:
+    """Add the old names in the file now at ``rel`` to ``report``: explained or left over."""
+    data = (root / rel).read_bytes()
+    prefix = rules.reason(rel)
+    if prefix is not None:
+        _count(report, f"untouched {prefix}", rel.encode("utf-8") + b"\n" + data)
+        return
+    if OLD_NAME.search(_visible(rel, rel.encode("utf-8"), rules, report)):
+        report.leftovers.append(f"{rel}: path")
+    if b"\0" in data:
+        return
+    if _is_frozen(rel, rules):
+        _count(report, f"frozen {rel}", data)
+        return
+    head, tail = _split(data, _marker(rel, rules))
+    _count(report, f"after the marker in {rel}", tail)
+    shown = _visible(rel, head, rules, report).split(b"\n")
+    for number, (line, original) in enumerate(zip(shown, head.split(b"\n"), strict=True), 1):
+        if OLD_NAME.search(line):
+            text = original.strip().decode("utf-8", "replace")[:160]
+            report.leftovers.append(f"{rel}:{number}: {text}")
+
+
+def rename(root: Path, rules: Rules, *, check: bool = False) -> Report:
+    """Apply ``rules`` to the checkout at ``root`` (with ``check``: only say what would change),
+    then list the old names no rule explains. With ``check`` and work still to do the list is
+    not made: before the rename it would be the whole tree."""
+    report = Report()
+    tracked = _tracked(root)
+    rules = _with_history_names(rules, tracked)
+    copies = tuple(copy for _, copy in rules.mirrors)
+    now: list[str] = []  # every tracked file the scan reads, at the path it has after this run
+    patched: set[str] = set()
+    for rel in tracked:
+        if _inside(rel, copies):
+            continue  # replaced whole by a copy of its source, below
+        if rules.is_untouched(rel):
+            now.append(rel)
+            continue
+        target = new_path(rel, rules)
+        current = next((p for p in (rel, target) if (root / p).is_file()), None)
+        if current is None or (root / current).is_symlink():
+            continue  # deleted in the working tree, or a link: neither is rewritten
+        data = (root / current).read_bytes()
+        new = _patched(target, _rewritten(rel, target, data, rules), rules, report.errors)
+        patched.add(target)
+        now.append(current if check else target)
+        if current == target and new == data:
+            continue
+        report.changed += 1
+        report.paths.append(target)
+        if check:
+            continue
+        (root / target).parent.mkdir(parents=True, exist_ok=True)
+        (root / target).write_bytes(new)
+        if current != target:
+            (root / current).unlink()
+    report.errors.extend(
+        f"patch for {path}: no such tracked file"
+        for path in sorted({patch.path for patch in rules.patches} - patched)
+    )
+    old = _old_directories(tracked, rules, copies)
+    _clear_old_directories(root, old, tracked, check, report)
+    _mirror(root, rules, check, report)
+    if not (check and report.changed):
+        for rel in now:
+            if (root / rel).is_file():
+                _scan(root, rel, rules, report)
+    return report
+
+
+def _run_tools(root: Path, paths: Sequence[str]) -> list[str]:
+    """Regenerate the lock file for the new project name, then sort the imports and format the
+    Python files the rename rewrote (the longer name moves both). Returns what failed."""
+    python = [path for path in paths if path.endswith(".py") and (root / path).is_file()]
+    commands = [["uv", "lock"]]
+    for start in range(0, len(python), 80):
+        batch = python[start : start + 80]
+        commands.append(["uv", "run", "ruff", "check", "--select", "I001", "--fix", "-q", *batch])
+        commands.append(["uv", "run", "ruff", "format", "-q", *batch])
+    errors = []
+    for command in commands:
+        done = subprocess.run(command, cwd=root, capture_output=True, text=True, errors="replace")
+        if done.returncode != 0:
+            said = (done.stderr or done.stdout).strip().splitlines()[-3:]
+            errors.append(f"`{' '.join(command[:6])} ...` failed: {' | '.join(said)}")
+    return errors
+
+
+def _print(report: Report, *, check: bool) -> None:
+    if report.changed:
+        print(f"{'would change' if check else 'changed'} {report.changed} path(s)")
+        for path in report.paths[:_SHOWN] if check else []:
+            print(f"  {path}")
+    else:
+        print("nothing to do: the tree is already renamed")
+    for reason, hits in sorted(report.kept.items()):
+        print(f"kept {hits:6}  {reason}")
+    for error in report.errors:
+        print(f"ERROR {error}")
+    if report.leftovers:
+        print(f"{len(report.leftovers)} old name(s) no rule explains:")
+        for line in report.leftovers[:_SHOWN]:
+            print(f"  {line.encode('ascii', 'backslashreplace').decode('ascii')}")
+        if len(report.leftovers) > _SHOWN:
+            print(f"  ... and {len(report.leftovers) - _SHOWN} more")
+
+
+def main(argv: Sequence[str] | None = None, *, rules: Rules | None = None) -> int:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--no-tools", action="store_true")
+    args = parser.parse_args(argv)
+    rules = RULES if rules is None else rules
+    root = args.root.resolve()
+
+    report = rename(root, rules, check=args.check)
+    if not args.check and not report.errors:
+        if report.changed and not args.no_tools:
+            report.errors.extend(_run_tools(root, report.paths))
+        again = rename(root, rules, check=True)  # a second run must find nothing to do
+        report.errors.extend(again.errors)
+        if again.changed:
+            report.errors.append(
+                f"not stable: a second run would change {again.changed} path(s), "
+                f"starting with {again.paths[:5]}"
+            )
+        else:  # the tree as the tools left it
+            report.leftovers, report.kept = again.leftovers, again.kept
+    _print(report, check=args.check)
+    failed = bool(report.errors or report.leftovers or (args.check and report.changed))
+    return 1 if failed else 0
+
+
+_WORD = rb"A-Za-z0-9_"
+
+RULES = Rules(
+    substitutions=(
+        (rb"Vcp", b"MLverify"),  # VcpError
+        (rb"VCP_", b"MLVERIFY_"),  # environment variables, constants, VCP_VISUAL_GUIDE.md
+        (rb"(?<![" + _WORD + rb"])VCP(?![" + _WORD + rb"])", b"MLverify"),  # the name in prose
+        (rb"vcp", b"mlverify"),
+        # the plugin marketplace's name (not the GitHub repository's, which has a capital V)
+        (rb"(?<![" + _WORD + rb"/-])vision-contest-pipeline(?![" + _WORD + rb"-])", b"mlverify"),
+    ),
+    masks=(
+        rb"VCP-\d+",  # ticket ids of the 2026-09 audit and after
+        rb"vcp-code/1",  # IDENTITY_PREFIX: part of every code snapshot id, never renamed
+    ),
+    untouched=(
+        # records: what was written stays as it was written
+        "configs/",
+        "projects/",
+        # history: the commands that were run and the fields that were written at the time
+        "docs/audits/",
+        "docs/benchmarks/",
+        "docs/postmortems/",
+        "docs/skill-evals/",
+        "docs/superpowers/",
+        "docs/reference/commit-map-2026-10.tsv",
+        # regenerated by `uv lock`
+        "uv.lock",
+        # this script and its tests spell the old name on purpose
+        "scripts/rename_to_mlverify.py",
+        "tests/unit/test_rename_to_mlverify.py",
+    ),
+    frozen=(
+        "src/vcp/core/legacy.py",  # the table of old and new names
+        "tests/compat_v0170.py",  # records as 0.17.0 wrote them
+        "tests/compat_v0180.py",  # records as 0.18.0 wrote them
+    ),
+    head_only={"CHANGELOG.md": rb"(?m)^## \["},  # the entries are history, the header is not
+    patches=(),
+    mirrors=((".claude/skills", ".agents/skills"), ("CLAUDE.md", "AGENTS.md")),
+)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

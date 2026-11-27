@@ -769,6 +769,8 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 
 草稿 2026-11-24 寫在分支 `docs/agent-first-readme`（`8bcd5e7`，疊在 W5 上），用的是改名之後的名字，所以在那條分支上 README 說的命令還不存在。2026-11-27 疊到 W6 上：兩個內容 commit（`325dd0d` README、`9332c89` 套件與 plugin 的說明）cherry-pick 過來，衝突取草稿的版本；草稿的後記 commit 不搬，本節取代它。原本的草稿分支改名 `docs/agent-first-readme-draft` 留著，`docs/agent-first-readme` 指向新的一條。
 
+12/7 之後 W6 那個「腳本的輸出」commit 會在最新的 main 上重新產生（見 W6 一節），W7 的 commit 要跟著 rebase 到新的 W6 上：衝突時 README、`docs/assets/readme/`、`.github/social-preview.png` 取 W7 的版本；改名腳本的遮罩（`e54cbe9`）跟著 W7 一起搬：改名後的守門測試靠它認得 README 裡講舊名字的那幾句。
+
 ### 草稿做了什麼（2026-11-24）
 
 - 兩份 README 依 spec §4.7 重寫：主句「Your agent trains. MLverify decides which score counts.」與副句（影像比賽、沒有 agent 也能用）；agent 的賣點移到「What you get」第一點；新增「Working with a coding agent」一節，用 quickstart 最後一步 `next` 的真實輸出；明寫目前只支援影像（`Sample.views` 至少一個、`DatasetCard.image_root` 必填），表格、文字、K-fold、時序切分在 2.0；「Try it in two minutes」先 `pip install`，clone 改成第二條路（本機實測 89 秒，標題從「60 秒」改掉）；比較表加「Claude Code competition plugins」一列，只寫四點；「Status and roadmap」寫成 1.0.0rc1 的狀態，加「Coming from vcp」一段。

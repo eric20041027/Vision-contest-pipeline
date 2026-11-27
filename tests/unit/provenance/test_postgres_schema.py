@@ -219,7 +219,8 @@ def test_every_foreign_key_has_a_leading_supporting_index():
 def test_install_locks_before_any_catalog_read_or_ddl():
     connection = _Connection()
     install_schema(connection)
-    assert connection.statements[0] == ("SELECT pg_advisory_xact_lock(%s)", (0x56435050524F5631,))
+    lock = (postgres_schema.WRITER_LOCK_KEY,)
+    assert connection.statements[0] == ("SELECT pg_advisory_xact_lock(%s)", lock)
 
 
 def test_install_creates_and_marks_a_new_schema_in_one_transaction():

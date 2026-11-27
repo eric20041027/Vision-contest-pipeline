@@ -55,7 +55,11 @@ from vcp.data.split import (
 from vcp.measure.plugins import load_plugins
 from vcp.provenance.diff import DatasetDiffSpec, create_dataset_diff
 
-app = typer.Typer(no_args_is_help=True, add_completion=False, help="vision contest pipeline")
+app = typer.Typer(
+    no_args_is_help=True,
+    add_completion=False,
+    help="leak checks, sealed holdouts and pre-registered claims for image contests",
+)
 data_app = typer.Typer(no_args_is_help=True, help="dataset commands")
 app.add_typer(data_app, name="data")
 app.add_typer(artifact_app, name="artifact")
@@ -71,7 +75,7 @@ app.add_typer(train_app, name="train")
 
 @app.callback()
 def _root() -> None:
-    """vcp: vision contest pipeline."""
+    """vcp: leak checks, sealed holdouts and pre-registered claims for image contests."""
 
 
 app.command("next")(next_cmd)

@@ -499,7 +499,7 @@ def test_concurrent_empty_bootstrap_holds_writer_lock_through_publication(
         def execute(self, query, params=()):
             if "pg_advisory_xact_lock" in query:
                 assert self.in_transaction
-                assert params == (0x56435050524F5631,)
+                assert params == (postgres.WRITER_LOCK_KEY,)
                 if first_in_ddl.is_set():
                     second_at_lock.set()
                 writer_lock.acquire()

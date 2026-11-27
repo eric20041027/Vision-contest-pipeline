@@ -1,6 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
-  "name": "vision-contest-pipeline",
+  "name": "mlverify",
   "description": "The MLverify skills as a Claude Code plugin: the rules a coding agent follows in a leakage-proof image-recognition contest, for use in any project.",
   "owner": {
     "name": "eric20041027",

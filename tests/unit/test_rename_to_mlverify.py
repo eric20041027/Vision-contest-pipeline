@@ -373,3 +373,16 @@ def test_every_rule_of_this_repository_names_a_tracked_file():
         assert any(script._under(rel, prefix) for rel in tracked), prefix
     for source, copy in rules.mirrors:
         assert (ROOT / source).exists() and (ROOT / copy).exists(), (source, copy)
+
+
+def test_a_renamed_checkout_holds_no_old_name_the_rules_do_not_explain():
+    """Once the rename has run, the script finds nothing to do here and every old name left in
+    the tracked files is one a rule names. Before it has run there is nothing to hold."""
+    if not (ROOT / ".git").exists():
+        pytest.skip("not a git checkout")
+    if rename(ROOT, script.RULES, check=True).changed:
+        pytest.skip("this checkout is not renamed yet")
+
+    report = rename(ROOT, script.RULES, check=True)
+
+    assert report.errors == [] and report.leftovers == []

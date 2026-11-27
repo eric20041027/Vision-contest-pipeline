@@ -1,11 +1,12 @@
 """Rename the project from vcp to mlverify, in place. A second run changes nothing.
 
-    python scripts/rename_to_mlverify.py            apply, then regenerate uv.lock, sort imports
-                                                    and format (`uv lock`, ruff)
+    python scripts/rename_to_mlverify.py            apply, then regenerate uv.lock, rebuild
+                                                    the environment, sort imports and format
+                                                    (`uv lock`, `uv sync`, ruff)
     python scripts/rename_to_mlverify.py --check    write nothing; exit 1 when a run would change
                                                     something or an old name is left unexplained
     --root DIR    the checkout to work on (default: the one this script is in)
-    --no-tools    do not call `uv lock` or ruff
+    --no-tools    do not call uv or ruff
 
 Only files git tracks are touched (at the path they have now, or the one the rename gives them),
 and the index is left alone: stage the result yourself. Bytes are rewritten as bytes, so line
@@ -378,11 +379,13 @@ def rename(root: Path, rules: Rules, *, check: bool = False) -> Report:
 
 
 def _run_tools(root: Path) -> list[str]:
-    """Regenerate the lock file for the new project name, then sort the imports and format (the
-    longer name moves both; ruff's own configuration leaves the untouched trees out). Returns
-    what failed."""
+    """Regenerate the lock file for the new project name, rebuild the environment from it (an
+    exact sync: `uv run` alone would leave the old distribution installed beside the new
+    one), then sort the imports and format (the longer name moves both; ruff's own
+    configuration leaves the untouched trees out). Returns what failed."""
     commands = (
         ["uv", "lock"],
+        ["uv", "sync"],
         ["uv", "run", "ruff", "check", "--select", "I001", "--fix", "-q", "."],
         ["uv", "run", "ruff", "format", "-q", "."],
     )

@@ -764,3 +764,86 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 5. **沒有驗證的**：Linux 與 macOS；`core.autocrlf` 的 checkout（patch 會跟著檔案的換行，只有單元測試）；真的 PostgreSQL（舊 schema 的拒絕與新的 lock key 只有假連線的測試；這台機器沒設 `MLVERIFY_TEST_PG_*`）；其他五張 visual guide 圖只估算過寬度，沒有實際算繪。
 6. **腳本什麼時候刪**：它與它的測試留在 repo 裡，1.0.0 發版之後就沒有用途。刪掉時 `test_a_renamed_checkout_holds…` 這個守門測試也會一起消失；要不要留一個不依賴腳本的版本，到時再定。
 7. W4 一節「W6 要接手的事」逐項的結果：手改清單七處（五處改成改名前後都成立的寫法，`cli.md` 與 `legacy.py` 用 patch）；契約字串四項（計畫裁決 1 到 3）；「寫入端常數都是新名字」的一次性檢查（`test_every_writer_name_carries_the_package_name_and_not_the_other`，含 lock key）；重建核心 venv（裁決 18；各訓練 venv 是使用者的事）；`tests/integration/conftest.py` 的 skip 理由（只剩舊目錄時說出來）；機器上設了舊環境變數時的測試（`helpers.clear_tool_env`）；`tests/backup_fixtures.py`（裁決 23）；`train/run.py` 的環境變數名接到常數。
+
+## W7 定位、README 與 hero 圖
+
+草稿 2026-11-24 寫在分支 `docs/agent-first-readme`（`8bcd5e7`，疊在 W5 上），用的是改名之後的名字，所以在那條分支上 README 說的命令還不存在。2026-11-27 疊到 W6 上：兩個內容 commit（`325dd0d` README、`9332c89` 套件與 plugin 的說明）cherry-pick 過來，衝突取草稿的版本；草稿的後記 commit 不搬，本節取代它。原本的草稿分支改名 `docs/agent-first-readme-draft` 留著，`docs/agent-first-readme` 指向新的一條。
+
+### 草稿做了什麼（2026-11-24）
+
+- 兩份 README 依 spec §4.7 重寫：主句「Your agent trains. MLverify decides which score counts.」與副句（影像比賽、沒有 agent 也能用）；agent 的賣點移到「What you get」第一點；新增「Working with a coding agent」一節，用 quickstart 最後一步 `next` 的真實輸出；明寫目前只支援影像（`Sample.views` 至少一個、`DatasetCard.image_root` 必填），表格、文字、K-fold、時序切分在 2.0；「Try it in two minutes」先 `pip install`，clone 改成第二條路（本機實測 89 秒，標題從「60 秒」改掉）；比較表加「Claude Code competition plugins」一列，只寫四點；「Status and roadmap」寫成 1.0.0rc1 的狀態，加「Coming from vcp」一段。
+- hero 圖兩個語言重畫：保留原本的配色、左側色條與底部流程列，標題換成 MLverify 與主句，右邊的終端機是「agent 說候選贏了 → `eval judge` 判 FAIL」，數字取自 `CANDIDATE_ACCURACY = 0.80` 的實際輸出。分節圖改成五張：新增 `section-02-agent.svg`，原本的 02 到 04 改名為 03 到 05。
+- `pyproject.toml` 的 description 與 keywords、兩個 plugin 檔的 description 與 keywords 改成新定位。
+- 草稿交給一個獨立代理逐條對程式碼查過一次：約 95 條屬實，2 條錯誤、18 條說過頭、9 條要等改名或上傳才成立、3 條無法查證；全部採納後重寫。最嚴重的是「agent 繞不過的規則」這類說法，當時改成「看得到的捷徑命令拒絕；擋不了的留紀錄」。
+
+### 疊到 W6 之後改了什麼（2026-11-27）
+
+1. **W2 讓五處說法過時**（W2 一節「W7 要接手的事」列的那五處，都改了）：
+   - 開頭第二段：「只留紀錄」的例子大多變成拒絕了。現在列出命令拒絕的（量過才寫的主張、同一份預測換個 run id、換種子重判、沒理由開封存子集、沒通過就 stage），再說量過的預測檔被換掉時主張判無效，最後才是「擋不了的留紀錄」（判決、開封、換檔、上傳）。
+   - 「Why」表格：判決那一格改成「同一批讀數不能換種子重判，第五個候選通過時前四個失敗的都在」；stage 那一格加上 `failed_candidate:` 與 `unjudged_candidate:`（主張失敗或量過沒判的 run 不能改用 baseline 身分 stage）。
+   - 狀態表的 ABORT 列：拿掉「少數拒絕也在這裡，例如封存子集」（現在是 FAIL），改列實際還在 ABORT 的：等鎖逾時、磁碟快滿、缺輸入或 plugin、沒登記的名字、對不上的 plan、錨點重現不出來、預期外的例外。
+   - 打錯選項那一句：現在也有 `VERDICT cmd=usage status=ABORT`。
+   - Status 一節的承諾：補上「MINOR 可以新增擋捷徑的拒絕，各帶新的 `reason=` 字」。
+2. **W6 的改名**：
+   - 連結到視覺導覽改成 `docs/guides/MLVERIFY_VISUAL_GUIDE.md`。
+   - 「Coming from vcp」補上三件事：訓練環境要把 `vcp` 換成 `mlverify`；訓練腳本要改讀 `MLVERIFY_SEED`（唯一沒有命令能檢查的名字）；plugin 現在是 `mlverify@mlverify`。
+   - RSNA 那一段加一句：`projects/rsna-knee` 的程式碼 import 的是舊名字，當紀錄讀，要執行用那場比賽釘住的版本。
+   - marketplace 的名字：cherry-pick 取草稿版本時把 W6 改好的 `mlverify` 蓋回 `vision-contest-pipeline`，改回 `mlverify`（README 的安裝指令 `mlverify@mlverify` 才對得上）。
+   - 改名腳本多四個遮罩：兩份 README 裡講舊名字的那幾句（「Coming from vcp」一整條、RSNA 那段的「then called vcp」），讓守門測試認得它們。
+3. **repo 還沒改名**：草稿把 GitHub 網址、`marketplace add` 的參數與 clone 後的目錄都寫成 `eric20041027/mlverify`。repo 改名前那些網址全是 404（改名後舊網址會轉址，反過來不會），所以改回 `eric20041027/Vision-contest-pipeline`。repo 改名時要改的地方列在「給 W9 的事」。
+4. **測試數 badge**：4176 → 4333。
+5. **`.github/social-preview.png` 重畫**（W6 審查的 M8）：照原圖的版面與配色（左側色條、大標題、標籤列、終端機），標題 MLverify、主句、副句、四個標籤（leak checks、pre-registered claims、sealed holdout、submission ledger），終端機是 `verdict=FAIL bases_positive=0`，與 hero 的例子一致。用 Pillow 畫的 1280×640 PNG；腳本沒進 repo（舊圖也沒有）。換成 GitHub 的 social preview 是對外動作，使用者自己做。
+
+`docs/assets/readme/` 的圖與草稿逐位元相同，沒有再改。
+
+### 驗證
+
+都在 Windows 上、這條分支的最後一個 code commit 之後：
+
+- quickstart 重跑三個版本（PASS、`CANDIDATE_ACCURACY = 0.80` 的 FAIL、最後一步的 `next`），README 引用的每一行逐字對得上（標了 `…` 的省略除外）。
+- 兩份 README 各 57 個頁內錨點與相對連結全部存在；`audit_readme.py` 通過。
+- `uv build` + `scripts/check_dist.py --smoke 3.12` + `twine check --strict` 通過；`claude plugin validate` 對 repo 根與 `.claude` 都通過；`mlverify --help` 的第一行是新的一行介紹。
+- 改名腳本的 `--check`（含 `uv lock --check` 與 ruff 的唯讀檢查）exit 0：README 裡講舊名字的句子都有遮罩。
+- 全套測試（3.12）：4333 passed、114 skipped、0 failed。只跑 3.12：W7 沒改程式，只改了 README、套件與 plugin 的說明、圖，以及改名腳本的四個遮罩（腳本的測試另跑，79 passed）；四個版本的結果沿用 W6 的 `c3a330d`。
+
+### 查核
+
+2026-11-27 交給一個獨立代理，用真的 CLI 在暫存的資料根目錄上逐條重演（第一次用 Fable，撞到用量上限中斷；換 Opus 從頭做完）。4 項不成立，全部採納：
+
+| # | README 原本說的 | 實際 | 處置 |
+|---|---|---|---|
+| 1 | 第二段：同一份預測換個 run id 會被拒絕 | 只有「主張寫下之前就在別的 run id 量過」時預登記拒絕（`already_measured:`）；主張之後才換 run id 量的，ingest、measure 都放行，判決是 `verdict=INVALID`（`measured_as_another_run`），exit 0 | 改寫：拒絕的是「候選的預測已經量過（不論哪個 run id）才寫的主張」；主張之後換 run id 量，或量過的檔被換掉，主張判 INVALID |
+| 2 | 狀態表：缺少輸入是 ABORT | 大多數缺少的東西是 FAIL `not_found:`（run、主張、預測檔、dataset card），沒有 `submit.yaml` 是 FAIL `no_profile:`；ABORT 只有缺 plan、缺 plugin；沒登記的指標是 ABORT、不存在的 run id 是 FAIL；`data split` 有兩種拒絕是 ABORT（plan id 已用過、`--group-from-audit` 之前沒跑 audit） | FAIL 列補上「指定的東西不存在（`not_found:`）」；ABORT 列改成「缺 plugin 或 plan、沒登記的名字（指標、匯入器）」，並寫出那兩種拒絕 |
+| 3 | 本機 checkout 當 marketplace 是原地載入，`git pull` 就會更新 skill | marketplace 是原地讀，plugin 卻是裝成一份有版本號的複本；這台機器裝的是 `vcp@vision-contest-pipeline` 0.9.1，跟 checkout 的 12 個檔不同 | 改成「plugin 裝的是複本，`git pull` 之後要 `claude plugin update mlverify@mlverify` 並重開」 |
+| 4 | 「Coming from vcp」：舊的 `VCP_*` 會讓命令停下；只有 `VCP_SEED` 沒有命令能檢查 | 只有會讀那個變數的命令才停（有 `--data-root` 時 `VCP_DATA_ROOT` 不讀；`VCP_RUN_ID` 不擋 `eval status`）；`train run` 只給子程序 `MLVERIFY_*`，訓練腳本自己讀的任何 `VCP_*` 都一樣靜靜拿到空值 | 改成「會讀到它的命令會停下」，以及「訓練腳本自己讀 `VCP_SEED` 或其他 `VCP_*` 的要改，沒有命令能替你檢查」 |
+
+不算發現（發版時才成立）：`__version__` 與 `plugin.json` 還是 0.18.0，所以「MLverify 目前是 1.0.0rc1」與「changelog 的 1.0.0 條目」現在還不成立。
+
+查核者確認屬實的：README 引用的輸出逐字相同；`already_measured:`、`already_judged:`（換 `--seed` 或 `--resamples`）exit 1，同樣參數再判是附加一列；封存子集沒有 `--unseal` 或沒有理由是 FAIL，每次開封記在 `splits/<plan>.unseal.jsonl`，`final` 報 `holdout_unseals=`；stage 的 `not_admitted`、`reason_required`、`failed_candidate`、`unjudged_candidate`、`past_deadline` 都 FAIL，probe 帶理由會 stage、理由在台帳裡；換掉量過的檔時 ingest WARN `prediction_replaced=`、判決 INVALID、`history.jsonl` 多一列；第 1、3、4、6、7 關與「沒 stage 就記上傳」都被命令拒絕，第 2 關與 verify 不擋（照 README 說的）；`final` 之後 stage 與 record 都是 `locked:`；`next` 只寫命令紀錄；usage VERDICT（有 `--json` 時到 stderr）；low_disk、錨點護欄、plan 不符、缺 plugin 是 ABORT；`renamed:`、舊的 `vcp-data` 預設、venv 裡的 `vcp` 都照 README 說的拒絕；plugin、marketplace、十個 skill 的名字與兩個鏡射；兩種語言說的內容一致（除了第 2 項那一處用字，已一起改）。
+
+### 執行期的裁決
+
+1. **README 的網址用現在的 repo 名**（上面第 3 點），不等 repo 改名。
+2. **`--help` 的第一行不跟主句統一**：維持 W6 裁決 19 的「leak checks, sealed holdouts and pre-registered claims for image contests」。它與 `pyproject.toml` description 的後半句相同；主句是給人看的口號，`--help` 是說明這個工具做什麼，兩者分開。
+3. **social preview 用 FAIL 的例子**，跟 hero 同一個故事；原圖是 PASS。
+4. **草稿的後記不搬**：它的內容濃縮成本節「草稿做了什麼」，草稿時記下的開放待辦逐項對過現況，寫在本節最後。
+5. 草稿時的裁決照舊（hero 用 FAIL、新增 agent 一節與第五張分節圖、quickstart 下載網址釘在 tag、PyPI 動態 badge、比較表不點名三個外掛）。
+
+### 給 W9 的事
+
+- 每次發版要改：兩份 README 的 quickstart 下載網址（`v1.0.0rc1`）、「Use it in a real contest」的 `pip install "mlverify==1.0.0rc1"`、「Status and roadmap」的版本、測試數 badge。
+- rc1 上傳後，在乾淨環境照 README 的三行指令實際跑一次（目前驗的是本地 wheel）。只有 rc 時 `pip install mlverify` 會裝到 rc。
+- **repo 改名**（對外動作，使用者決定）時要手改的 `Vision-contest-pipeline`：兩份 README 各 5 處、`pyproject.toml` 8 處（`[project.urls]` 與兩條 README 替換規則）、`.claude-plugin/marketplace.json` 1 處、`.claude/.claude-plugin/plugin.json` 2 處、`SECURITY.md`、`CONTRIBUTING.md`、`.github/ISSUE_TEMPLATE/config.yml`、`docs/guides/AGENT_SKILLS.md`、`docs/handover/HANDOVER.md`、三個 skill（`mlverify-contest-onboarding`、`mlverify-release-and-environments`、`mlverify-running-contests/operator-guide.md`）。skill 與文件裡 `../Vision-contest-pipeline-v<XYZ>-<contest>` 這類本機 worktree 目錄名是命名慣例，不一定要跟著改。改完 clone 後的目錄名也會變（README 的 `cd Vision-contest-pipeline`）。
+- 對外動作（使用者自己做或明確同意）：GitHub 的 About 與 topics、上傳新的 social preview。
+- CHANGELOG 的 1.0.0 條目：README「Coming from vcp」說「完整清單在 changelog 的 1.0.0 條目」，那份清單在 W6 一節「給 W9 的事」。
+
+### 開放待辦
+
+草稿時記下的四項，逐項對現況：
+
+- **`--plugin` 從目前資料夾匯入：仍開著。** `load_plugins` 只做 `importlib.import_module`，安裝出來的 `mlverify` 指令不會把目前資料夾放進 `sys.path`，所以 `mlverify … --plugin my_contest.metrics` 是 ABORT（`cannot import plugin`）；`python -m mlverify` 或設 `PYTHONPATH` 才匯入得到。README 照這個寫了；`CLAUDE.md` 的 `--plugin projects.<contest>.metrics` 用法也只在那兩種情況成立。1.0 前要決定：修程式（例如匯入失敗時改試目前資料夾），或只改文件。
+- **拒絕落在 ABORT：已處理。** 封存子集改成 FAIL（W2）；`GuardrailError`、`PlanMismatchError`、`RegistryError` 留在 ABORT（W2 的裁決：它們是「命令沒辦法做它的工作」）；打錯選項現在有 VERDICT（W6）。README 的狀態表照這個寫。
+- **擋不住的四條路：大多已擋。** 換 run id、`--replace` 後重判、換種子都擋了，失敗或沒判的候選不能當 baseline stage（W2）。還開著的繞道列在 W2 一節的開放待辦。
+- **FAIL 之後 `next` 顯示 `admission ok`：已修**（W2 的 `next` 修正；0.80 的 FAIL 版本現在是 `gate 4 admission not_yet`）。
+
+- **這台機器上裝的 plugin 是舊的**：`vcp@vision-contest-pipeline` 0.9.1（查核時看到的）。這個分支合併之後要 `claude plugin uninstall vcp@vision-contest-pipeline`、`claude plugin marketplace remove vision-contest-pipeline`，再照 README 裝 `mlverify@mlverify`。這是使用者自己的環境，沒有替你做。

@@ -942,3 +942,32 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 - 測試數 badge 現在是 Windows 3.12 的 4333；發版 commit 換成 CI 的數字。
 - `HANDOVER.md` 與 `CODEX_PROMPT.md` 只改了版本那幾行（裁決 6）。
 - 從前面的工作流帶過來、1.0 之前要決定的：`--plugin` 無法從目前資料夾匯入（W7）；訓練腳本讀舊的 `VCP_SEED` 拿到空值（W6 開放待辦第 1 項，現在寫在升級說明裡）。
+
+## W10 曝光的文案
+
+spec 第 5 節：草稿不進 repo。草稿放在開發機桌面的 `mlverify-launch/` 資料夾，共六份：總覽與檢查表、外掛清單、Kaggle 長文、Show HN 大綱、Reddit 兩篇、回留言用的事實。這一節只記會影響發版步驟的事。
+
+### 做了什麼（2026-11-28）
+
+- 各平台的規則從平台自己的頁面讀（2026-11-28），Reddit 與 Kaggle 讀不到原文，只有第三方資料。
+- 一個 Opus 查核者對著 README、`cli.md`、程式碼與兩份賽後報告查過全部草稿：7 個錯誤、12 個誇大、14 個寫作痕跡、21 個註記，都改了。
+
+### 改變計畫的規則
+
+1. **HN 不收生成的文字。** `newsguidelines.html`："Please don't put generated text in HN posts." 留言也是："Don't post generated text or AI-edited text." 所以 Show HN 只給大綱與查過的數字，內文與回覆由使用者自己寫。
+2. **Show HN 只貼一次，在 1.0。** `showhn.html` 說版本更新不算 Show HN，rc1 貼了，1.0 就不算新的。
+3. **awesome-claude-code 的投稿要由人做**，只能用網頁上的 issue 表單，不能用 `gh` CLI 或 PR。資格是 repo 滿 14 天且持續開發，或 100 顆星；這個 repo 符合。
+4. **Anthropic 官方目錄**要付費方案，從 claude.ai/directory/manage 送出，不收 PR；README 至少 40 個英文單字，並說明 plugin 執行、送出、抓取的所有東西；Plugin path 填 `.claude`。
+
+### 裁決
+
+1. 外掛清單的順序：Anthropic 目錄（rc1 當天就送，因為要人工審查）→ claudemarketplaces.com → awesome-claude-code；VoltAgent/awesome-agent-skills 等 2027-02 以後（它不收剛做好的 skill）；ccplugins/awesome-claude-code-plugins 與 travisvn/awesome-claude-skills 已經停更，跳過。
+2. Reddit 主推 r/ClaudeAI，加 r/MachineLearning（`[P]`）或 r/Python（Showcase）擇一放到隔天；同一段文字不重貼到別的版。
+3. 2027-01-10 是星期日。建議 1.0.0 排在 1/5 或 1/6，當天貼 Show HN（「平日比較好」是坊間經驗，HN 沒寫）。
+
+### 開放待辦（rc1 之前要改 repo，還沒改）
+
+- 兩份 README 第 154 行「the largest drop among the top 16 teams」與事實不符：我們是 public 第 18、private 第 20。賽後報告指的是「最後一次 public 快照與最終榜能對上的 16 個前段隊伍」。同一句的「part of the final ensemble」應是「final recipe」（rescorer 是融合後的後處理）。
+- `.claude-plugin/marketplace.json` 的 description 寫 "leakage-proof"，違反「只擋看得到的捷徑」的用語規則；外掛索引網站會直接讀它。
+- `.claude/` 沒有 README。Anthropic 目錄 Validate 時若讀的是 plugin 資料夾的 README，要補一份，寫明 skill 會叫 agent 執行 `mlverify`、`kaggle`、`uv` / `pip`、`git`、`gh`，以及 `mlverify` 只在上傳與備份命令時透過 Kaggle CLI、rclone、PostgreSQL 送資料。
+- `mlverify` 在 PyPI 上還沒有人註冊（2026-11-28 是 404），pending publisher 不保留名字。任何貼文之前 rc1 必須已經上傳。

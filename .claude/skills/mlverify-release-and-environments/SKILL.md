@@ -6,7 +6,7 @@ description: Use when bumping or tagging a mlverify version, deciding PATCH vs M
 # 發版、環境與 git 慣例
 
 ## 版本規則（CHANGELOG 表頭是權威）
-- 版本依 SemVer 排序、依 PEP 440 書寫（候選版寫 `1.0.0rc1`）。1.0 起契約是對外的承諾（`CHANGELOG.md` 表頭）：**MAJOR**：改掉既有欄位、VERDICT 欄位、`reason=` 字的意思，改 exit code 類別、產物的佈局與 manifest、紀錄與台帳的形狀，或移除命令、選項、欄位。**MINOR**：新增欄位、事件、命令、選項、`reason=` 字、登記項，或新增擋捷徑的拒絕（一律帶新的 `reason=` 字）。**PATCH**：其餘（bug、訊息、效能、測試、文件、內部重構）。候選版先發，rc 期間的修正發下一個 rc。1.0 之前（`0.x`）MINOR 就是契約改變。
+- 版本依 SemVer 排序、依 PEP 440 書寫（候選版寫 `1.0.0rc1`）。1.0 起契約是對外的承諾（`CHANGELOG.md` 表頭）：**MAJOR**：改掉既有欄位、VERDICT 欄位、`reason=` 字的意思，改 exit code 類別、產物的佈局與 manifest、紀錄與台帳的形狀，或移除命令、選項、欄位；公開 Python API（`docs/reference/python-api.md`）的名稱、參數、欄位被移除或改名、新增必填的參數或欄位、選用變必填、改預設值、Protocol 多一個成員或 Protocol 方法多一個框架會傳的參數也是。**MINOR**：新增欄位、事件、命令、選項、`reason=` 字、登記項、公開的 Python 名稱、使用者呼叫的函式多一個有預設值的參數、選用欄位，或新增擋捷徑的拒絕（一律帶新的 `reason=` 字）。**PATCH**：其餘（bug、訊息、效能、測試、文件、內部重構）。候選版先發，rc 期間的修正發下一個 rc。1.0 之前（`0.x`）MINOR 就是契約改變。`tests/unit/test_public_api.py` 失敗表示公開 API 變了：先判 MAJOR 或 MINOR 寫進 CHANGELOG，再 `uv run python tests/unit/test_public_api.py --write` 重寫清單。
 - 「登記項改變」只指 `src/mlverify` 內建登記表；`projects/<contest>/` 以 `--plugin` 登記的指標、轉換器、融合器等不動框架，**不需要發版**，也不算 MINOR。
 - `src/mlverify/__init__.py` 的 `__version__` 是唯一來源；產物寫 build string `X.Y.Z[rcN][+g<commit>[.dirty]]`。發版前的產物帶 `+g<sha>` 是合法的，不必為了「好看」發版；為比賽開跑前發一個 PATCH 讓產物寫乾淨版號是可以的。
 

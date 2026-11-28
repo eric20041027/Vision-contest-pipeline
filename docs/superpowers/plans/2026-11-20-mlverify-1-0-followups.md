@@ -901,7 +901,22 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 計畫的 5 條照做。另外：
 
 6. **交接文件只改版本那幾行**：`HANDOVER.md` 與 `CODEX_PROMPT.md` 其餘內容仍是 0.18 時的現況（程式碼地圖、待辦），全面改寫是 1.0.0 之後的文件工作。
-7. **條目裡「訊息措辭與人看的輸出不在承諾內」**：0.x 的 PATCH 規則本來就把訊息措辭當成可以改的，這裡寫明。Python API（`Session`、`MaterializedReader`、`ArtifactWriter`、各登記表的 `register_*`）在不在承諾內，spec 沒說，條目也沒寫：列為開放待辦，要使用者決定。
+7. **條目裡「訊息措辭與人看的輸出不在承諾內」**：0.x 的 PATCH 規則本來就把訊息措辭當成可以改的，這裡寫明。Python API（`Session`、`MaterializedReader`、`ArtifactWriter`、各登記表的 `register_*`）在不在承諾內，spec 沒說，條目也沒寫：問了使用者，2026-11-27 決定算進來（見下一節）。
+
+### Python API 算進承諾（2026-11-27，使用者決定）
+
+- 清單：`docs/reference/python-api.md`，每個承諾的名稱連同參數（名稱、種類、是否必填、預設值）、欄位與 Protocol 成員。`tests/unit/test_public_api.py` 從程式碼產生同一份清單、跟文件比對；公開 API 一變就失敗，訊息說先判 MAJOR 或 MINOR、再 `--write` 重寫。故意把 `Session.note` 的參數改名、把容器預設值換掉、把 dataclass 改成 `kw_only`，測試都抓得到（試過）。3.11 到 3.14 產生的清單相同（不記型別標註，標註的字串在各版本長得不一樣）。
+- CHANGELOG 表頭的「版本規則」、條目的「1.0 承諾的契約」與 Added、`CLAUDE.md` / `AGENTS.md`、release skill、兩份 README 都寫進去。
+- 查核（Opus，唯讀、在 scratch 裡動手證明）找到 7 類問題，都改了：原本承諾十二個登記表，但只有六個到得了（`--plugin` 只出現在 `data diff`、`eval`、`fuse`、`submit stage` / `verify`、`next`）；Protocol 上的類別預設值到不了插件（`register_metric` 沒有 `higher_is_better` 就拒絕），清單卻寫成有預設值；`SigmaContext` 的欄位型別與命令參考的 `ArtifactWriter` 範例用的 `DatasetPaths` 沒列；容器預設值寫成 `...`、dataclass 變成只能用關鍵字給時測試看不出來；有條件的參數與回呼的呼叫方式沒寫；規則漏了「新增必填參數」與「Protocol 方法多一個框架會傳的參數」，「改呼叫的效果」跟 MINOR 的新增欄位互相矛盾。contracts.md 的任務契約漏了必填的 `pred_payload`，一併補上。複審（同一個查核者）：五項改對；「`eval` 都收 `--plugin`」誇大（`status`、`report` 不收）、`CLAUDE.md` / `AGENTS.md` 與 release skill 的 MAJOR / MINOR 漏了「新增必填欄位」「Protocol 方法多一個框架會傳的參數」與「使用者呼叫的」這個限定，都改了；分類函式只對改過的樣本呼叫、回傳空的 iterable 也交給內建判斷，寫進頁面。
+
+裁決：
+
+8. **承諾的範圍**：訓練腳本用的（`Session`、`MaterializedReader`、`Record` 與它們傳回的型別）、產物用的（`ArtifactWriter`、`reuse`、`ArtifactSpec` 等、`snapshot_inputs`、`authorization_input`、`DatasetPaths`）、`--plugin` 到得了的六個登記表（轉換器、指標、σ_p 方法、融合器、writer、impact policy）的 `register_*`、`get_*`、Protocol 與它們收發的型別（`Dataset`、樣本與 card、`SplitPlan`、`SigmaSpec`、預測）、`mlverify.core.errors`、`mlverify.core.time`、`__version__`。`projects/` 用到的 `mlverify.cli_common`、`load_plan`、`export_subset` 這類算內部：那是 repo 自己的比賽程式碼，跟著 repo 改。
+9. **不列的**：任務、匯入器、匯出器、解碼器、稽核檢查、平台的登記表（用到它們的命令不收 `--plugin`，插件到不了；要開放就在之後的 MINOR 給那些命令加 `--plugin`、把 Protocol 列進清單）；切分策略（沒有登記函式）；`register_generated`（生成程式碼的登記表；命令參考與 train-submit-backup skill 提到它，但它不是十二軸之一，留到 rc 期間決定）；各登記表的 dict 本身；型別標註；docstring。
+10. **透過類別方法取得的物件**（`Session.current()`、`DatasetAccess.open()`、`ArtifactWriter.create()`）：`__init__` 標成 internal、不承諾參數。一般類別在實例上設的屬性（`reader.ids`、`dataset.card`…）看不到，測試用一張表列出承諾的那幾個，並檢查類別的原始碼真的有設。
+11. **改預設值算 MAJOR**：預設值改了，同樣的呼叫做的事就不同。容器與常數的預設值照實寫進清單（`frozenset` 依字面排序，免得隨 hash 順序變），其他物件寫成 `...`，那種改了測試看不出來、要人判。
+12. **Protocol 的屬性一律必填**：插件不繼承 Protocol，類別上的值到不了它；清單上的 Protocol 屬性不寫預設值。所以 Protocol 多任何一個成員都是 MAJOR，「Protocol 的選用成員」這個 MINOR 類別拿掉了。
+13. **清單看不出來的寫在頁面上**：σ_p 估計函式與 impact 分類函式被怎麼呼叫、`MaterializedReader` 的 `plan_id` 與 `subset` 要一起給、`subsets` 與 `roles` 恰好給一個。改它們算 MAJOR，測試抓不到。
 
 ### 12/7 之後的發版步驟
 
@@ -921,7 +936,7 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 
 ### 開放待辦
 
-- **Python API 在不在 1.0 的承諾裡**（要使用者決定）：`Session`、`MaterializedReader`、`ArtifactWriter`、各登記表的 `register_*` 是訓練腳本與比賽 plugin 直接 import 的。條目只承諾 CLI 與紀錄的格式。建議 1.0.0 的條目寫明：列出的這幾個是公開 API、照同一套規則；其餘模組是內部的。
+- 公開 Python API 的清單在 rc 期間若要增減（例如 notebook 用的 API、`register_generated`），在 1.0.0 之前決定；1.0.0 之後拿掉清單上的名稱就是 MAJOR。
 - CHANGELOG 條目的日期要在發版 commit 填（裁決 1）。
 - 建置相依沒有釘版本（裁決 4，W5 的待辦）。
 - 測試數 badge 現在是 Windows 3.12 的 4333；發版 commit 換成 CI 的數字。

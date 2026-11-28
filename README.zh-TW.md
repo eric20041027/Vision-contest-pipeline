@@ -297,7 +297,7 @@ MLverify 和你已經在用的工具並排使用，而不是取代它們。
 
 MLverify 目前是 `1.0.0rc1`，也就是 1.0.0 的候選版。每一版改了什麼都寫在 [CHANGELOG.md](CHANGELOG.md)。
 
-- **1.0.0。** 從 1.0.0 起，產物和台帳的格式、`VERDICT` 欄位、`reason=` 字彙和 exit code 的類別都是對外的承諾，要改就是 MAJOR 版。MINOR 版可以新增欄位、事件、命令和 `reason=` 字，也可以新增擋捷徑的拒絕，每一種各帶新的 `reason=` 字。舊版的 MLverify 讀到新版寫的紀錄，仍然可能讀不了。
+- **1.0.0。** 從 1.0.0 起，產物和台帳的格式、`VERDICT` 欄位、`reason=` 字彙、exit code 的類別和公開的 Python API 都是對外的承諾，要改就是 MAJOR 版。Python API 指訓練腳本與插件會 import 的東西：`Session` 與資料存取器、`ArtifactWriter`、`--plugin` 模組呼叫的 `register_*`，逐一列在 [docs/reference/python-api.md](docs/reference/python-api.md)。MINOR 版可以新增欄位、事件、命令、`reason=` 字和 Python 名稱，也可以新增擋捷徑的拒絕，每一種各帶新的 `reason=` 字。舊版的 MLverify 讀到新版寫的紀錄，仍然可能讀不了。
 - **從 vcp 升上來。** MLverify 到 0.18.0 為止叫 vcp。改名不搬動任何東西：vcp 寫下的紀錄照原樣讀。環境變數改成 `MLVERIFY_*`；設了舊的 `VCP_*`、卻沒有對應的新名字時，會讀到它的命令會停下來並提示要改成什麼。預設的資料根目錄改成 `~/mlverify-data`（Windows 是 `C:/mlverify-data`），舊的 `vcp-data` 目錄不會被默默沿用。訓練環境裡要把 `vcp` 換成 `mlverify`。`train run` 只把 `MLVERIFY_*` 名字交給訓練命令，訓練腳本自己讀 `VCP_SEED` 或其他 `VCP_*` 名字的，要改讀新名字；這沒有命令能替你檢查。Claude Code plugin 現在是 `mlverify@mlverify`。完整清單在 changelog 的 1.0.0rc1 條目。
 - **1.0 之後。** 給 notebook 用的 Python API、一個能從單一大陣列形式的資料集裡讀取指定列的存取器、一條合成 plugin 的端到端流程；2.0 再加表格和文字資料，以及 K-fold 和時序切分。
 

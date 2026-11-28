@@ -4,9 +4,9 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
 
 ## 版本規則
 
-- **1.0 承諾的契約**：既有欄位的意思、既有的 VERDICT 欄位、既有的 `reason=` 字、exit code 的類別（0 = OK 或 WARN、1 = FAIL、2 = ABORT）、產物的佈局與 manifest、紀錄與台帳的形狀。訊息措辭（`reason=` 字後面的說明）與人看的輸出不在承諾內。
-- **MAJOR（`X.0.0`）**：改掉承諾裡的任何一項，或移除命令、選項、欄位。
-- **MINOR（`1.N.0`）**：新增欄位、事件、命令、選項、`reason=` 字、登記表項目，或新增擋捷徑的拒絕（1.x 接受的輸入之後可能拒絕，但一律用新的 `reason=` 字，不借用、不改既有字的意思）。讀舊產物的人靠這個數字判斷「有沒有新東西」；舊版讀到新版寫的紀錄仍然可能 FAIL。
+- **1.0 承諾的契約**：既有欄位的意思、既有的 VERDICT 欄位、既有的 `reason=` 字、exit code 的類別（0 = OK 或 WARN、1 = FAIL、2 = ABORT）、產物的佈局與 manifest、紀錄與台帳的形狀，以及 `docs/reference/python-api.md` 列出的公開 Python API（訓練腳本的 `Session` 與存取器、`ArtifactWriter`、`--plugin` 用的六個 `register_*` 與 Protocol：名稱、參數、欄位）。訊息措辭（`reason=` 字後面的說明）與人看的輸出不在承諾內；清單以外的 Python 模組與名稱都算內部。
+- **MAJOR（`X.0.0`）**：改掉承諾裡的任何一項，或移除命令、選項、欄位。對 Python API，是移除或改名清單上的名稱、參數、欄位，新增必填的參數或欄位，選用的變成必填，改預設值，或 Protocol 多一個成員、Protocol 方法多一個框架會傳的參數（全文在 `docs/reference/python-api.md`）。
+- **MINOR（`1.N.0`）**：新增欄位、事件、命令、選項、`reason=` 字、登記表項目、公開的 Python 名稱、使用者呼叫的函式多一個有預設值的參數、選用欄位，或新增擋捷徑的拒絕（1.x 接受的輸入之後可能拒絕，但一律用新的 `reason=` 字，不借用、不改既有字的意思）。讀舊產物的人靠這個數字判斷「有沒有新東西」；舊版讀到新版寫的紀錄仍然可能 FAIL。
 - **PATCH（`1.N.P`）**：不改寫入位元組、不改契約的修正——bug、訊息措辭、效能、測試、文件、內部重構。
 - **候選版（`X.Y.ZrcN`）**：正式版之前先發；rc 期間的修正發下一個 rc，正式版與最後一個 rc 的程式相同，只改版本號與條目。
 - **1.0 之前（`0.N.P`）**：MINOR 就是契約改變（寫進產物或台帳的內容或語意、命令與選項、VERDICT 欄位、exit code、`reason=` 字彙、登記表項目），PATCH 是其餘修正；1.0.0 留到 2026-09-11 稽核的 Wave 1（1a、1b、1c）全部落地之後，1c 隨 0.18.0 發出。
@@ -38,8 +38,16 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
   1 = FAIL、2 = ABORT）、產物的佈局與 manifest、紀錄與台帳的形狀。要改其中任何一項就是 MAJOR。
 - **MINOR 可以新增**：欄位、事件、命令、選項、`reason=` 字、登記表項目。MINOR 也可以新增擋捷徑的拒絕：
   1.x 接受的輸入，之後的 1.x 可能拒絕，但一律用新的 `reason=` 字，不借用、不改既有字的意思。
+- **公開的 Python API**：`docs/reference/python-api.md` 列出的名稱、參數、欄位與 Protocol 成員——訓練腳本用的
+  `Session`、`MaterializedReader`、`Record`，產物用的 `ArtifactWriter`、`reuse` 與 `DatasetPaths`，`--plugin` 到得了
+  的六個登記表（轉換器、指標、σ_p 方法、融合器、writer、impact policy）的 `register_*`、Protocol 與收發的型別，
+  `mlverify.core.errors` 的例外與 `mlverify.core.time`。移除或改名、新增必填的參數或欄位、選用的變成必填、改預設值、
+  Protocol 多一個成員或 Protocol 方法多一個框架會傳的參數是 MAJOR；新增名稱、使用者呼叫的函式多一個有預設值的
+  參數、選用欄位是 MINOR。任務、匯入器、匯出器、解碼器、稽核檢查、平台的登記表在 1.x 只給內建項目用（用到它們的
+  命令不收 `--plugin`），不在承諾內；清單以外的模組與名稱也都算內部，包括 `projects/` 裡用到的
+  `mlverify.cli_common`、`load_plan`、`export_subset`。
 - 舊版讀到新版寫的紀錄，仍然可能 FAIL（跟 0.x 一樣）。
-- 訊息措辭（`reason=` 字後面的說明）與人看的輸出不在承諾內。
+- 訊息措辭（`reason=` 字後面的說明）、人看的輸出、型別標註的寫法與 docstring 不在承諾內。
 
 ### 從 0.18 升上來
 
@@ -106,6 +114,8 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
   `run=<候選>`。
 - 警告行的鍵 `code_snapshot_reason=<label>:<reason>`（不是 VERDICT 欄位）。
 - `scripts/rename_to_mlverify.py`：把 repo 從舊名字改成新名字的腳本（可重跑、第二次沒有差異；`--check` 唯讀）。
+- `docs/reference/python-api.md`：公開 Python API 的清單（每個名稱的參數、欄位與 Protocol 成員）與它的版本規則；
+  `tests/unit/test_public_api.py` 比對程式碼與清單，公開 API 一變就失敗。
 
 ### Changed
 

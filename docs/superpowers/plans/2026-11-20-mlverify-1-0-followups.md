@@ -965,9 +965,14 @@ spec 第 5 節：草稿不進 repo。草稿放在開發機桌面的 `mlverify-la
 2. Reddit 主推 r/ClaudeAI，加 r/MachineLearning（`[P]`）或 r/Python（Showcase）擇一放到隔天；同一段文字不重貼到別的版。
 3. 2027-01-10 是星期日。建議 1.0.0 排在 1/5 或 1/6，當天貼 Show HN（「平日比較好」是坊間經驗，HN 沒寫）。
 
-### 開放待辦（rc1 之前要改 repo，還沒改）
+### W10 找到、已改進 repo 的（2026-11-28，同一天）
 
-- 兩份 README 第 154 行「the largest drop among the top 16 teams」與事實不符：我們是 public 第 18、private 第 20。賽後報告指的是「最後一次 public 快照與最終榜能對上的 16 個前段隊伍」。同一句的「part of the final ensemble」應是「final recipe」（rescorer 是融合後的後處理）。
-- `.claude-plugin/marketplace.json` 的 description 寫 "leakage-proof"，違反「只擋看得到的捷徑」的用語規則；外掛索引網站會直接讀它。
-- `.claude/` 沒有 README。Anthropic 目錄 Validate 時若讀的是 plugin 資料夾的 README，要補一份，寫明 skill 會叫 agent 執行 `mlverify`、`kaggle`、`uv` / `pip`、`git`、`gh`，以及 `mlverify` 只在上傳與備份命令時透過 Kaggle CLI、rclone、PostgreSQL 送資料。
+- 兩份 README 第 154 行原本寫「the largest drop among the top 16 teams」，與事實不符：我們是 public 第 18、private 第 20。賽後報告指的是「最後一次 public 快照與最終榜能對上的 16 個前段隊伍」，現在照這個意思寫。同一句的「final ensemble」改成「final recipe」，因為 rescorer 是融合後的後處理，不是成員；中文版的「最終融合」也改成「最終配方」。
+- `.claude-plugin/marketplace.json` 的 description 拿掉 "leakage-proof"（違反「只擋看得到的捷徑」的用語規則，外掛索引網站會直接讀它），改成「when it runs an image-recognition contest with MLverify」。
+- 新增 `.claude/README.md`，寫明 plugin 只有 skill 與 manifest，沒有 hook、MCP、命令或 agent；skill 會叫 agent 執行 `mlverify`、`kaggle`、`uv` / `pip`、`git`、`gh`（後兩個只在發版 skill）；`mlverify` 只在 `submit upload` / `sync`（Kaggle CLI）、`backup push` / `verify --dest` / `pull`、`train upload`、`train run --upload`（rclone）與 `provenance --backend postgresql` 時送出或抓取資料，不讀它們的憑證。它不在 sdist 裡（sdist 只放 `src`、`README.md`、`LICENSE`、`CHANGELOG.md`），也不在 skill 的 Codex 鏡射比對範圍內。
+
+### 開放待辦
+
 - `mlverify` 在 PyPI 上還沒有人註冊（2026-11-28 是 404），pending publisher 不保留名字。任何貼文之前 rc1 必須已經上傳。
+- Anthropic 目錄 Validate 時，看它讀的是 `.claude/README.md` 還是 repo 根的 README，以及 plugin 資料夾裡是否也要一份 LICENSE（`plugin.json` 寫了 `"license": "MIT"`，LICENSE 檔只在 repo 根）。
+- 兩份 README 的測試徽章（目前 4333）在發版時改成那次 CI 實際通過的數字。

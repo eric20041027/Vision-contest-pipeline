@@ -151,7 +151,7 @@ In any project the skills then answer to `/mlverify:<skill>`; start a session wi
 
 ## Why MLverify exists
 
-MLverify grew out of a postmortem. In the 2026 AIdea marine-debris detection contest our validation set predicted the public leaderboard well. Its link to the private leaderboard was never estimated, and the most suspect part of the final ensemble was never checked outside that validation set. The private score fell by 0.0108, the largest drop among the top 16 teams.
+MLverify grew out of a postmortem. In the 2026 AIdea marine-debris detection contest our validation set predicted the public leaderboard well. Its link to the private leaderboard was never estimated, and the most suspect part of the final recipe was never checked outside that validation set. The private score fell by 0.0108, the largest drop among the 16 front-of-board teams we could match between the last public snapshot and the final board.
 
 The first rules answered the failures we could not catch that time, and the RSNA contest further down added more. A command refuses, or a record shows what happened, so the outcome does not depend on anyone, agent or human, remembering to be careful.
 

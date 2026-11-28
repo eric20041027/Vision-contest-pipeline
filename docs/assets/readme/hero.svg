@@ -2,7 +2,6 @@
   <title id="title">MLverify: your agent trains, MLverify decides which score counts</title>
   <desc id="desc">MLverify, a command-line tool for image-recognition contests that works with or without a coding agent. In the example terminal an agent reports that its candidate wins on both validation subsets; mlverify eval judge shows the scores rising from 0.683 to 0.733 and 0.800 with t=0.60 and t=1.46, and returns verdict=FAIL because neither clears the pre-registered t of 2.0.</desc>
   <rect width="1200" height="424" rx="24" fill="#F4F6FA"/>
-  <path d="M24 0H14V424H24A24 24 0 0 1 0 400V24A24 24 0 0 1 24 0Z" fill="#1F5FBF"/>
   <g id="title-block" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif">
     <text x="64" y="68" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Microsoft JhengHei', monospace" font-size="18" fill="#52607A" letter-spacing="1.6">CLI · IMAGE-RECOGNITION CONTESTS</text>
     <text x="58" y="172" font-size="104" font-weight="800" fill="#14213D">MLverify</text>
@@ -11,37 +10,18 @@
     <text x="64" y="320" font-size="20" fill="#52607A">For image-recognition contests, with or without an agent.</text>
   </g>
   <g id="project-proof" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Microsoft JhengHei', monospace" font-size="18">
-    <rect x="680" y="40" width="464" height="288" rx="16" fill="#1B2433"/>
-    <text x="704" y="74" font-size="16" fill="#8A96AA">example · quickstart.py at 0.80</text>
-    <path d="M680 90H1144" stroke="#8A96AA" stroke-opacity=".28"/>
-    <text x="704" y="124"><tspan fill="#F2C46B" font-weight="700">agent</tspan><tspan fill="#D7DEE9">  candidate wins on valA, valB</tspan></text>
-    <text x="704" y="166"><tspan fill="#8A96AA">$ </tspan><tspan fill="#D7DEE9">mlverify eval judge --prereg p1</tspan></text>
-    <text x="704" y="194"><tspan fill="#8A96AA">valA  0.683 → 0.733  t=0.60</tspan></text>
-    <text x="704" y="222"><tspan fill="#8A96AA">valB  0.683 → 0.800  t=1.46</tspan></text>
-    <text x="704" y="250"><tspan fill="#D7DEE9">VERDICT … </tspan><tspan fill="#FF9AA2" font-weight="700">verdict=FAIL</tspan></text>
-    <text x="704" y="292" fill="#8A96AA">t &lt; 2.0 on both: not admitted</text>
+    <rect x="681" y="41" width="462" height="286" rx="16" fill="#FFFFFF" stroke="#D5DBE5" stroke-width="2"/>
+    <text x="704" y="74" font-size="16" fill="#52607A">example · quickstart.py at 0.80</text>
+    <path d="M680 90H1144" stroke="#D5DBE5" stroke-width="2"/>
+    <text x="704" y="124"><tspan fill="#14213D" font-weight="700">agent</tspan><tspan fill="#14213D">  candidate wins on valA, valB</tspan></text>
+    <text x="704" y="166"><tspan fill="#52607A">$ </tspan><tspan fill="#14213D">mlverify eval judge --prereg p1</tspan></text>
+    <text x="704" y="194"><tspan fill="#52607A">valA  0.683 → 0.733  t=0.60</tspan></text>
+    <text x="704" y="222"><tspan fill="#52607A">valB  0.683 → 0.800  t=1.46</tspan></text>
+    <text x="704" y="250"><tspan fill="#14213D">VERDICT … </tspan><tspan fill="#14213D" font-weight="700">verdict=FAIL</tspan></text>
+    <text x="704" y="292" fill="#52607A">t &lt; 2.0 on both: not admitted</text>
   </g>
   <path d="M64 352H1136" stroke="#D5DBE5" stroke-width="2"/>
   <g id="process" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Microsoft JhengHei', monospace" font-size="18">
-    <circle cx="72" cy="388" r="6" fill="#F4F6FA" stroke="#52607A" stroke-width="2"/>
-    <text x="90" y="394" fill="#52607A">audit</text>
-    <path d="M156 388H211" stroke="#D5DBE5" stroke-width="2"/>
-    <circle cx="225" cy="388" r="6" fill="#F4F6FA" stroke="#52607A" stroke-width="2"/>
-    <text x="243" y="394" fill="#52607A">split</text>
-    <path d="M309 388H364" stroke="#D5DBE5" stroke-width="2"/>
-    <circle cx="378" cy="388" r="6" fill="#F4F6FA" stroke="#52607A" stroke-width="2"/>
-    <text x="396" y="394" fill="#52607A">train</text>
-    <path d="M462 388H517" stroke="#D5DBE5" stroke-width="2"/>
-    <circle cx="531" cy="388" r="6" fill="#1F5FBF" stroke="#1F5FBF" stroke-width="2"/>
-    <text x="549" y="394" fill="#14213D" font-weight="700">claim</text>
-    <path d="M615 388H671" stroke="#D5DBE5" stroke-width="2"/>
-    <circle cx="685" cy="388" r="6" fill="#1F5FBF" stroke="#1F5FBF" stroke-width="2"/>
-    <text x="703" y="394" fill="#14213D" font-weight="700">judge</text>
-    <path d="M769 388H824" stroke="#D5DBE5" stroke-width="2"/>
-    <circle cx="838" cy="388" r="6" fill="#F4F6FA" stroke="#52607A" stroke-width="2"/>
-    <text x="856" y="394" fill="#52607A">submit</text>
-    <path d="M933 388H977" stroke="#D5DBE5" stroke-width="2"/>
-    <circle cx="991" cy="388" r="6" fill="#F4F6FA" stroke="#52607A" stroke-width="2"/>
-    <text x="1009" y="394" fill="#52607A">back up</text>
+    <text x="64" y="394"><tspan fill="#52607A">audit → split → train → </tspan><tspan fill="#14213D" font-weight="700">claim → judge</tspan><tspan fill="#52607A"> → submit → back up</tspan></text>
   </g>
 </svg>

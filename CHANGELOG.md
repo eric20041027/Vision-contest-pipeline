@@ -204,6 +204,14 @@ VERDICT 的值：
 - 兩個內容逐位元相同的程式碼 root 不再誤報 `code_outside:`。
 - 無法解析資料根目錄時（例如 `renamed:`），stderr 不再先印一整段 traceback；VERDICT 照樣印出原因。
 
+匯入：
+
+- `--plugin` 的模組 Python 找不到時，再到下命令的資料夾找一次（加在 `sys.path` 最後，不會蓋過已安裝的模組；
+  第二次也找不到就拿掉，訊息多一句 `also looked in the current folder, <資料夾>`）。以前安裝出來的 `mlverify`
+  指令匯入不到目前資料夾的模組，要改用 `python -m mlverify` 或設 `PYTHONPATH`。
+- DICOM 匯入的 `--opt glob=` 以 `**` 結尾時，在每個 Python 版本都是底下所有檔案。以前 3.11、3.12 比對不到而
+  FAIL `no files match`，3.13 起才匯入。
+
 ### 讀舊紀錄
 
 0.17.0 與 0.18.0 寫的紀錄改名後照樣讀，一個位元組都不改寫：版本欄位 `vcp_version` 與 `mlverify_version` 都收

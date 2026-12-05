@@ -12,7 +12,7 @@
 | `imagefolder` | cls | `root=.` | `root/<class>/*`，類別 id 依資料夾名排序 |
 | `image_csv` | cls / multilabel / regression | `csv=labels.csv`、`images=images`、`path_col=path`、`target_cols=a,b`、`task=`、`gold_col=` | task 缺省時自動推定：單欄整數 → cls，0/1 → multilabel，含浮點 → regression |
 | `jsonl` | 任意 | `task=`（必填）、`categories=<json>`、`image_root=`、`samples=samples.jsonl` | 直通：任何格式的最後出口，驗證與 hash 仍由框架做 |
-| `dicom` | multilabel / regression / 無標籤 | `sample_level=study\|series`、`view_level=slice\|series`、`glob=**/*.dcm`、`workers=4`、`tags=Kw1,Kw2`、`group_from=PatientID`、`role_from=<keyword 或 seq_csv 欄>`、`labels_csv=`、`id_col=`、`target_cols=`、`task=`、`meta_cols=`、`seq_csv=`、`seq_id_col=SeriesInstanceUID`、`seq_cols=` | 以 header UID 分組，不信資料夾名；需要 `uv sync --extra dicom`；`glob=` 以 `**` 結尾 = 底下所有檔案（每個 Python 版本都一樣，非 DICOM 檔 skipped `not_dicom`）；目標欄全空 → `label_source=none`，部分空 → skipped `partial_targets` |
+| `dicom` | multilabel / regression / 無標籤 | `sample_level=study\|series`、`view_level=slice\|series`、`glob=**/*.dcm`、`workers=4`、`tags=Kw1,Kw2`、`group_from=PatientID`、`role_from=<keyword 或 seq_csv 欄>`、`labels_csv=`、`id_col=`、`target_cols=`、`task=`、`meta_cols=`、`seq_csv=`、`seq_id_col=SeriesInstanceUID`、`seq_cols=` | 以 header UID 分組，不信資料夾名；需要 `uv sync --extra dicom`；`glob=` 以 `**` 結尾 = 底下所有檔案（每個 Python 版本都一樣，非 DICOM 檔 skipped `not_dicom`），`**.dcm` 這種寫法 FAIL；目標欄全空 → `label_source=none`，部分空 → skipped `partial_targets` |
 
 `categories=` 的格式：內嵌 JSON 陣列或 JSON 檔路徑（相對 `--src` 或絕對），例如 `[{"id":0,"name":"bottle"},{"id":1,"name":"bag"}]`。把 `id name` 一行一類的 `classes.txt` 轉成 JSON：
 

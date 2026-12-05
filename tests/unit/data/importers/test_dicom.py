@@ -144,6 +144,13 @@ def test_a_trailing_double_star_finds_every_file_beneath_on_every_python(
     assert found == expected
 
 
+@pytest.mark.parametrize("pattern", ["**.dcm", "sub/**.dcm", "***"])
+def test_a_double_star_inside_a_name_is_refused_on_every_python(tmp_path, pattern):
+    # 3.11 and 3.12 raise on it and 3.13 reads it as "*", so no reading holds on every version
+    with pytest.raises(ValidationFailed, match="whole path component"):
+        dicom.find_files(tmp_path, pattern)
+
+
 def test_a_trailing_double_star_imports_the_tree_and_skips_what_is_not_dicom(roots):
     src = _tree(roots)
     res = get_importer("dicom").run(_spec(roots, src, glob="**"))

@@ -18,6 +18,7 @@ NAMES = (
     "cwd_ns_c",
     "cwd_plugin_dep",
     "cwd_taken",
+    "cwd_nsx",
     "elsewhere_plugin_dep",
 )
 
@@ -113,6 +114,21 @@ def test_a_top_package_taken_elsewhere_is_named_in_the_error(folder, tmp_path_fa
         load_plugins(["cwd_taken.metrics"])
     assert "'cwd_taken' already comes from" in str(raised.value)
     assert str(elsewhere / "cwd_taken") in str(raised.value)
+
+
+@pytest.mark.parametrize("name", ["cwd_nsx.metrics", "sys.metrics"])
+def test_a_namespace_or_builtin_top_package_is_not_called_taken(
+    folder, tmp_path_factory, monkeypatch, name
+):
+    # a namespace package takes in the folder's part once the folder is on sys.path, and a
+    # builtin has no file: neither is what kept the folder's copy from being read
+    elsewhere = tmp_path_factory.mktemp("elsewhere")
+    _write(elsewhere / "cwd_nsx" / "first.py")
+    monkeypatch.syspath_prepend(str(elsewhere))
+    _write(folder / "cwd_nsx" / "local.py")
+    with pytest.raises(MLverifyError, match="also looked in the current folder") as raised:
+        load_plugins([name])
+    assert "already comes from" not in str(raised.value)
 
 
 def test_an_entry_on_sys_path_that_is_not_a_folder_name_is_skipped(folder, monkeypatch):

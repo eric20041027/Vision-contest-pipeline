@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 from mlverify.core.errors import MLverifyError
+from mlverify.core.paths import plain_path
 
 
 def load_plugins(modules: list[str] | None) -> list[str]:
@@ -68,19 +69,19 @@ def _names_the_plugin(error: ModuleNotFoundError, name: str) -> bool:
 
 
 def _taken_elsewhere(name: str, folder: Path) -> str | None:
-    """Where the plugin's top package was already imported from, when that is not the current
-    folder: the second look comes after it on ``sys.path``, so the folder's copy is never read
-    (``python -m mlverify`` puts the folder first and would read it)."""
+    """The file the plugin's top package was already imported from, when it lies outside the
+    current folder: the second look comes after it on ``sys.path``, so the folder's copy is never
+    read (``python -m mlverify`` puts the folder first and would read it). A namespace package
+    takes in the folder's part, and a builtin has no file, so neither is named."""
     top, dot, _ = name.partition(".")
     module = sys.modules.get(top) if dot else None
-    origin = getattr(module, "__file__", None) or next(iter(getattr(module, "__path__", ())), None)
-    if origin is None:
+    origin = getattr(module, "__file__", None)
+    if not origin:
         return None
     where = Path(origin).resolve()
-    where = where.parent if where.is_file() else where
-    if where == folder or folder in where.parents:
+    if folder in where.parents:
         return None
-    return str(where)
+    return plain_path(str(where))
 
 
 def _folder_on_path(folder: Path) -> bool:
@@ -89,8 +90,8 @@ def _folder_on_path(folder: Path) -> bool:
 
 
 def _is_folder(entry: object, folder: Path) -> bool:
-    """Whether a ``sys.path`` entry names ``folder``; entries that are not folder names (bytes, a
-    name the OS refuses) never do, and Python's import skips them too."""
+    """Whether a ``sys.path`` entry names ``folder``; an entry that is not a folder name (bytes,
+    a name the OS refuses) never does."""
     try:
         return Path(entry or ".").resolve() == folder  # type: ignore[arg-type]
     except (OSError, TypeError, ValueError):

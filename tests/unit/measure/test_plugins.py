@@ -12,7 +12,14 @@ import pytest
 from mlverify.core.errors import MLverifyError
 from mlverify.measure.plugins import load_plugins
 
-NAMES = ("cwd_plugin_a", "cwd_pkg_b", "cwd_ns_c", "cwd_plugin_dep", "elsewhere_plugin_dep")
+NAMES = (
+    "cwd_plugin_a",
+    "cwd_pkg_b",
+    "cwd_ns_c",
+    "cwd_plugin_dep",
+    "cwd_taken",
+    "elsewhere_plugin_dep",
+)
 
 
 @pytest.fixture
@@ -92,6 +99,26 @@ def test_the_command_imports_a_plugin_from_the_folder_it_runs_in(roots, tmp_path
     assert "cannot import plugin" not in verdict[-1]
     assert "not_found: run not found" in verdict[-1]  # got past the plugin to the run
     assert (folder / "imported").is_file()
+
+
+def test_a_top_package_taken_elsewhere_is_named_in_the_error(folder, tmp_path_factory, monkeypatch):
+    # python -m mlverify puts the current folder first and would find it; the second look comes
+    # last, so a top package that already comes from somewhere else wins and the error says where
+    elsewhere = tmp_path_factory.mktemp("elsewhere")
+    _write(elsewhere / "cwd_taken" / "__init__.py", "")
+    monkeypatch.syspath_prepend(str(elsewhere))
+    _write(folder / "cwd_taken" / "__init__.py", "")
+    _write(folder / "cwd_taken" / "metrics.py")
+    with pytest.raises(MLverifyError, match="also looked in the current folder") as raised:
+        load_plugins(["cwd_taken.metrics"])
+    assert "'cwd_taken' already comes from" in str(raised.value)
+    assert str(elsewhere / "cwd_taken") in str(raised.value)
+
+
+def test_an_entry_on_sys_path_that_is_not_a_folder_name_is_skipped(folder, monkeypatch):
+    _write(folder / "cwd_plugin_a.py")
+    monkeypatch.setattr(sys, "path", [*sys.path, b"not-a-str"])
+    assert load_plugins(["cwd_plugin_a"]) == ["cwd_plugin_a"]
 
 
 def test_a_plugin_python_sees_is_not_retried_when_its_dependency_is_missing(

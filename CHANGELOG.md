@@ -208,9 +208,11 @@ VERDICT 的值：
 
 - `--plugin` 的模組 Python 找不到時，再到下命令的資料夾找一次（加在 `sys.path` 最後，不會蓋過已安裝的模組；
   第二次也找不到就拿掉，訊息多一句 `also looked in the current folder, <資料夾>`）。以前安裝出來的 `mlverify`
-  指令匯入不到目前資料夾的模組，要改用 `python -m mlverify` 或設 `PYTHONPATH`。
+  指令匯入不到目前資料夾的模組，要改用 `python -m mlverify` 或設 `PYTHONPATH`。頂層套件的名字已經從別處匯入時，
+  資料夾裡的那一份讀不到，訊息再多一句 `'<名字>' already comes from <位置>`。
 - DICOM 匯入的 `--opt glob=` 以 `**` 結尾時，在每個 Python 版本都是底下所有檔案。以前 3.11、3.12 比對不到而
-  FAIL `no files match`，3.13 起才匯入。
+  FAIL `no files match`，3.13 起才匯入。`**` 夾在名字裡（`**.dcm`、`***`）一律 FAIL；以前 3.11、3.12 直接
+  丟例外，3.13 起當成 `*`。
 
 ### 讀舊紀錄
 

@@ -215,7 +215,7 @@ def _code_gate(
         raise ValidationFailed(
             "code_required: a kernel candidate needs --code <snapshot id> when the profile "
             f"requires {require}",
-            fields={"code_snapshot": "none"},
+            fields={"snapshot": "none"},
         )
     return lowest(grades.values()), pairing
 

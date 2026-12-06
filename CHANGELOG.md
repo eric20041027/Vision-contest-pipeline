@@ -222,8 +222,8 @@ VERDICT 的值：
   `data.audit.<檢查名>`（以前是 `audit.<檢查名>`）。
 - `data` 群組的 VERDICT 以 `dataset=` 說資料集（以前是 `name=`），失敗時也帶；選項 `--name` 不變，另收 `--dataset`
   當同義字。
-- `submit stage --code` 的失敗與 `code_required:`（kernel 沒給 `--code`）把快照 id 放在 `code_snapshot=`（以前是
-  `code=`）；`code=` 只放程式碼等級。
+- `submit stage --code` 的失敗與 `code_required:`（kernel 沒給 `--code`）把快照 id 放在 `snapshot=`（以前是
+  `code=`；不用 `code_snapshot=`，`train run` 的 `code_snapshot=` 是 `ok` / `partial` / `none`，不混用）；`code=` 只放程式碼等級。
 - `docs/reference/cli.md` 新增「VERDICT 的文法」一節，寫下 VERDICT 行與 `--json` 的承諾。
 
 匯入：

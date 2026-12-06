@@ -91,6 +91,7 @@ def test_import_validate_split_lineage_flow(roots, tmp_path):
     r = runner.invoke(app, ["data", "validate", "--name", "tiny"])
     v = _last_verdict(r.output)
     assert r.exit_code == 0 and "status=OK" in v and "source_audit_state=reused" in v
+    assert "dataset=tiny" in v and " name=" not in v
 
     r = runner.invoke(
         app, ["data", "split", "--name", "tiny", "--plan-id", "fixed-v1", "--seed", "1"]

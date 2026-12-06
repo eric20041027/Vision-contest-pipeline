@@ -26,7 +26,7 @@ description: Use when adding or changing a registry entry in this repo — an im
 2. 先寫失敗測試：放在該軸既有的測試檔（匯出器全在 `tests/unit/data/exporters/test_exporters.py`；匯入器一檔一個 `tests/unit/data/importers/test_<名>.py`；稽核在 `tests/unit/data/audit/test_checks.py`；解碼器與 materialize 在 `tests/unit/data/materialize/`；量測層在 `tests/unit/measure/`、融合 `tests/unit/fuse/`、提交 `tests/unit/submit/`、provenance `tests/unit/provenance/`）。用 `roots` fixture 與 `tests/helpers.py`（`det_samples`、`make_card`、`write_images`、`write_dicom_study`、`write_exif_image`），永不碰真實根目錄。
 3. 實作：一個模組一個類別，結構相符即可（Protocol，不繼承）。類別屬性：匯入器 / 匯出器 / 解碼器要 `name` 與 `version`（version 進 manifest，變了會讓快取重做）；稽核檢查與任務只要 `name`；切分策略是函式。
 4. 登記：該套件的 `__init__.py` 依字母順序 import、`register_*(Instance())`、加進 `__all__`（順序 = 稽核執行順序）。
-5. 既有測試會因登記表變長而改變：`grep -rn "AUDITS\|EXPORTERS\|IMPORTERS\|DECODERS" tests/` 找出斷言登記表內容的測試，`grep -rn "cmd=audit\.\|coords=OK\|dedup=" tests/` 找出斷言 VERDICT 字面值的 CLI 測試；新檢查會多一行 `VERDICT cmd=data.audit.<名>` 和一個 `<名>=<狀態>` 欄位，用共用夾具（`det_samples` 是隨機框）時先算清楚它會回什麼狀態再改期望值。
+5. 既有測試會因登記表變長而改變：`grep -rn "AUDITS\|EXPORTERS\|IMPORTERS\|DECODERS" tests/` 找出斷言登記表內容的測試，`grep -rn "cmd=data.audit\.\|coords=OK\|dedup=" tests/` 找出斷言 VERDICT 字面值的 CLI 測試；新檢查會多一行 `VERDICT cmd=data.audit.<名>` 和一個 `<名>=<狀態>` 欄位，用共用夾具（`det_samples` 是隨機框）時先算清楚它會回什麼狀態再改期望值。
 6. 收尾清單：`uv run pytest -q`、`uv run ruff check .`、`uv run ruff format --check .`；`src/mlverify/cli.py` 裡列舉格式的 help 字串（`--format` 的 `coco | yolo`）與 `docs/reference/cli.md` 的表格要一起更新；新登記項是 CLI 契約 → CHANGELOG 記 MINOR（mlverify-release-and-environments）；commit 訊息用 `feat(<軸>): ...`。
 
 ## 慣例（違反會被審查退回）

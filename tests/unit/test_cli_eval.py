@@ -611,6 +611,35 @@ def test_eval_status_and_report_on_an_empty_measure_dir(roots, tmp_path):
     assert not paths.measure_dir.exists()
 
 
+def test_eval_report_on_a_newer_ledger_says_so(roots, tmp_path):
+    """A reading row with a field this mlverify does not know is a newer mlverify's row, and the
+    report says so instead of calling the ledger damaged."""
+    _, _, paths = seed_det(roots)
+    row = {
+        "reading_id": "x",
+        "ts": "2026-09-04T00:00:00.000Z",
+        "run_id": "r",
+        "dataset": "tiny",
+        "samples_hash": "h",
+        "plan_id": "fixed-v1",
+        "subset": "valA",
+        "metric": "accuracy",
+        "metric_version": "1",
+        "params": {},
+        "value": 0.5,
+        "per_class": None,
+        "n_samples": 3,
+        "prediction_sha": "s",
+        "duration_s": 1.5,
+    }
+    paths.measure_dir.mkdir(parents=True)
+    (paths.measure_dir / "readings.jsonl").write_bytes((json.dumps(row) + "\n").encode("utf-8"))
+    r = runner.invoke(app, ["eval", "report", "--dataset", "tiny"])
+    assert r.exit_code == 1, r.output
+    v = _last_verdict(r.output)
+    assert "status=FAIL" in v and "newer_format:" in v and "duration_s" in v, v
+
+
 def test_eval_report_prints_a_judgement_that_has_no_readings(roots, tmp_path):
     """3-11 at the CLI: the row for a `missing_readings` judgement carries no numbers, so the
     line that prints it may not assume any -- and `--plan` must still show it, which is the

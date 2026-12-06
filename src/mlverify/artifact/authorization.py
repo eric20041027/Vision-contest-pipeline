@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, ValidationError, field_validator, model_validator
 
 from mlverify.artifact import store
 from mlverify.artifact.lineage import list_manifests, successors_of
@@ -35,6 +35,7 @@ from mlverify.core.errors import IntegrityError, MLverifyError, ValidationFailed
 from mlverify.core.hashing import sha256_file, sha256_json
 from mlverify.core.log import FieldValue
 from mlverify.core.paths import artifact_dir, run_path, validate_name
+from mlverify.core.records import newer_format, supported_schema
 
 __all__ = [
     "AUTHORIZATION_PATH",
@@ -118,10 +119,13 @@ class AuthorizationDoc(_Strict):
     freed: list[str]
     reason: str
 
+    @field_validator("schema_version")
+    @classmethod
+    def _schema(cls, value: int) -> int:
+        return supported_schema(value)
+
     @model_validator(mode="after")
     def _shape(self) -> AuthorizationDoc:
-        if self.schema_version != SCHEMA_VERSION:
-            raise ValueError(f"schema_version {self.schema_version} is not {SCHEMA_VERSION}")
         if not self.claims:
             raise ValueError("claims must not be empty")
         if list(self.claims) != sorted(self.claims):
@@ -431,7 +435,10 @@ def _read(data_root: Path, manifest: ArtifactManifest) -> AuthorizationDoc:
     try:
         doc = AuthorizationDoc.model_validate_json(path.read_bytes())
     except ValidationError as e:
-        raise ValidationFailed(f"invalid: {what} is not an authorization: {_brief(e)}") from None
+        raise ValidationFailed(
+            newer_format(e, "authorization")
+            or f"invalid: {what} is not an authorization: {_brief(e)}"
+        ) from None
     except OSError as e:
         raise ValidationFailed(f"invalid: {what}: {FILE} cannot be read: {e}") from None
     params = manifest.spec.params

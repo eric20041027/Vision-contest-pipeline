@@ -26,6 +26,7 @@ from mlverify.core.errors import (
 )
 from mlverify.core.hashing import sha256_text
 from mlverify.core.paths import DatasetPaths
+from mlverify.core.records import newer_format
 from mlverify.core.time import stamp
 from mlverify.data.dataset import Dataset
 from mlverify.data.split import SplitPlan, load_plan
@@ -127,8 +128,9 @@ def load_record(data_root: Path, run_id: str) -> FuseRecord:
     try:
         record = FuseRecord.model_validate(json.loads(path.read_text(encoding="utf-8")))
     except (json.JSONDecodeError, ValidationError) as e:
+        hint = newer_format(e, "fusion record") if isinstance(e, ValidationError) else None
         raise ValidationFailed(
-            f"bad fusion record: {e}", location=str(path), fields={"run": run_id}
+            hint or f"bad fusion record: {e}", location=str(path), fields={"run": run_id}
         ) from e
     if record.run_id != run_id:
         raise ValidationFailed(

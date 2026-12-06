@@ -8,6 +8,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from mlverify.core.errors import ValidationFailed
+from mlverify.core.records import newer_format
 
 
 class ManifestRow(BaseModel):
@@ -46,7 +47,10 @@ def read_manifest(path: Path) -> dict[str, ManifestRow]:
             try:
                 row = ManifestRow.model_validate_json(line)
             except ValidationError as e:
-                raise ValidationFailed(f"bad manifest row: {e}", location=f"{path}:{lineno}") from e
+                raise ValidationFailed(
+                    newer_format(e, "manifest row") or f"bad manifest row: {e}",
+                    location=f"{path}:{lineno}",
+                ) from e
             rows[row_key(row.sample_id, row.view, row.seq_id)] = row
     return rows
 

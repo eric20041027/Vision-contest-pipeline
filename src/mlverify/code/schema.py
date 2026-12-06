@@ -1,7 +1,8 @@
 """Pydantic models of the code layer (spec 2026-10-31 §4.3): what a run records of the code it ran
 and of the distributions it ran on.
 
-The only part of mlverify this module imports is ``mlverify.core.legacy``, a constants-only leaf, so
+The only parts of mlverify this module imports are ``mlverify.core.legacy``, a constants-only
+leaf, and ``mlverify.core.records``, which imports only pydantic and ``mlverify.__version__``, so
 no cycle can form -- it never imports ``mlverify.code.roots`` or ``mlverify.train``, because the
 training layer's schema imports it.
 """
@@ -10,9 +11,10 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from mlverify.core.legacy import VERSION_FIELD_ALIASES
+from mlverify.core.records import supported_schema
 
 # Where a code root came from (spec §5.1 step 4): the working directory's repository, the
 # command's script, an editable distribution, or ``--code-root``.
@@ -114,3 +116,8 @@ class TraceDoc(_Strict):
     complete: bool
     taken_at: str
     mlverify_version: str = Field(validation_alias=VERSION_FIELD_ALIASES)
+
+    @field_validator("schema_version")
+    @classmethod
+    def _schema(cls, value: int) -> int:
+        return supported_schema(value)

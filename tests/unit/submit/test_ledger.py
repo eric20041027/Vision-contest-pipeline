@@ -372,6 +372,16 @@ def test_a_bad_whole_row_still_fails_a_reader(tmp_path):
         SubmissionLedger(path, complete_only=True)
 
 
+def test_an_unknown_event_is_newer_format(tmp_path):
+    path = tmp_path / "s.jsonl"
+    append_ledger_row(path, LedgerRow(event="note", ts=T0, text="hi"))
+    with path.open("ab") as f:
+        f.write(b'{"event": "paused", "ts": "2026-09-05T01:00:00.000Z"}\n')
+    for complete_only in (False, True):
+        with pytest.raises(ValidationFailed, match=r"^newer_format: .*paused"):
+            SubmissionLedger(path, complete_only=complete_only)
+
+
 def test_latest_score_is_by_platform_time_and_a_manual_score_counts_as_oldest(tmp_path):
     """spec 2026-09-28 §4.6: not file order -- a later sync may append an older upload's score."""
     led = SubmissionLedger(tmp_path / "s.jsonl")

@@ -4,6 +4,8 @@ import pytest
 from pydantic import ValidationError
 
 from helpers import make_card
+from mlverify.core.config import dump_yaml_model, load_yaml_model
+from mlverify.core.errors import ValidationFailed
 from mlverify.data.schema import (
     Box,
     Category,
@@ -170,3 +172,12 @@ def test_card_exif_policy_and_manifest_mode_defaults_are_backward_compatible():
         DatasetCard.model_validate(
             {**dumped, "source": {**dumped["source"], "raw_manifest_mode": "md5"}}
         )
+
+
+def test_a_dataset_card_with_schema_version_2_is_refused(tmp_path):
+    path = tmp_path / "dataset.yaml"
+    dump_yaml_model(make_card("det"), path)
+    path.write_bytes(path.read_bytes().replace(b"schema_version: 1", b"schema_version: 2"))
+    assert b"schema_version: 2" in path.read_bytes()
+    with pytest.raises(ValidationFailed, match="^newer_format:"):
+        load_yaml_model(path, DatasetCard)

@@ -6,6 +6,7 @@ import pytest
 
 from helpers import det_samples, make_card, write_images
 from mlverify.artifact import store
+from mlverify.artifact.writer import ArtifactWriter
 from mlverify.core.config import dump_yaml_model
 from mlverify.core.errors import (
     AccessDeniedError,
@@ -531,3 +532,18 @@ def test_standalone_receipt_ids_do_not_collide_within_one_second(monkeypatch):
     prefix, nonce = sample.rsplit("-", 1)
     assert prefix == "submit-beach-test-all-v1-20260920T204713"
     assert len(nonce) == 16 and int(nonce, 16) >= 0
+
+
+def test_a_receipt_with_schema_version_2_is_refused(roots):
+    ds, plan, paths = _seed(roots)
+    with _open(roots) as access:
+        pass
+    rid = access.receipt_id
+    doc = access.receipt.model_dump(mode="json") | {"schema_version": 2}
+    spec = store.load_manifest(roots.data, "access_receipt", rid).spec
+    newer = spec.model_copy(update={"id": "newer-receipt"})
+    with ArtifactWriter.create(newer, data_root=roots.data) as writer:
+        writer.write_json("receipt.json", doc)
+        writer.commit()
+    with pytest.raises(ValidationFailed, match="^newer_format: receipt has schema_version 2"):
+        read_receipt(roots.data, "newer-receipt")

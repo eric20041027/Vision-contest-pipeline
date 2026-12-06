@@ -6,9 +6,10 @@ import re
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from mlverify.core.hashing import sha256_text
+from mlverify.core.records import supported_schema
 
 _SHA = re.compile(r"^[0-9a-f]{64}$")
 
@@ -92,6 +93,11 @@ class SampleChange(_Strict):
     before_row_hash: str | None = None
     after_row_hash: str | None = None
 
+    @field_validator("schema_version")
+    @classmethod
+    def _schema(cls, value: int) -> int:
+        return supported_schema(value)
+
     @model_validator(mode="after")
     def _identity(self) -> SampleChange:
         _hash(self.change_id, "change_id")
@@ -139,6 +145,11 @@ class DatasetDiffSummary(_Strict):
     counts: dict[str, int]
     domain_counts: dict[str, int]
     effect_counts: dict[str, int]
+
+    @field_validator("schema_version")
+    @classmethod
+    def _schema(cls, value: int) -> int:
+        return supported_schema(value)
 
     @model_validator(mode="after")
     def _counts_match(self) -> DatasetDiffSummary:

@@ -14,7 +14,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from mlverify.code.grade import lowest
 from mlverify.code.schema import CODE_RANK, CodeGrade
@@ -22,6 +22,7 @@ from mlverify.core.build import build_string
 from mlverify.core.errors import IntegrityError, PlanMismatchError, ValidationFailed
 from mlverify.core.hashing import md5_file, sha256_file
 from mlverify.core.paths import DatasetPaths, validate_name
+from mlverify.core.records import newer_format
 from mlverify.core.time import stamp, utc_now
 from mlverify.data.access.access import DatasetAccess
 from mlverify.data.access.schema import GRADE_RANK
@@ -95,7 +96,8 @@ def load_staged(paths: DatasetPaths, submission_id: str) -> Staged:
     try:
         return Staged.model_validate_json(path.read_text(encoding="utf-8"))
     except ValueError as e:
-        raise ValidationFailed(f"bad stage.json: {e}", location=str(path)) from e
+        hint = newer_format(e, "stage.json") if isinstance(e, ValidationError) else None
+        raise ValidationFailed(hint or f"bad stage.json: {e}", location=str(path)) from e
 
 
 def _run_on(

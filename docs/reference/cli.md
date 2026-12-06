@@ -4,6 +4,7 @@
 
 - 新手請先讀 [視覺導覽](../guides/MLVERIFY_VISUAL_GUIDE.md)。
 - 每個命令的權威說明是 `uv run mlverify <group> <command> --help`；本文與它不一致時以 `--help` 與程式碼為準。
+- 讀到比自己新的紀錄：mlverify 自己寫的紀錄（台帳列、卡、yaml、manifest 與其他 JSON 文件）有這一版不認得的欄位、不認得的事件，或 `schema_version` 比這一版支援的大時，讀它的命令 FAIL `newer_format:`（`newer_format: <哪一份> has <欄位或事件> that mlverify <版本> does not know; a newer mlverify wrote it (upgrade this one), or it was edited by hand`，同一份裡還有別的問題時結尾加 ` (<n> other problem(s))`）。其他讀不動的紀錄照舊是原本的訊息（`bad ledger row`、`mismatch:` 等）。
 
 ## 下一步 `mlverify next`
 

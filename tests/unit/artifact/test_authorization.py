@@ -524,7 +524,8 @@ def test_something_that_is_not_an_authorization_is_invalid(roots, bench):
     with ArtifactWriter.create(spec, data_root=roots.data) as art:
         art.write_json(FILE, {"hello": "world"})
         art.commit()
-    with pytest.raises(ValidationFailed, match="^invalid: artifact authorization/odd"):
+    # `hello` is a field this mlverify does not know: a newer one may have written it
+    with pytest.raises(ValidationFailed, match="^newer_format: authorization has hello"):
         consume(roots.data, "odd", consumer="artifact", target_kind="features", claims={})
     spec = ArtifactSpec(kind=KIND, id="empty")
     with ArtifactWriter.create(spec, data_root=roots.data) as art:

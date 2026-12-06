@@ -10,11 +10,14 @@ import os
 from pathlib import Path
 from typing import NamedTuple, Protocol
 
+from pydantic import ValidationError
+
 from mlverify.artifact import store
 from mlverify.artifact.schema import ArtifactSpec, InputRef
 from mlverify.artifact.writer import ArtifactWriter
 from mlverify.core.errors import IntegrityError, ValidationFailed
 from mlverify.core.paths import DatasetPaths
+from mlverify.core.records import newer_format
 from mlverify.core.time import utc_now
 from mlverify.data.access.schema import AccessReceipt, AccessRef, Purpose
 from mlverify.data.source_audit import KIND as SOURCE_AUDIT_KIND
@@ -144,5 +147,6 @@ def read_receipt(data_root: Path, artifact_id: str) -> ReceiptFile:
     try:
         receipt = AccessReceipt.model_validate_json(path.read_text(encoding="utf-8"))
     except ValueError as e:
-        raise ValidationFailed(f"bad receipt: {e}", location=str(path)) from e
+        hint = newer_format(e, "receipt") if isinstance(e, ValidationError) else None
+        raise ValidationFailed(hint or f"bad receipt: {e}", location=str(path)) from e
     return ReceiptFile(receipt, entry.sha256)

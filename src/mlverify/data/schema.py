@@ -9,7 +9,9 @@ from __future__ import annotations
 import json
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from mlverify.core.records import supported_schema
 
 LabelSource = Literal["gold", "derived", "pseudo", "none"]
 ExifPolicy = Literal["stored", "oriented"]
@@ -118,6 +120,11 @@ class DatasetCard(_Strict):
     samples_hash: str
     exif_policy: ExifPolicy = "stored"
     schema_version: int = 1
+
+    @field_validator("schema_version")
+    @classmethod
+    def _schema(cls, value: int) -> int:
+        return supported_schema(value)
 
     @model_validator(mode="after")
     def _unique_categories(self) -> DatasetCard:

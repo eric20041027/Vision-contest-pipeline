@@ -18,6 +18,7 @@ from pydantic import TypeAdapter, ValidationError
 from mlverify.core.atomic import append_whole_line
 from mlverify.core.errors import ValidationFailed
 from mlverify.core.paths import DatasetPaths
+from mlverify.core.records import newer_format
 from mlverify.core.time import stamp
 from mlverify.measure.schema import Anchor
 
@@ -37,7 +38,7 @@ def load_anchors(paths: DatasetPaths) -> dict[str, Anchor]:
     except ValidationError as e:
         # A truncated or otherwise corrupt file (what a non-atomic write used to be able to
         # leave) must not escape as a bare pydantic error (blanket G / I2).
-        raise ValidationFailed(str(e), location=str(path)) from e
+        raise ValidationFailed(newer_format(e, path.name) or str(e), location=str(path)) from e
 
 
 def set_anchor(paths: DatasetPaths, key: str, anchor: Anchor, *, replace: bool = False) -> None:

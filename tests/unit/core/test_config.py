@@ -1,7 +1,7 @@
 import errno
 
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from helpers import STAMP
 from mlverify.core import atomic
@@ -31,6 +31,20 @@ def test_yaml_invalid_reports_path(tmp_path):
     with pytest.raises(ValidationFailed) as ei:
         load_yaml_model(p, M)
     assert str(p) in str(ei.value)
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+
+
+def test_a_yaml_with_an_unknown_key_is_newer_format(tmp_path):
+    p = tmp_path / "card.yaml"
+    p.write_bytes(b"name: ok\nretention_days: 30\n")
+    with pytest.raises(ValidationFailed, match=r"^newer_format: card\.yaml .*retention_days") as ei:
+        load_yaml_model(p, Strict)
+    assert ei.value.location == str(p)
 
 
 def test_yaml_non_mapping_rejected(tmp_path):

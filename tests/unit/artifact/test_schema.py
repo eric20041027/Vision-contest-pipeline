@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from pydantic import ValidationError
 
@@ -10,6 +12,9 @@ from mlverify.artifact.schema import (
     SupersessionRow,
     check_file_name,
 )
+from mlverify.artifact.store import load_manifest
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.paths import artifact_dir
 
 SHA = "a" * 64
 STAMP = "2026-09-11T00:00:00.000Z"
@@ -165,3 +170,12 @@ def test_supersession_row_round_trip():
         reason="seed mismatch",
     )
     assert SupersessionRow.model_validate_json(row.model_dump_json()) == row
+
+
+def test_a_manifest_with_schema_version_2_is_newer_format(tmp_path):
+    d = artifact_dir(tmp_path, "receipt", "six-slot-v2-s42")
+    d.mkdir(parents=True)
+    doc = _manifest().model_dump(mode="json") | {"schema_version": 2}
+    (d / "manifest.json").write_bytes(json.dumps(doc).encode("utf-8"))
+    with pytest.raises(ValidationFailed, match=r"^newer_format: manifest has schema_version 2"):
+        load_manifest(tmp_path, "receipt", "six-slot-v2-s42")

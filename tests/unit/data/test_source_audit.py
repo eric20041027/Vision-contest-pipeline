@@ -260,3 +260,13 @@ def test_models_validate_their_hashes():
         IndexRow(sample_id="a", offset=0, length=1, sha256="nope")
     row = IndexRow(sample_id="a", offset=0, length=1, sha256="a" * 64)
     assert json.loads(row.model_dump_json())["length"] == 1
+
+
+def test_a_source_audit_with_schema_version_2_is_refused(roots):
+    ds, plan, paths = _seed(roots)
+    res = write_source_audit(paths, ds.card, data_root=roots.data)
+    d = artifact_dir(roots.data, KIND, res.artifact_id)
+    doc = json.loads((d / AUDIT_FILE).read_bytes()) | {"schema_version": 2}
+    _forge(d, AUDIT_FILE, json.dumps(doc).encode("utf-8"))
+    with pytest.raises(IntegrityError, match="^newer_format:"):
+        load_source_audit(paths, ds.card, data_root=roots.data)

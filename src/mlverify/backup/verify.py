@@ -27,6 +27,7 @@ from mlverify.core.errors import PlatformError, ValidationFailed
 from mlverify.core.hashing import sha256_file, sha256_prefix
 from mlverify.core.paths import DatasetPaths, resolve_stored_path
 from mlverify.core.proc import Runner
+from mlverify.core.records import newer_format
 from mlverify.core.time import parse_stamp, stamp
 from mlverify.data.evidence_ref import EvidenceRef
 from mlverify.data.schema import DatasetCard
@@ -92,7 +93,8 @@ def _load_json_model(path: Path, model_cls: type[_ModelT]) -> _ModelT:
     try:
         return model_cls.model_validate_json(path.read_text(encoding="utf-8"))
     except (ValidationError, ValueError) as e:
-        raise ValidationFailed(f"bad {path.name}: {e}", location=str(path)) from e
+        hint = newer_format(e, path.name) if isinstance(e, ValidationError) else None
+        raise ValidationFailed(hint or f"bad {path.name}: {e}", location=str(path)) from e
 
 
 # --- layer 1: copies -------------------------------------------------------------------------

@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 
@@ -62,6 +63,22 @@ def test_ledger_append_only_and_dedup(tmp_path):
         read_rows(path, Reading)
     append_row(tmp_path / "other.jsonl", _reading("c"))
     assert len(read_rows(tmp_path / "other.jsonl", Reading)) == 1
+
+
+def test_a_row_with_an_unknown_field_is_newer_format(tmp_path):
+    path = tmp_path / "readings.jsonl"
+    row = _reading("a").model_dump(mode="json") | {"duration_s": 1.5}
+    path.write_bytes((json.dumps(row) + "\n").encode("utf-8"))
+    with pytest.raises(ValidationFailed, match=r"^newer_format: .*duration_s"):
+        read_rows(path, Reading)
+
+
+def test_a_truncated_row_is_still_a_bad_ledger_row(tmp_path):
+    path = tmp_path / "readings.jsonl"
+    whole = _reading("a").model_dump_json()
+    path.write_bytes((whole[: len(whole) // 2] + "\n").encode("utf-8"))
+    with pytest.raises(ValidationFailed, match="^bad ledger row"):
+        read_rows(path, Reading)
 
 
 def test_ledger_refuses_a_non_finite_value(tmp_path):

@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import sys
 
 import pytest
@@ -85,7 +86,7 @@ def test_import_validate_split_lineage_flow(roots, tmp_path):
     r = _import_tiny(roots, tmp_path)
     assert r.exit_code == 0, r.output
     v = _last_verdict(r.output)
-    assert v.startswith("VERDICT cmd=import status=OK") and "samples=60" in v
+    assert v.startswith("VERDICT cmd=data.import status=OK") and "samples=60" in v
     assert "source_audit=src-tiny-" in v and "source_audit_state=created" in v
 
     r = runner.invoke(app, ["data", "validate", "--name", "tiny"])
@@ -123,14 +124,14 @@ def test_json_mode_puts_result_on_stdout(roots, tmp_path):
     assert r.exit_code == 0
     json_line = next(line for line in r.stdout.splitlines() if line.startswith("{"))
     doc = json.loads(json_line)
-    assert doc["cmd"] == "validate" and doc["status"] == "OK"
+    assert doc["cmd"] == "data.validate" and doc["status"] == "OK"
     assert doc["fields"]["samples"] == 60 and doc["result"]["card"]["task"] == "det"
     assert (
         doc["fields"]["source_audit"].startswith("src-tiny-")
         and doc["result"]["source_audit"] == doc["fields"]["source_audit"]
     )
     assert "VERDICT" not in r.stdout
-    assert "VERDICT cmd=validate status=OK" in r.stderr
+    assert "VERDICT cmd=data.validate status=OK" in r.stderr
 
 
 def test_custom_subsets_and_failures(roots, tmp_path):
@@ -659,12 +660,12 @@ def test_audit_cli(roots, tmp_path):
     assert r.exit_code == 0, r.output
     # det_samples boxes are randint(1, 4) px wide/tall; the spec default min_box_px=2.0
     # legitimately flags the w=1 / h=1 ones as "tiny", so coords (and the overall run) WARN.
-    assert "VERDICT cmd=audit.coords status=WARN" in r.output
+    assert "VERDICT cmd=data.audit.coords status=WARN" in r.output
     assert "suspicious=" in r.output and "out_of_bounds=0" in r.output
-    assert "VERDICT cmd=audit.dedup status=OK" in r.output
-    assert "VERDICT cmd=audit.provenance status=OK" in r.output
+    assert "VERDICT cmd=data.audit.dedup status=OK" in r.output
+    assert "VERDICT cmd=data.audit.provenance status=OK" in r.output
     v = _last_verdict(r.output)
-    assert v.startswith("VERDICT cmd=audit status=WARN") and "dedup=OK" in v
+    assert v.startswith("VERDICT cmd=data.audit status=WARN") and "dedup=OK" in v
     assert "skipped=" not in v  # every check applies here, so the field is left out entirely
     assert (roots.data / "datasets" / "tiny" / "cache" / "audit" / "summary.json").is_file()
     r = runner.invoke(app, ["data", "audit", "--name", "tiny", "--against", "missing"])
@@ -675,11 +676,12 @@ def test_audit_cli(roots, tmp_path):
     doc = json.loads(next(line for line in r.stdout.splitlines() if line.startswith("{")))
     assert doc["result"]["checks"]["dedup"]["status"] == "OK"
     assert doc["result"]["skipped"] == []
-    assert "VERDICT cmd=audit.coords" in r.stderr and "VERDICT cmd=audit status=WARN" in r.stderr
+    assert "VERDICT cmd=data.audit.coords" in r.stderr
+    assert "VERDICT cmd=data.audit status=WARN" in r.stderr
     assert "VERDICT" not in r.stdout
 
     r = runner.invoke(app, ["data", "audit", "--name", "tiny", "--min-box-px", "100"])
-    assert r.exit_code == 0 and "VERDICT cmd=audit.coords status=WARN" in r.output
+    assert r.exit_code == 0 and "VERDICT cmd=data.audit.coords status=WARN" in r.output
     assert "suspicious=" in r.output
 
 
@@ -945,3 +947,75 @@ def test_renamed_env_is_a_fail_verdict(monkeypatch, tmp_path):
     assert r.exit_code == 1
     verdict = _last_verdict(r.output)
     assert "status=FAIL" in verdict and "renamed:" in verdict
+
+
+_MISSING_DATASET_ARGS = {
+    "import": [
+        "--importer", "coco", "--src", "nowhere", "--license", "x", "--url", "x",
+        "--downloaded-at", "2026-01-01",
+    ],
+    "validate": [],
+    "diff": ["--from", "nosuch", "--to", "nosuch2"],
+    "split": ["--plan-id", "p"],
+    "lineage": ["--plan", "p", "--trained-on", "train"],
+    "export": ["--plan", "p", "--subset", "train", "--format", "coco", "--out", "out"],
+    "labels": [
+        "--plan", "p", "--subset", "train", "--file", "x.csv", "--id-field", "sample_id",
+        "--id", "l1",
+    ],
+    "audit": [],
+    "materialize": ["--mode", "npy"],
+}  # fmt: skip
+
+
+def _fail_data(roots, command, tmp_path, name_option="--name"):
+    extra = _MISSING_DATASET_ARGS[command]
+    args = ["data", command, *extra]
+    if command not in ("diff",):
+        args += [name_option, "nosuch"]
+    if command == "import":
+        args[args.index("nowhere")] = str(tmp_path / "nowhere")
+    if command == "export":
+        args[args.index("out")] = str(tmp_path / "out")
+    return runner.invoke(app, args)
+
+
+@pytest.mark.parametrize("command", list(_MISSING_DATASET_ARGS))
+def test_data_commands_are_named_data_dot(roots, tmp_path, command):
+    r = _fail_data(roots, command, tmp_path)
+
+    # `data lineage` on a missing dataset ends in ABORT (PlanMismatchError); the name is the point.
+    assert re.search(rf"VERDICT cmd=data\.{command} status=(FAIL|ABORT) ", r.output), r.output
+
+
+@pytest.mark.parametrize(
+    "command", ["import", "validate", "split", "lineage", "export", "audit", "materialize"]
+)
+def test_a_failed_data_command_names_its_dataset(roots, tmp_path, command):
+    r = _fail_data(roots, command, tmp_path)
+
+    verdict = _last_verdict(r.output)
+    assert "dataset=nosuch" in verdict and "name=" not in verdict, verdict
+
+
+def test_data_accepts_dataset_as_an_alias(roots, tmp_path):
+    by_dataset = _fail_data(roots, "validate", tmp_path, "--dataset")
+    by_name = _fail_data(roots, "validate", tmp_path, "--name")
+
+    assert _last_verdict(by_dataset.output) == _last_verdict(by_name.output)
+    assert "dataset=nosuch" in _last_verdict(by_dataset.output)
+
+
+def test_data_audit_lines_are_data_audit_dot(roots, tmp_path):
+    assert _import_tiny(roots, tmp_path, with_images=True).exit_code == 0
+
+    r = runner.invoke(app, ["data", "audit", "--name", "tiny"])
+
+    assert "cmd=data.audit.dedup" in r.output
+    assert _last_verdict(r.output).startswith("VERDICT cmd=data.audit status=")
+
+
+def test_reason_is_the_third_field_of_a_failure(roots, tmp_path):
+    r = _fail_data(roots, "validate", tmp_path)
+
+    assert _last_verdict(r.output).startswith("VERDICT cmd=data.validate status=FAIL reason=")

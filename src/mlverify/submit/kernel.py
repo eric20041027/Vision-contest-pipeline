@@ -177,18 +177,19 @@ def code_grades(data_root: Path, runs: Iterable[str], memo: IntactMemo) -> dict[
 
 def check_notebook_code(data_root: Path, snapshot_id: str) -> None:
     """``--code``: the snapshot exists (``not_found:`` / ``partial:``) and holds (``mismatch:``).
-    The failure names the snapshot in ``code=``, not in ``id=`` -- that is the submission's."""
+    The failure names the snapshot in ``code_snapshot=``, not in ``id=`` -- that is the
+    submission's."""
     try:
         check = check_snapshot(data_root, snapshot_id)
     except (ValidationFailed, IntegrityError) as e:
-        raise type(e)(f"{e.args[0]} (--code)", fields={"code": snapshot_id}) from e
+        raise type(e)(f"{e.args[0]} (--code)", fields={"code_snapshot": snapshot_id}) from e
     if not check.ok:
         named = ", ".join([*check.mismatch, *check.missing][:SHOWN_PATHS])
         raise IntegrityError(
             f"mismatch: {SNAPSHOT_KIND}/{snapshot_id} does not hold (mismatch="
             f"{len(check.mismatch)} missing={len(check.missing)}: {named}); move the directory "
             "aside and snapshot again",
-            fields={"code": snapshot_id},
+            fields={"code_snapshot": snapshot_id},
         )
 
 

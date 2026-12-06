@@ -282,13 +282,13 @@ def test_a_kernel_snapshot_must_exist_and_hold(pair):
     _kernel(pair)
     with pytest.raises(ValidationFailed, match="^not_found:") as ei:
         stage(_kernel_spec(pair, "K1", code=GHOST))
-    assert ei.value.fields == {"code": GHOST}
+    assert ei.value.fields == {"code_snapshot": GHOST}
 
     snap = code_snapshot(pair)
     (artifact_dir(pair.roots.data, KIND, snap) / "files" / "a.py").write_bytes(b"A = 2\n")
     with pytest.raises(IntegrityError, match="^mismatch:") as ei:
         stage(_kernel_spec(pair, "K1", code=snap))
-    assert ei.value.fields == {"code": snap}
+    assert ei.value.fields == {"code_snapshot": snap}
 
     assert not pair.test_paths.submission_dir("K1").exists()
     assert not pair.test_paths.submissions_log.exists()
@@ -302,7 +302,7 @@ def test_a_kernel_candidate_needs_code_when_the_profile_wants_a_code_snapshot(pa
         stage(_kernel_spec(pair, "K1"))
 
     assert str(ei.value).startswith("code_required: a kernel candidate needs --code")
-    assert ei.value.fields == {"code": "none"}
+    assert ei.value.fields == {"code_snapshot": "none"}
     assert not pair.test_paths.submission_dir("K1").exists()
 
     snap = code_snapshot(pair)

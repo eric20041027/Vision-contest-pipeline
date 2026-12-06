@@ -269,7 +269,7 @@ def test_cli_labels(roots, tmp_path):
     ok = runner.invoke(app, [*base, "--file", str(f), "--id", "pseudo-v1"])
     assert ok.exit_code == 0, ok.output
     v = _verdict(ok.output)
-    assert v.startswith("VERDICT cmd=labels status=OK")
+    assert v.startswith("VERDICT cmd=data.labels status=OK")
     for part in (f"rows={len(train) + 1}", f"matched={len(train)}", "external=1"):
         assert part in v
     assert "reused=false" in v and "subsets=train" in v and "id=pseudo-v1" in v
@@ -320,7 +320,7 @@ def test_cli_a_file_where_no_row_matches_warns_but_is_kept(roots, tmp_path):
     for reused in ("false", "true"):
         r = runner.invoke(app, [*LABELS, "--file", str(f), "--id", "ext-v1"])
         v = _verdict(r.output)
-        assert r.exit_code == 0 and v.startswith("VERDICT cmd=labels status=WARN")
+        assert r.exit_code == 0 and v.startswith("VERDICT cmd=data.labels status=WARN")
         assert "matched=0" in v and "external=2" in v and f"reused={reused}" in v
         assert "no row matched a dataset sample" in r.output
     assert (artifact_dir(roots.data, "label_set", "ext-v1") / "manifest.json").is_file()

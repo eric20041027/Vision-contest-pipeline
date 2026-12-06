@@ -215,6 +215,17 @@ VERDICT 的值：
 - 兩個內容逐位元相同的程式碼 root 不再誤報 `code_outside:`。
 - 無法解析資料根目錄時（例如 `renamed:`），stderr 不再先印一整段 traceback；VERDICT 照樣印出原因。
 
+命令列輸出：
+
+- `data` 群組的 VERDICT 與其他群組一樣用 `<群組>.<命令>`：`data.import`、`data.validate`、`data.diff`、`data.split`、
+  `data.lineage`、`data.export`、`data.labels`、`data.audit`、`data.materialize`；`data audit` 每個檢查的行是
+  `data.audit.<檢查名>`（以前是 `audit.<檢查名>`）。
+- `data` 群組的 VERDICT 以 `dataset=` 說資料集（以前是 `name=`），失敗時也帶；選項 `--name` 不變，另收 `--dataset`
+  當同義字。
+- `submit stage --code` 的失敗與 `code_required:`（kernel 沒給 `--code`）把快照 id 放在 `code_snapshot=`（以前是
+  `code=`）；`code=` 只放程式碼等級。
+- `docs/reference/cli.md` 新增「VERDICT 的文法」一節，寫下 VERDICT 行與 `--json` 的承諾。
+
 匯入：
 
 - `--plugin` 的模組 Python 找不到時，再到下命令的資料夾找一次（加在 `sys.path` 最後，不會蓋過已安裝的模組；

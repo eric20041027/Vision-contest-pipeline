@@ -24,7 +24,7 @@ DataRootOpt = Annotated[
 ConfigsRootOpt = Annotated[
     Path | None, typer.Option("--configs-root", help="override MLVERIFY_CONFIGS_ROOT")
 ]
-NameOpt = Annotated[str, typer.Option("--name", help="dataset name")]
+NameOpt = Annotated[str, typer.Option("--name", "--dataset", help="dataset name")]
 
 
 def parse_opts(opts: list[str] | None, option: str = "--opt") -> dict[str, str]:

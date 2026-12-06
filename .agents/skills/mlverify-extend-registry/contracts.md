@@ -31,7 +31,7 @@
 - `CheckResult(status: Status, fields: dict[str, FieldValue], human: list[str])`；`Status` 是 `"OK" | "WARN" | "FAIL" | "ABORT"`（`mlverify.core.log`），`FieldValue = str | int | float | bool`。
 - `AuditContext`：`dataset`、`paths`、`opts: AuditOptions`、`against`、`against_paths`、`out_dir`（= `cache/audit/`）。輸出檔用 `write_jsonl(ctx.out_dir / "<名>.jsonl", rows)`。
 - 加門檻選項三步：`AuditOptions`（`audit/base.py`，pydantic、`extra="forbid"`）加欄位含預設；`cli.py` 的 `audit_cmd` 加 `typer.Option("--<名>")` 參數並傳進 `AuditOptions(...)`；測試用 `AuditOptions(<名>=...)` 直接建。
-- 框架（`run_audit`）替你做：依登記順序跑 `applies` 為真的檢查、算最差狀態、寫 `summary.json`；CLI 每項印一行 `VERDICT cmd=audit.<名> status=... <fields>`，並在最後一行加 `<名>=<狀態>` 欄位（既有 CLI 測試以字面值斷言這些，登記新檢查要一併更新）。
+- 框架（`run_audit`）替你做：依登記順序跑 `applies` 為真的檢查、算最差狀態、寫 `summary.json`；CLI 每項印一行 `VERDICT cmd=data.audit.<名> status=... <fields>`，並在最後一行加 `<名>=<狀態>` 欄位（既有 CLI 測試以字面值斷言這些，登記新檢查要一併更新）。
 - 登記：`audit/__init__.py` `register_check(XCheck())`（順序 = 執行順序）。測試：`tests/unit/data/audit/test_checks.py`（`_dataset(roots, name, specs)` helper）。
 
 ## 切分策略 `src/mlverify/data/split.py`

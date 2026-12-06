@@ -67,11 +67,11 @@ def test_data_diff_human_and_json_report_the_same_summary(roots):
     assert "from=cli-old" in human.output
     assert "to=cli-new" in human.output
     assert "modified=1" in human.output
-    assert "VERDICT cmd=diff status=OK" in human.output
+    assert "VERDICT cmd=data.diff status=OK" in human.output
     doc = json.loads(machine.stdout)
     assert doc["result"]["summary"]["total_changes"] == 1
     assert doc["fields"]["modified"] == 1
-    assert "VERDICT cmd=diff status=OK" in machine.stderr
+    assert "VERDICT cmd=data.diff status=OK" in machine.stderr
 
 
 def test_data_diff_failure_verdict_keeps_both_dataset_identities(roots):
@@ -94,7 +94,7 @@ def test_data_diff_failure_verdict_keeps_both_dataset_identities(roots):
     )
 
     assert result.exit_code == 1
-    assert "VERDICT cmd=diff status=FAIL" in result.output
+    assert "VERDICT cmd=data.diff status=FAIL" in result.output
     assert "from=missing-a" in result.output
     assert "to=missing-b" in result.output
     assert "id=missing-diff" in result.output

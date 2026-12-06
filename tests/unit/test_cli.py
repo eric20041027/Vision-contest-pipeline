@@ -1,6 +1,5 @@
 import io
 import json
-import re
 import sys
 
 import pytest
@@ -980,12 +979,18 @@ def _fail_data(roots, command, tmp_path, name_option="--name"):
     return runner.invoke(app, args)
 
 
+# `data lineage` on a missing dataset ends in ABORT (PlanMismatchError); the rest FAIL.
+_MISSING_DATASET_STATUS = {command: "FAIL" for command in _MISSING_DATASET_ARGS} | {
+    "lineage": "ABORT"
+}
+
+
 @pytest.mark.parametrize("command", list(_MISSING_DATASET_ARGS))
 def test_data_commands_are_named_data_dot(roots, tmp_path, command):
     r = _fail_data(roots, command, tmp_path)
 
-    # `data lineage` on a missing dataset ends in ABORT (PlanMismatchError); the name is the point.
-    assert re.search(rf"VERDICT cmd=data\.{command} status=(FAIL|ABORT) ", r.output), r.output
+    status = _MISSING_DATASET_STATUS[command]
+    assert f"VERDICT cmd=data.{command} status={status}" in r.output, r.output
 
 
 @pytest.mark.parametrize(

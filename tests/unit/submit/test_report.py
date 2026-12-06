@@ -80,7 +80,7 @@ def test_status_view(pair):
     assert st.quota.used == 2 and st.quota.per_day == 5
     assert st.deadline_in_hours > 24 and st.locked is None
     assert st.current == "S2" and st.unscored == ["S2"]
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     led.append(
         LedgerRow(
             event="foreign",
@@ -226,7 +226,7 @@ def test_report_scores_each_upload(pair):
 
 def test_report_when_a_foreign_upload_comes_first(pair):
     _seed(pair, _profile())
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     s1_at = led.uploads("S1")[0].at
     earlier = stamp(parse_stamp(str(s1_at)) - timedelta(minutes=5))
     led.append(
@@ -246,7 +246,7 @@ def test_report_when_a_foreign_upload_comes_first(pair):
 
 def test_status_and_report_do_not_count_our_own_upload_as_foreign(pair):
     _seed(pair, _profile())
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     s1 = led.uploads("S1")[0]
     led.append(LedgerRow(event="foreign", ts=s1.ts, platform_ref="k7", file_name="x.csv", at=s1.at))
     led.append(
@@ -311,7 +311,7 @@ def test_status_counts_an_errored_newest_upload_as_errored_not_unscored(pair):
     """spec 2026-10-09 §4.3: S2's only upload errored -> errored, not unscored; sent again and
     not scored yet -> unscored; scored after that -> neither."""
     _seed(pair, _profile())
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     first = led.uploads("S2")[0].at
     led.append(_errored_row("S2", _later(first, 0.05)))
     st = status(TEST, **_kw(pair))
@@ -328,7 +328,7 @@ def test_report_marks_the_upload_whose_outcome_is_errored(pair):
     """spec 2026-10-09 §4.4: the errored upload has no public or private, and the next upload
     gets no delta, as after an upload not scored yet; every other row says errored=False."""
     _seed(pair, _profile())
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     s2_at = led.uploads("S2")[0].at
     led.append(_errored_row("S2", _later(s2_at, 0.05)))
     led.append(_upload_row("S1", _later(s2_at, 30), led))
@@ -346,7 +346,7 @@ def test_an_errored_row_newer_than_the_score_of_the_same_upload_wins(pair):
     so a score the platform later withdrew is not shown, and the best board passes it over."""
     _seed(pair, _profile(board_rule="best"))
     assert status(TEST, **_kw(pair)).current == "S1"
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     led.append(_errored_row("S1", _later(led.uploads("S1")[0].at, 0.05)))
     row = next(r for r in report(TEST, **_kw(pair)) if r.submission_id == "S1")
     assert (row.errored, row.public) == (True, None)
@@ -373,7 +373,7 @@ def test_status_survives_a_missing_stage_json(pair):
 def test_status_carries_the_selection_state(pair):
     _seed(pair, _profile(board_rule="best", deadline=stamp(utc_now() + timedelta(hours=10))))
     assert status(TEST, **_kw(pair)).selection.words == "missing"
-    SubmissionLedger(pair.test_paths.submissions_log).append(selected_row(["S1"]))
+    SubmissionLedger(pair.test_paths.configs_submissions_log).append(selected_row(["S1"]))
     st = status(TEST, **_kw(pair))
     assert st.selection.words == "ok" and st.selection.chosen == ["S1"]
 
@@ -382,7 +382,7 @@ def test_status_selection_is_none_on_a_last_board(pair):
     _seed(pair, _profile(deadline=stamp(utc_now() + timedelta(hours=10))))
     st = status(TEST, **_kw(pair))
     assert st.selection.words == "none" and st.selection.chosen is None  # C1: nothing to tick
-    SubmissionLedger(pair.test_paths.submissions_log).append(selected_row(["S1"]))
+    SubmissionLedger(pair.test_paths.configs_submissions_log).append(selected_row(["S1"]))
     st = status(TEST, **_kw(pair))
     assert st.selection.words == "none" and st.selection.chosen == ["S1"]
 
@@ -392,7 +392,7 @@ def test_report_marks_every_upload_of_a_selected_id_and_foreign_too(pair):
     assert not any(r.selected for r in report(TEST, **_kw(pair)))
     later = utc_now().strftime("%Y-%m-%d %H:%M:%S")
     record(TEST, "S1", later, tz="utc", **_kw(pair))
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     led.append(foreign_row("f1", stamp(utc_now() + timedelta(minutes=5))))
     led.append(selected_row(["S1", "foreign:f1"]))
     rows = report(TEST, **_kw(pair))
@@ -405,7 +405,7 @@ def test_report_marks_every_upload_of_a_selected_id_and_foreign_too(pair):
 
 def test_status_says_unticked_and_carries_resolved(pair):
     _seed(pair, _profile(board_rule="best"))
-    SubmissionLedger(pair.test_paths.submissions_log).append(selected_row([]))
+    SubmissionLedger(pair.test_paths.configs_submissions_log).append(selected_row([]))
     st = status(TEST, **_kw(pair))
     assert st.selection.words == "unticked" and st.selection.resolved == []
     assert st.selection.chosen == [] and not st.selection.warns
@@ -413,7 +413,7 @@ def test_status_says_unticked_and_carries_resolved(pair):
 
 def test_report_marks_by_entry(pair):
     _seed(pair, _profile())
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     first_at = led.uploads("S1")[0].at
     # a second shot of S1 that carries its platform ref, and a foreign row for ref k9 that the
     # platform score of S1's first shot ties to S1 (so k9 is S1's first shot, not a teammate's)

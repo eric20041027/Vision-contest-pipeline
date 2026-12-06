@@ -121,7 +121,7 @@ def test_record_then_score(pair):
         score(TEST, "S9", public=0.1, **_kw(pair))
     with pytest.raises(ValidationFailed, match="--public or --private"):
         score(TEST, "S1", **_kw(pair))
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     assert [r.event for r in led.rows] == ["staged", "staged", "uploaded", "uploaded", "scored"]
 
 
@@ -130,7 +130,7 @@ def test_record_refuses_a_ref_it_could_never_match(pair, ref):
     _staged(pair, _profile())
     with pytest.raises(ValidationFailed, match="^invalid: --platform-ref"):
         record(TEST, "S1", _now_text(), tz="utc", platform_ref=ref, **_kw(pair))
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     assert not [r for r in led.rows if r.event == "uploaded"]
 
 
@@ -161,7 +161,7 @@ def test_record_refuses_changed_artifact(pair):
     art.write_bytes(art.read_bytes() + b"x")
     with pytest.raises(IntegrityError, match="artifact sha256"):
         record(TEST, "S1", _now_text(), tz="utc", **_kw(pair))
-    assert [r.event for r in SubmissionLedger(pair.test_paths.submissions_log).rows] == [
+    assert [r.event for r in SubmissionLedger(pair.test_paths.configs_submissions_log).rows] == [
         "staged",
         "staged",
     ]
@@ -179,7 +179,7 @@ def test_upload_kaggle_with_quota(pair):
     with pytest.raises(ValidationFailed, match="quota_exhausted") as ei:
         upload(TEST, "S2", runner=FakeRunner([EMPTY]), **_kw(pair))
     assert ei.value.fields["quota"] == "1/1"
-    text = pair.test_paths.submissions_log.read_text(encoding="utf-8")
+    text = pair.test_paths.configs_submissions_log.read_text(encoding="utf-8")
     assert SECRET not in text and text.count("uploaded") == 1
 
 
@@ -204,7 +204,7 @@ def test_upload_failures_write_no_row(pair, no_wait):
     out = upload(TEST, "S1", runner=runner, **_kw(pair))
     assert not out.row.confirmed and out.row.platform_ref is None
     assert out.result.readback == "not_listed"
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     assert [r.event for r in led.rows] == ["staged", "staged", "uploaded"]
 
 
@@ -214,7 +214,7 @@ def test_a_read_back_ref_is_written_into_the_uploaded_row(pair, no_wait):
     runner = FakeRunner([EMPTY, (0, "queued", ""), _listing(listed)])
     out = upload(TEST, "S1", message="x", runner=runner, **_kw(pair))
     assert out.row.confirmed and out.row.platform_ref == "777"
-    row = SubmissionLedger(pair.test_paths.submissions_log).of("uploaded")[0]
+    row = SubmissionLedger(pair.test_paths.configs_submissions_log).of("uploaded")[0]
     assert row.confirmed and row.platform_ref == "777"  # sync's first rule matches it by ref
 
 
@@ -247,7 +247,7 @@ def test_upload_checks_profile_and_guards_before_artifact_hash(pair, first):
         _profile() if first == "manual_platform" else _profile(platform="kaggle", competition="c1")
     )
     _staged(pair, profile)
-    ledger = SubmissionLedger(pair.test_paths.submissions_log)
+    ledger = SubmissionLedger(pair.test_paths.configs_submissions_log)
     if first == "locked":
         ledger.append(LedgerRow(event="lock", ts=stamp(), reason="freeze"))
     if first in {"locked", "past_deadline"}:
@@ -255,12 +255,12 @@ def test_upload_checks_profile_and_guards_before_artifact_hash(pair, first):
         dump_yaml_model(profile, pair.test_paths.submit_yaml)
     artifact = pair.test_paths.submission_dir("S1") / "submission.csv"
     artifact.write_bytes(artifact.read_bytes() + b"tampered")
-    before = pair.test_paths.submissions_log.read_bytes()
+    before = pair.test_paths.configs_submissions_log.read_bytes()
     runner = FakeRunner([])
     with pytest.raises(ValidationFailed, match=first):
         upload(TEST, "S1", runner=runner, **_kw(pair))
     assert runner.calls == []
-    assert pair.test_paths.submissions_log.read_bytes() == before
+    assert pair.test_paths.configs_submissions_log.read_bytes() == before
 
 
 def test_the_platforms_list_is_read_into_the_ledger_before_the_quota(pair):
@@ -274,20 +274,20 @@ def test_the_platforms_list_is_read_into_the_ledger_before_the_quota(pair):
     assert ei.value.fields["quota"] == "1/1"
     assert (ei.value.fields["sync"], ei.value.fields["bound"]) == ("ok", 0)
     assert len(runner.calls) == 1 and runner.calls[0][1:3] == ["competitions", "submissions"]
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     assert [(r.event, r.platform_ref) for r in led.rows[2:]] == [("foreign", "7")]
 
 
 def test_an_unreadable_list_stops_the_upload(pair):
     _staged(pair, _profile(platform="kaggle", competition="c1", board_rule="best"))
     runner = FakeRunner([(1, "", f"401 key={SECRET}")])
-    before = pair.test_paths.submissions_log.read_bytes()
+    before = pair.test_paths.configs_submissions_log.read_bytes()
     with pytest.raises(ValidationFailed, match=r"sync_failed: kaggle CLI failed \(exit 1\)") as ei:
         upload(TEST, "S1", runner=runner, **_kw(pair))
     assert SECRET not in str(ei.value) and len(runner.calls) == 1
     assert "sync" not in ei.value.fields  # it never ran: nothing to report
     assert ei.value.fields == {"cli_warnings": 0}  # spec 2026-11-01 §4.2: the count, no lines
-    assert pair.test_paths.submissions_log.read_bytes() == before
+    assert pair.test_paths.configs_submissions_log.read_bytes() == before
 
 
 def test_no_sync_skips_the_list_and_says_so(pair):
@@ -310,7 +310,7 @@ def test_an_upload_found_on_the_platform_is_bound_and_blocks_a_second_upload(pai
     # the FAIL says what the pre-sync wrote: its binding stays in the ledger (final review M1)
     assert ei.value.fields == {"uploads": 1, "sync": "ok", "bound": 1, "cli_warnings": 0}
     assert len(runner.calls) == 1
-    [bound] = SubmissionLedger(pair.test_paths.submissions_log).of("uploaded")
+    [bound] = SubmissionLedger(pair.test_paths.configs_submissions_log).of("uploaded")
     assert (bound.source, bound.platform_ref) == ("platform", "9")
 
 
@@ -333,7 +333,7 @@ def test_the_pre_upload_sync_writes_an_errored_row_too(pair):
     }
     out = upload(TEST, "S2", runner=FakeRunner([_listing(failed), ok]), **_kw(pair))
     assert (out.sync, out.bound, out.row.submission_id) == ("ok", 0, "S2")
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     [row] = led.of("errored")
     assert (row.submission_id, row.platform_ref, row.source) == ("S1", "41", "platform")
     assert led.of("scored") == []
@@ -354,7 +354,7 @@ def test_force_uploads_again_and_keeps_the_reason(pair):
     assert ei.value.fields == {}  # refused before the pre-sync
     out = upload(TEST, "S1", force="scorer was down", runner=FakeRunner([EMPTY, ok]), **_kw(pair))
     assert out.row.reason == "scorer was down"
-    rows = SubmissionLedger(pair.test_paths.submissions_log).uploads("S1")
+    rows = SubmissionLedger(pair.test_paths.configs_submissions_log).uploads("S1")
     assert [r.reason for r in rows] == [None, "scorer was down"]
 
 
@@ -388,7 +388,7 @@ def test_after_final_the_chosen_id_goes_up_again_only_with_force(pair):
     assert str(ei.value).endswith('; pass --force "<reason>" to send it again')
     out = upload(TEST, "S1", force="final re-send", runner=FakeRunner([EMPTY, ok]), **_kw(pair))
     assert (out.row.submission_id, out.row.reason) == ("S1", "final re-send")
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     assert [row.reason for row in led.uploads("S1")] == [None, "final re-send"]
     assert led.lock_state().reason == "final" and led.last_uploaded().submission_id == "S1"
 
@@ -400,7 +400,7 @@ def test_record_of_an_id_already_uploaded_warns_and_still_records(pair):
     again = record(TEST, "S1", _now_text(), tz="utc", **_kw(pair))
     assert again.prior_uploads == 1
     assert again.warnings[0].startswith("already_uploaded: S1 was uploaded 1 time(s), last at ")
-    assert len(SubmissionLedger(pair.test_paths.submissions_log).uploads("S1")) == 2
+    assert len(SubmissionLedger(pair.test_paths.configs_submissions_log).uploads("S1")) == 2
 
 
 def test_record_and_score_write_the_shared_ledger(pair):
@@ -409,7 +409,7 @@ def test_record_and_score_write_the_shared_ledger(pair):
     score(TEST, "S1", public=0.5, **_kw(pair))
     rows = SubmissionLedger(shared_ledger(pair.test_paths)).rows
     assert [r.event for r in rows] == ["staged", "staged", "uploaded", "scored"]
-    assert not pair.test_paths.submissions_log.exists()
+    assert not pair.test_paths.configs_submissions_log.exists()
 
 
 # --- VCP-047: the kaggle CLI failed, so the list is read back in the same transaction ---------
@@ -432,13 +432,13 @@ def test_a_failed_cli_whose_upload_the_list_shows_is_recorded_once(pair, no_wait
     with pytest.raises(ValidationFailed, match="quota_exhausted") as ei:
         upload(TEST, "S2", runner=FakeRunner([_listing(listed)]), **_kw(pair))
     assert ei.value.fields["quota"] == "1/1"  # one upload, counted once
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     assert len(led.uploads("S1")) == 1
 
 
 def test_a_failed_cli_the_list_does_not_show_fails_and_writes_nothing(pair, no_wait):
     _staged(pair, _profile(platform="kaggle", competition="c1", board_rule="best"))
-    before = pair.test_paths.submissions_log.read_bytes()
+    before = pair.test_paths.configs_submissions_log.read_bytes()
     looks = [EMPTY] * len(kaggle.READBACK_DELAYS)
     with pytest.raises(PlatformError, match="upload_failed:") as ei:
         upload(TEST, "S1", runner=FakeRunner([EMPTY, CLI_DOWN, *looks]), **_kw(pair))
@@ -449,7 +449,7 @@ def test_a_failed_cli_the_list_does_not_show_fails_and_writes_nothing(pair, no_w
         "bound": 0,
         "cli_warnings": 0,
     }
-    assert pair.test_paths.submissions_log.read_bytes() == before
+    assert pair.test_paths.configs_submissions_log.read_bytes() == before
 
 
 def test_a_failed_cli_mlverify_cannot_settle_fails_unconfirmed_and_writes_nothing(pair, no_wait):
@@ -457,7 +457,7 @@ def test_a_failed_cli_mlverify_cannot_settle_fails_unconfirmed_and_writes_nothin
     _staged(pair, _profile(platform="kaggle", competition="c1", board_rule="best", quota=quota))
     first = _first_row(777)
     upload(TEST, "S1", runner=FakeRunner([EMPTY, (0, "queued", ""), _listing(first)]), **_kw(pair))
-    before = pair.test_paths.submissions_log.read_bytes()
+    before = pair.test_paths.configs_submissions_log.read_bytes()
     looks = len(kaggle.READBACK_DELAYS)
     twins = _listing(first, _first_row(778), _first_row(779))
     for answers, outcome in (
@@ -469,7 +469,7 @@ def test_a_failed_cli_mlverify_cannot_settle_fails_unconfirmed_and_writes_nothin
         with pytest.raises(PlatformError, match="upload_unconfirmed:") as ei:
             upload(TEST, "S1", force="the first looked lost", runner=runner, **_kw(pair))
         assert ei.value.fields["readback"] == outcome and ei.value.fields["exit_code"] == 1
-        assert pair.test_paths.submissions_log.read_bytes() == before
+        assert pair.test_paths.configs_submissions_log.read_bytes() == before
 
 
 def test_no_sync_still_reads_back_a_failed_cli(pair, no_wait):
@@ -497,12 +497,12 @@ def test_a_list_that_times_out_stops_the_upload_and_sync(pair):
     def hangs(args):
         raise subprocess.TimeoutExpired(args, 120)
 
-    before = pair.test_paths.submissions_log.read_bytes()
+    before = pair.test_paths.configs_submissions_log.read_bytes()
     with pytest.raises(ValidationFailed, match="sync_failed: kaggle CLI timed out"):
         upload(TEST, "S1", runner=hangs, **_kw(pair))
     with pytest.raises(ValidationFailed, match="sync_failed: kaggle CLI timed out"):
         sync(TEST, runner=hangs, **_kw(pair))
-    assert pair.test_paths.submissions_log.read_bytes() == before
+    assert pair.test_paths.configs_submissions_log.read_bytes() == before
 
 
 def test_a_failed_cli_reads_redacted_in_the_ledger_the_log_and_the_verdict(
@@ -526,7 +526,7 @@ def test_a_failed_cli_reads_redacted_in_the_ledger_the_log_and_the_verdict(
     assert "platform_ref=31" in verdict and "readback=matched" in verdict
     assert "Connection aborted" in verdict and "do not send it again" in r.output
     logs = "".join(p.read_text(encoding="utf-8") for p in (pair.roots.data / "logs").iterdir())
-    ledger = pair.test_paths.submissions_log.read_text(encoding="utf-8")
+    ledger = pair.test_paths.configs_submissions_log.read_text(encoding="utf-8")
     for text in (r.output, logs, ledger):
         assert SECRET not in text
 
@@ -608,17 +608,17 @@ def test_a_list_returning_platform_still_uploads(pair, monkeypatch):
 
 def test_a_pre_sync_that_cannot_parse_counts_its_warnings_and_reports_no_sync(pair):
     _staged(pair, _profile(platform="kaggle", competition="c1", board_rule="best"))
-    before = pair.test_paths.submissions_log.read_bytes()
+    before = pair.test_paths.configs_submissions_log.read_bytes()
     runner = FakeRunner([(0, f"{OUTDATED_WARNING}\nnot json", "")])
     with pytest.raises(ValidationFailed, match="^sync_failed: platform_response:") as ei:
         upload(TEST, "S1", runner=runner, **_kw(pair))
     assert ei.value.fields == {"cli_warnings": 1}  # no sync=, no bound=: the sync did not finish
-    assert pair.test_paths.submissions_log.read_bytes() == before
+    assert pair.test_paths.configs_submissions_log.read_bytes() == before
 
 
 def test_a_pre_sync_whose_reconcile_fails_counts_the_listed_warnings(pair):
     _staged(pair, _profile(platform="kaggle", competition="c1", board_rule="best"))
-    before = pair.test_paths.submissions_log.read_bytes()
+    before = pair.test_paths.configs_submissions_log.read_bytes()
     inf = {
         "ref": 5,
         "fileName": "submission.csv",
@@ -630,7 +630,7 @@ def test_a_pre_sync_whose_reconcile_fails_counts_the_listed_warnings(pair):
     with pytest.raises(ValidationFailed, match="^sync_failed: platform_response:") as ei:
         upload(TEST, "S1", runner=runner, **_kw(pair))
     assert ei.value.fields == {"cli_warnings": 1}
-    assert pair.test_paths.submissions_log.read_bytes() == before
+    assert pair.test_paths.configs_submissions_log.read_bytes() == before
 
 
 def test_a_read_back_look_that_cannot_parse_still_counts_the_looks_before_it(pair, no_wait):

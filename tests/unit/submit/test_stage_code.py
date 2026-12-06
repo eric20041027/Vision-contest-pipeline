@@ -131,7 +131,7 @@ def test_a_candidate_below_require_code_fails(pair):
     assert str(ei.value).startswith("code_required: run 'good' is declared, profile requires")
     assert ei.value.fields == {"run": "good", "code": "declared"}
     assert not pair.test_paths.submission_dir("S1").exists()
-    assert not pair.test_paths.submissions_log.exists()
+    assert not pair.test_paths.configs_submissions_log.exists()
 
 
 def test_a_candidate_is_held_to_its_test_run_too(pair):
@@ -144,7 +144,7 @@ def test_a_candidate_is_held_to_its_test_run_too(pair):
         stage(_spec(pair, "S1", "good", "good.test"))
 
     assert ei.value.fields == {"run": "good.test", "code": "declared"}
-    assert not pair.test_paths.submissions_log.exists()
+    assert not pair.test_paths.configs_submissions_log.exists()
 
     tie_code(pair, "good.test", code_snapshot(pair))
     res = stage(_spec(pair, "S1", "good", "good.test"))
@@ -240,7 +240,7 @@ def test_a_file_profile_refuses_code(pair):
         stage(_spec(pair, "S1", "good", "good.test", code=code_snapshot(pair)))
 
     assert not pair.test_paths.submission_dir("S1").exists()
-    assert not pair.test_paths.submissions_log.exists()
+    assert not pair.test_paths.configs_submissions_log.exists()
     r = runner.invoke(
         app,
         ["submit", "stage", "--dataset", TEST, "--id", "S1", "--eval-run", "good"]
@@ -291,7 +291,7 @@ def test_a_kernel_snapshot_must_exist_and_hold(pair):
     assert ei.value.fields == {"snapshot": snap}
 
     assert not pair.test_paths.submission_dir("K1").exists()
-    assert not pair.test_paths.submissions_log.exists()
+    assert not pair.test_paths.configs_submissions_log.exists()
 
 
 def test_a_kernel_candidate_needs_code_when_the_profile_wants_a_code_snapshot(pair):

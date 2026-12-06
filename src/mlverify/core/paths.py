@@ -296,7 +296,11 @@ class DatasetPaths:
         return self.config_dir / "submit.yaml"
 
     @property
-    def submissions_log(self) -> Path:
+    def configs_submissions_log(self) -> Path:
+        """The submissions ledger under the configs root: the ledger in use when
+        ``submit.yaml`` says ``ledger: configs``. With ``ledger: shared`` the ledger
+        lives at ``<data_root>/submit/<name>/submissions.jsonl`` and this file is
+        one mlverify no longer reads."""
         return self.config_dir / "submissions.jsonl"
 
     @property

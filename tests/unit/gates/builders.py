@@ -488,7 +488,7 @@ def write_profile(
 def ledger_path(paths_t: DatasetPaths, profile: PlatformProfile) -> Path:
     """Where this profile's submissions ledger lives (configs or shared)."""
     if profile.ledger == "configs":
-        return paths_t.submissions_log
+        return paths_t.configs_submissions_log
     return paths_t.submit_dir / "submissions.jsonl"
 
 

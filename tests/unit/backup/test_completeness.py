@@ -348,7 +348,7 @@ def test_all_steps_over_every_conclusion_that_names_a_run_it_cannot_read(world):
 
 
 def test_one_bad_submission_id_skips_only_itself(world):
-    ledger = SubmissionLedger(_paths(world, TEST).submissions_log)
+    ledger = SubmissionLedger(_paths(world, TEST).configs_submissions_log)
     ledger.append(staged_row("bad id"))
     res = build_manifest(TEST, "all", manifest_id="bad-sid", **_kw(world))
     assert [s for s in res.skipped if "bad id" in s] and len(res.skipped) == 1

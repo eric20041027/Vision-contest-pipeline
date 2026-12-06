@@ -141,6 +141,14 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
   前綴 `[vcp]` → `[mlverify]`；PostgreSQL 的 schema、版本標記與 writer lock key。
 - 不變：程式碼快照身分的前綴 `vcp-code/1`，所以同一份程式碼的快照 id 不變；票號 `VCP-nnn`。
 
+公開的 Python API：
+
+- `DatasetPaths.submissions_log` 改名為 `configs_submissions_log`。它一直指向 configs root 底下的
+  `configs/datasets/<test>/submissions.jsonl`，也就是 `submit.yaml` 寫 `ledger: configs` 時在用的台帳；
+  `ledger: shared` 時在用的台帳在 `<data_root>/submit/<test>/submissions.jsonl`，這個檔 mlverify 不再讀，
+  舊名字在那個模式下指到錯的檔。路徑與命令讀寫哪個檔都沒變；腳本用 `.submissions_log` 的要改成
+  `.configs_submissions_log`。備份清單裡的角色字串 `submissions_log` 不變。
+
 exit code：
 
 - 開封存子集沒給理由（`SealedSubsetError`）從 ABORT（exit 2）改成 FAIL（exit 1）；理由文字仍以

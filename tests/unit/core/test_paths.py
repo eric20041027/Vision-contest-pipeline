@@ -341,3 +341,11 @@ def test_data_root_env_skips_the_default_check(monkeypatch, tmp_path):
     monkeypatch.setattr(paths, "ENV_DATA_ROOT", NEW_DATA_ROOT_ENV)
     monkeypatch.setenv(NEW_DATA_ROOT_ENV, str(tmp_path / "env"))
     assert paths.resolve_data_root() == (tmp_path / "env").resolve()
+
+
+def test_the_configs_ledger_path_says_what_it_is(tmp_path):
+    dataset_paths = paths.DatasetPaths.resolve(
+        "t", data_root=tmp_path / "d", configs_root=tmp_path / "c"
+    )
+    assert dataset_paths.configs_submissions_log == dataset_paths.config_dir / "submissions.jsonl"
+    assert not hasattr(dataset_paths, "submissions_log")

@@ -111,7 +111,7 @@ def test_stage_candidate_writes_file_snapshot_and_row(ready):
     header = art.read_text(encoding="utf-8").splitlines()[0]
     assert header == "id,cat,dog,bird"
     assert load_staged(ready.test_paths, "S1") == st
-    rows = SubmissionLedger(ready.test_paths.submissions_log).rows
+    rows = SubmissionLedger(ready.test_paths.configs_submissions_log).rows
     assert len(rows) == 1 and rows[0].event == "staged" and rows[0].sha256 == st.artifact.sha256
     assert rows[0].profile_sha256 == st.profile_sha256
     with pytest.raises(ValidationFailed, match="exists"):
@@ -128,7 +128,7 @@ def test_failed_stage_leaves_nothing_behind(ready):
     with pytest.raises(PlanMismatchError):
         stage(_spec(ready, "S5", "good.test", "good.test"))
     assert not ready.test_paths.submit_dir.exists()
-    assert not ready.test_paths.submissions_log.exists()
+    assert not ready.test_paths.configs_submissions_log.exists()
 
 
 def test_probe_and_baseline(ready):
@@ -173,7 +173,7 @@ def test_bad_sealed_subset_is_fail_not_abort(ready):
 
 
 def test_locked_and_deadline_and_long_id(ready):
-    led = SubmissionLedger(ready.test_paths.submissions_log)
+    led = SubmissionLedger(ready.test_paths.configs_submissions_log)
     led.append(LedgerRow(event="lock", ts=STAMP, reason="r0"))
     with pytest.raises(ValidationFailed, match="locked"):
         stage(_spec(ready, "S1", "good", "good.test"))
@@ -198,7 +198,7 @@ def test_the_ledgers_name_is_not_a_submission_id(ready):
         with pytest.raises(ValidationFailed, match=r"^invalid: submission id .* is reserved"):
             stage(_spec(ready, sid, "good", "good.test"))
     assert not ready.test_paths.submit_dir.exists()
-    assert not ready.test_paths.submissions_log.exists()
+    assert not ready.test_paths.configs_submissions_log.exists()
     assert stage(_spec(ready, "submissions.jsonl2", "good", "good.test")).path.is_dir()
 
 
@@ -362,7 +362,7 @@ def test_kernel_candidate_cannot_carry_weights_that_were_not_judged(pair):
     with pytest.raises(ValidationFailed, match="^weights_not_in_candidate: run 'bad'"):
         stage(_spec(pair, "K1", "good", None, kernel="u/nb", version=3, weights=["good", "bad"]))
 
-    assert SubmissionLedger(pair.test_paths.submissions_log).of("staged", "K1") == []
+    assert SubmissionLedger(pair.test_paths.configs_submissions_log).of("staged", "K1") == []
     assert not pair.test_paths.submission_dir("K1").exists()
 
 

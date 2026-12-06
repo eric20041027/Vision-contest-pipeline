@@ -336,7 +336,7 @@ def test_status_and_report_cli_show_an_errored_upload_without_warning(pair):
         app, ["submit", "score", "--dataset", "beach-test", "--id", "S1", "--public", "0.8"]
     )
     assert r.exit_code == 0, r.output
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     s2_at = parse_stamp(str(led.uploads("S2")[0].at))
     led.append(
         LedgerRow(
@@ -379,7 +379,7 @@ def test_stage_rejects_duplicate_columns_without_artifacts(pair):
     assert r.exit_code == 1, r.output
     assert "duplicate_column" in _verdict(r.output) and "column=dog" in _verdict(r.output)
     assert not pair.test_paths.submission_dir("dup").exists()
-    assert not pair.test_paths.submissions_log.exists()
+    assert not pair.test_paths.configs_submissions_log.exists()
 
 
 def test_stage_allow_missing_warns_with_count(pair):
@@ -631,7 +631,7 @@ def test_select_cli_verdict_json_and_blanks(roots):
 
 def test_select_cli_failure_keeps_the_dataset_and_writes_nothing(roots):
     _, paths = _best_board(roots, staged_row("S1"))
-    before = paths.submissions_log.read_bytes()
+    before = paths.configs_submissions_log.read_bytes()
     base = ["submit", "select", "--dataset", "beach-test"]
     r = runner.invoke(app, [*base, "--record", "S1", "--json"])
     doc = _json(r)
@@ -643,7 +643,7 @@ def test_select_cli_failure_keeps_the_dataset_and_writes_nothing(roots):
     assert r.exit_code == 1 and "invalid: --record needs at least one id" in v, r.output
     r = runner.invoke(app, [*base, "--record", ""])  # given, and empty: not the same as absent
     assert r.exit_code == 1 and "invalid: --record needs at least one id" in _verdict(r.output)
-    assert paths.submissions_log.read_bytes() == before
+    assert paths.configs_submissions_log.read_bytes() == before
 
 
 def test_select_cli_none_and_ref_entries(roots):
@@ -665,7 +665,7 @@ def test_select_cli_none_and_ref_entries(roots):
     assert r.exit_code == 0 and doc["status"] == "OK", r.output
     assert doc["result"]["chosen"] == ["S1@11"] and doc["result"]["selection"]["resolved"] == ["S1"]
     assert "selected=1" in v and "selection=ok" in v and "written=true" in v
-    size = paths.submissions_log.stat().st_size
+    size = paths.configs_submissions_log.stat().st_size
     for args in (["--record", "S1", "--none"], []):
         r = runner.invoke(app, [*base, *args])
         v = _verdict(r.output)
@@ -673,7 +673,7 @@ def test_select_cli_none_and_ref_entries(roots):
         assert "invalid: give exactly one of --record and --none" in v and "dataset=beach-test" in v
     r = runner.invoke(app, [*base, "--record", "S1@12"])
     assert r.exit_code == 1 and "not_found:" in _verdict(r.output), r.output
-    assert paths.submissions_log.stat().st_size == size
+    assert paths.configs_submissions_log.stat().st_size == size
 
 
 def test_select_cli_prints_the_note_for_an_owned_foreign_ref(roots):
@@ -734,7 +734,7 @@ def test_status_cli_prints_selected_and_selection_and_warns(roots):
         "resolved",
     }
     assert doc["result"]["selection"]["words"] == "missing"
-    SubmissionLedger(paths.submissions_log).append(selected_row(["S1"]))
+    SubmissionLedger(paths.configs_submissions_log).append(selected_row(["S1"]))
     r = runner.invoke(app, base)
     v = _verdict(r.output)
     assert r.exit_code == 0, r.output

@@ -325,7 +325,7 @@ class mlverify.core.paths.DatasetPaths  [frozen dataclass]
     .prereg_dir [property]
     .prereg_log [property]
     .submit_yaml [property]
-    .submissions_log [property]
+    .configs_submissions_log [property]
     .submit_dir [property]
     .submission_dir(self, submission_id)
     .backup_dir [property]

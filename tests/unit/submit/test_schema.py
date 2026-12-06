@@ -205,7 +205,7 @@ def test_ledger_row_ts_and_at_must_be_stamps():
 def test_paths(roots):
     paths = DatasetPaths.resolve("t", data_root=roots.data, configs_root=roots.configs)
     assert paths.submit_yaml == roots.configs / "datasets" / "t" / "submit.yaml"
-    assert paths.submissions_log == roots.configs / "datasets" / "t" / "submissions.jsonl"
+    assert paths.configs_submissions_log == roots.configs / "datasets" / "t" / "submissions.jsonl"
     assert paths.submit_dir == roots.data / "submit" / "t"
     assert paths.submission_dir("S1") == roots.data / "submit" / "t" / "S1"
     with pytest.raises(ValidationFailed):

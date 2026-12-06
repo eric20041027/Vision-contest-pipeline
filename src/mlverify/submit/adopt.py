@@ -92,7 +92,7 @@ def _source_paths(paths: DatasetPaths, froms: list[Path], target: Path) -> list[
     and content dedup makes naming it again harmless. A source that is the shared ledger itself
     is ``invalid:`` before any lock is taken -- adopt holds that lock, so asking for it again
     could only fail."""
-    candidates = [paths.submissions_log] if paths.submissions_log.is_file() else []
+    candidates = [paths.configs_submissions_log] if paths.configs_submissions_log.is_file() else []
     candidates += [Path(p) for p in froms]
     target_key = _file_key(target)
     seen: set[str] = set()
@@ -138,7 +138,7 @@ def adopt(
         )
     target = shared_ledger(paths)
     froms = _source_paths(paths, list(sources or []), target)
-    own_key = _file_key(paths.submissions_log)
+    own_key = _file_key(paths.configs_submissions_log)
     with ledger_lock(paths, target, command="submit.ledger.adopt"):
         check_shared_not_directory(target)
         if target.exists():

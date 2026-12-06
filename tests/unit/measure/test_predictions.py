@@ -16,6 +16,7 @@ from mlverify.data.dataset import Dataset
 from mlverify.measure.predictions import (
     check_predictions,
     predictions_by_id,
+    predictions_text,
     read_predictions,
     write_predictions,
 )
@@ -106,3 +107,12 @@ def test_a_list_payload_task_treats_a_missing_row_as_predicted_nothing():
     preds = perfect_predictions(samples, ds.card)
     kept, stats = check_predictions(preds[:-1], ds, {s.sample_id for s in samples})
     assert len(kept) == 3 and stats.empty == 1 and stats.samples == 4
+
+
+def test_prediction_bytes_are_pinned():
+    """The exact line a prediction becomes, floats included: the file's sha256 is a claim's
+    identity, so a serializer upgrade that spells a float differently must fail here first."""
+    pred = Prediction(sample_id="s1", targets={"a": 0.1, "b": 1e-07, "c": 1.0, "d": 123456789.123})
+    assert predictions_text([pred]) == (
+        '{"sample_id":"s1","targets":{"a":0.1,"b":1e-7,"c":1.0,"d":123456789.123}}\n'
+    )

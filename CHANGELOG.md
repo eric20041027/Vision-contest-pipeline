@@ -256,6 +256,11 @@ VERDICT 的值：
   開頭，status 還是 FAIL。以前這樣的名字在 Linux 與 macOS 上建得起來、搬到 Windows 就開不了；已經存在的目錄
   名若正好是這種名字，讀它也會被拒絕。
 
+- 指標的 `--params`（`eval measure`、`eval anchor`、`eval sigma`、`eval preregister` 與 `submit.yaml` 的 `metric_params`）
+  的 key 或 value 含 `,`、`=`、`|` 或換行時 FAIL，`reason=` 字是既有的 `invalid:`（`ValidationFailed`）。
+  讀數的 id 由 `k=v` 以 `,` 串起來、再與其他欄位以 `|` 串成，這樣的參數讓兩組不同的參數得到同一個 id。
+  內建指標的參數不含這些字元，只有 `--plugin` 登記的指標與手寫的值會碰到；已經寫進台帳的讀數不受影響。
+
 
 ### 讀舊紀錄
 

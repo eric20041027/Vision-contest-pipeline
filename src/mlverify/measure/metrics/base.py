@@ -71,14 +71,28 @@ def applicable_metrics(task: str) -> list[str]:
     return [name for name, m in METRICS.items() if task in m.tasks]
 
 
+# The characters a reading id is built with (`params_key` joins `k=v` with `,`, `reading_id` joins
+# its fields with `|`, the ledger is one row per line).
+_PARAM_FORBIDDEN = (",", "=", "|", chr(10), chr(13))
+
+
 def effective_params(metric: Metric, params: dict[str, str]) -> dict[str, str]:
-    """Metric defaults overridden by the given params; unknown keys are the user's mistake."""
+    """Metric defaults overridden by the given params; unknown keys are the user's mistake, and so
+    is a key or value holding a character the reading id is built with."""
     unknown = sorted(set(params) - set(metric.defaults))
     if unknown:
         raise ValidationFailed(
             f"metric {metric.name!r} has no params {unknown}; known: {sorted(metric.defaults)}"
         )
-    return {**metric.defaults, **params}
+    merged = {**metric.defaults, **params}
+    for key, value in merged.items():
+        if any(ch in text for text in (key, value) for ch in _PARAM_FORBIDDEN):
+            raise ValidationFailed(
+                f"invalid: param {key!r} of metric {metric.name!r} contains one of , = | or a "
+                "line break; a reading's id is built from params as `k=v,k=v` joined with `|`, "
+                "so two different parameter sets could get the same id"
+            )
+    return merged
 
 
 def params_key(params: dict[str, str]) -> str:

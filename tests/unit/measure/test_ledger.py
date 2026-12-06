@@ -211,3 +211,9 @@ def test_set_anchor_writes_through_a_uniquely_named_temp_file(roots, monkeypatch
     assert sorted(load_anchors(paths)) == sorted(keys)
     assert list(paths.measure_dir.glob("*.tmp")) == []
     assert (paths.measure_dir / "anchors.json").read_bytes().endswith(b"}\n")
+
+
+def test_reading_id_is_pinned():
+    """The recipe of a reading's id, with literal inputs: a dependency upgrade cannot move it."""
+    rid = reading_id("run", "plan", "val", "auc", "1", "a=1,b=2", "0" * 64)
+    assert rid == "2beb365a0cc0a73c81a2e8e84bbc53344ec9bd57f3816838fe1a719fbdab6198"

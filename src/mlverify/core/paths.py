@@ -78,11 +78,27 @@ def resolve_configs_root(override: Path | None = None) -> Path:
     )
 
 
+# Windows cannot hold a file or directory named like a device, with or without an extension, and
+# drops a trailing dot: a name either one touches cannot exist as a path segment there.
+_WINDOWS_DEVICES = frozenset(
+    {"CON", "PRN", "AUX", "NUL"}
+    | {f"COM{n}" for n in range(1, 10)}
+    | {f"LPT{n}" for n in range(1, 10)}
+)
+
+
 def validate_name(name: str) -> None:
-    """Dataset / plan ids become path segments; keep them boring."""
+    """Dataset / plan ids become path segments; keep them boring, on Windows too."""
     if not _NAME_RE.match(name):
         raise ValidationFailed(
             f"invalid name {name!r}: must match {_NAME_RE.pattern} (letters, digits, . _ -)"
+        )
+    if name.endswith("."):
+        raise ValidationFailed(f"invalid name {name!r}: a name cannot end with '.' on Windows")
+    if name.split(".", 1)[0].upper() in _WINDOWS_DEVICES:
+        raise ValidationFailed(
+            f"invalid name {name!r}: the part before the first '.' is a reserved device name "
+            "on Windows (CON, PRN, AUX, NUL, COM1-COM9, LPT1-LPT9)"
         )
 
 

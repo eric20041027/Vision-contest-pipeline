@@ -249,6 +249,13 @@ VERDICT 的值：
 - 丟出的錯誤自己帶的 `status` 不是 `FAIL` 或 `ABORT`（例如寫成 `OK`，或一個沒定義的字）時，命令以 `ABORT`、exit 2
   收尾，不再用那個字當 VERDICT 的 status、以 exit 0 結束。內建的錯誤類別本來就只用 `FAIL` 與 `ABORT`，
   只有自己定義 `MLverifyError` 子類別的 `--plugin` 會碰到。
+- 名字（dataset、plan、run、提交、預登記、配方、產物 kind 與 id 等會變成目錄名的 id）再多拒絕兩種：結尾是 `.`
+  的（Windows 會把結尾的點丟掉，`a.` 與 `a` 變成同一個目錄），以及第一個 `.` 之前的部分是 Windows 的保留
+  裝置名的——`CON`、`PRN`、`AUX`、`NUL`、`COM1` 到 `COM9`、`LPT1` 到 `LPT9`，不分大小寫，帶副檔名也算
+  （`nul.txt`、`con.tar.gz`）。`console`、`com10`、`v1.0` 這類只是長得像的照舊可用。訊息還是以 `invalid name`
+  開頭，status 還是 FAIL。以前這樣的名字在 Linux 與 macOS 上建得起來、搬到 Windows 就開不了；已經存在的目錄
+  名若正好是這種名字，讀它也會被拒絕。
+
 
 ### 讀舊紀錄
 

@@ -349,3 +349,16 @@ def test_the_configs_ledger_path_says_what_it_is(tmp_path):
     )
     assert dataset_paths.configs_submissions_log == dataset_paths.config_dir / "submissions.jsonl"
     assert not hasattr(dataset_paths, "submissions_log")
+
+
+@pytest.mark.parametrize(
+    "name", ["a.", "x..", "CON", "nul", "Aux", "com1", "LPT9", "nul.txt", "con.tar.gz"]
+)
+def test_names_that_do_not_survive_windows_are_refused(name):
+    with pytest.raises(ValidationFailed, match="^invalid name"):
+        paths.validate_name(name)
+
+
+@pytest.mark.parametrize("name", ["console", "com10", "nulls", "a.b", "lpt", "v1.0"])
+def test_names_that_only_look_reserved_are_kept(name):
+    paths.validate_name(name)

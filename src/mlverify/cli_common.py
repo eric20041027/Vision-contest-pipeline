@@ -120,7 +120,8 @@ def run_command(
         fields = {**(context or {}), **fields}
     except MLverifyError as e:
         # `reason` first: it is what a human reads. The error's own fields follow it.
-        status = e.status  # type: ignore[assignment]
+        # An error class that claims anything but FAIL or ABORT must not end a command with exit 0.
+        status = e.status if e.status in ("FAIL", "ABORT") else "ABORT"
         fields = {"reason": f"{type(e).__name__}: {e}", **(context or {}), **_error_fields(e)}
         logger.error("command failed", exc_info=True, extra={"mlverify": {"cmd": cmd}})
     except Exception as e:

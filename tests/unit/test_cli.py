@@ -13,7 +13,7 @@ from helpers import CATS, det_samples, write_dicom_study, write_exif_image, writ
 from mlverify.cli import app, parse_opts, render_table
 from mlverify.cli_common import CmdResult, run_command
 from mlverify.core.build import build_info, build_string
-from mlverify.core.errors import ValidationFailed
+from mlverify.core.errors import MLverifyError, ValidationFailed
 from mlverify.core.legacy import ENV_RENAMED
 from mlverify.data.dataset import write_samples_jsonl
 from mlverify.data.exporters import EXPORTERS, ExportOutput, register_exporter
@@ -1025,3 +1025,36 @@ def test_reason_is_the_third_field_of_a_failure(roots, tmp_path):
     r = _fail_data(roots, "validate", tmp_path)
 
     assert _last_verdict(r.output).startswith("VERDICT cmd=data.validate status=FAIL reason=")
+
+
+class _ClaimsOk(MLverifyError):
+    status = "OK"  # type: ignore[assignment]
+
+
+class _ClaimsBroken(MLverifyError):
+    status = "BROKEN"  # type: ignore[assignment]
+
+
+def test_an_error_that_claims_ok_is_an_abort(capsys):
+    """A raised error must never end a command with exit 0: a status other than FAIL or ABORT
+    is the error class's mistake, and the command still ends with a VERDICT."""
+
+    def fn() -> CmdResult:
+        raise _ClaimsOk("not really fine")
+
+    with pytest.raises(typer.Exit) as ei:
+        run_command("t.claims_ok", False, None, fn)
+    assert ei.value.exit_code == 2
+    assert "status=ABORT" in _last_verdict(capsys.readouterr().out)
+
+
+def test_an_error_with_an_unknown_status_still_ends_with_a_verdict(capsys):
+    def fn() -> CmdResult:
+        raise _ClaimsBroken("a status nobody defined")
+
+    with pytest.raises(typer.Exit) as ei:
+        run_command("t.claims_broken", False, None, fn)
+    assert ei.value.exit_code == 2
+    out = capsys.readouterr().out
+    assert len([line for line in out.splitlines() if line.startswith("VERDICT ")]) == 1
+    assert "status=ABORT" in _last_verdict(out)

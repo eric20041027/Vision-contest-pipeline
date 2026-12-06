@@ -244,6 +244,12 @@ VERDICT 的值：
   FAIL `no files match`，3.13 起才匯入。`**` 夾在名字裡（`**.dcm`、`***`）一律 FAIL；以前 3.11、3.12 直接
   丟例外，3.13 起當成 `*`。
 
+輸入的邊界：
+
+- 丟出的錯誤自己帶的 `status` 不是 `FAIL` 或 `ABORT`（例如寫成 `OK`，或一個沒定義的字）時，命令以 `ABORT`、exit 2
+  收尾，不再用那個字當 VERDICT 的 status、以 exit 0 結束。內建的錯誤類別本來就只用 `FAIL` 與 `ABORT`，
+  只有自己定義 `MLverifyError` 子類別的 `--plugin` 會碰到。
+
 ### 讀舊紀錄
 
 0.17.0 與 0.18.0 寫的紀錄改名後照樣讀，一個位元組都不改寫：版本欄位 `vcp_version` 與 `mlverify_version` 都收

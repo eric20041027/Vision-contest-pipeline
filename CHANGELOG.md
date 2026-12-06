@@ -118,6 +118,7 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
   哪個欄位，以及「較新的 mlverify 寫的（升級這一版），或被手改過」。其他讀不動的紀錄照舊是原本的訊息
   （`bad ledger row`、`mismatch:` 等）。`dataset.yaml`、存取收據、來源稽核、程式碼追蹤與 dataset diff 的
   `schema_version` 以前不檢查，現在不是 1 就拒絕。寫入的位元組不變；0.17 與 0.18 寫的紀錄照常讀。
+- **一個 `reason=` 字只對一個 status**：以前有兩個字掛在不同 status 的錯誤類別下。封槍之後 `submit` 拒絕寫入，改成 FAIL `ledger_locked:`（原本是 FAIL `locked:`）；`locked:` 現在只剩一個意思，等不到台帳鎖或同一個程序重入同一把鎖的 ABORT。`backup manifest` 建完自檢發現走訪漏了 run 登記的檔，改成 ABORT `walk_incomplete:`（原本是 ABORT `manifest_incomplete:`）；`manifest_incomplete:` 現在只剩「清單列的檔比 run 登記的少」的 FAIL（`backup verify`、tier 3 `backup push`）。`tests/unit/test_reason_words.py` 掃原始碼，任何字出現在兩種 status 下就失敗。
 - `scripts/rename_to_mlverify.py`：把 repo 從舊名字改成新名字的腳本（可重跑、第二次沒有差異；`--check` 唯讀）。
 - `docs/reference/python-api.md`：公開 Python API 的清單（每個名稱的參數、欄位與 Protocol 成員）與它的版本規則；
   `tests/unit/test_public_api.py` 比對程式碼與清單，公開 API 一變就失敗。

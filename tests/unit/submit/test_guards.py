@@ -50,7 +50,7 @@ def test_lock_allows_only_the_chosen_after_final(tmp_path):
     led = SubmissionLedger(tmp_path / "s.jsonl")
     assert_unlocked(led)
     led.append(LedgerRow(event="lock", ts=T0, reason="r0"))
-    with pytest.raises(ValidationFailed, match="locked: since") as ei:
+    with pytest.raises(ValidationFailed, match="^ledger_locked: since") as ei:
         assert_unlocked(led)
     assert ei.value.fields == {"since": T0, "why": "r0"}
     with pytest.raises(ValidationFailed, match="locked"):

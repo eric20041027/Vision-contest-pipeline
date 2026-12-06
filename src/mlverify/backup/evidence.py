@@ -547,7 +547,7 @@ def build_manifest(
     gaps = manifest_gaps(manifest, paths)
     if gaps:  # the walk left out a file its runs registered: a mlverify bug, so nothing is written
         raise InvariantError(
-            f"manifest_incomplete: the walk left out {len(gaps)} file(s) its runs registered, "
+            f"walk_incomplete: the walk left out {len(gaps)} file(s) its runs registered, "
             f"first {gaps[0].what}; nothing was written",
             fields={"incomplete": len(gaps)},
         )

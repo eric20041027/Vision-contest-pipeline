@@ -189,7 +189,7 @@ def test_a_command_waits_for_the_lock_and_then_sees_what_the_holder_wrote(roots,
         proc.kill()
         proc.wait(timeout=30)
     error = outcome.get("error")
-    assert error is not None and "locked: since" in str(error) and "theirs" in str(error)
+    assert error is not None and "ledger_locked: since" in str(error) and "theirs" in str(error)
     rows = SubmissionLedger(paths.submissions_log).rows
     assert [(r.event, r.reason) for r in rows] == [("lock", "theirs")]
 

@@ -297,7 +297,7 @@ def test_the_manifest_self_check_aborts_on_a_walk_that_drops_a_checkpoint(world,
     result = runner.invoke(app, args)
     verdict = _verdict(result.output)
     assert result.exit_code == 2 and "status=ABORT" in verdict, result.output
-    assert "manifest_incomplete:" in verdict and "incomplete=2" in verdict
+    assert "walk_incomplete:" in verdict and "incomplete=2" in verdict
     assert not _paths(world).backup_manifest("bug").exists()
     assert BackupLedger(_paths(world).backup_log).of("manifest") == []
 

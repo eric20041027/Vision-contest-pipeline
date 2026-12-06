@@ -22,14 +22,13 @@ from mlverify.data.evidence import IntactMemo
 from mlverify.data.evidence_ref import labels_field
 from mlverify.measure.anchors import load_anchors
 from mlverify.measure.ledger import (
-    JUDGEMENTS_LEDGER,
     READINGS_LEDGER,
     SIGMA_LEDGER,
     ReadingsLedger,
     read_rows,
 )
 from mlverify.measure.metrics import params_key
-from mlverify.measure.prereg import list_preregs, prereg_time
+from mlverify.measure.prereg import bound_judgements, list_preregs, prereg_time
 from mlverify.measure.provenance import provenance
 from mlverify.measure.schema import Judgement, Reading, RunCard, SigmaEstimate, SubsetJudgement
 
@@ -44,7 +43,8 @@ class StatusResult:
     naming a member that can no longer be read is the case this exists for (a read-only view
     must survive that the way it survives an unreadable run card). ``code`` maps each run id
     to its code grade (``mlverify.code.grade``, spec 2026-10-31 §5.8); it never fails, so every
-    counted run has one."""
+    counted run has one. ``foreign_judgements`` counts the judgement rows made under
+    another claim text (C-3, ``prereg.bound_judgements``), which ``judged`` leaves out."""
 
     orphans: list[str]
     preregs: int
@@ -58,6 +58,7 @@ class StatusResult:
     provenance_failed: dict[str, str] = field(default_factory=dict)
     labels: dict[str, str] = field(default_factory=dict)  # run id -> label sets or "dataset"
     code: dict[str, str] = field(default_factory=dict)  # run id -> code grade
+    foreign_judgements: int = 0
 
 
 def runs_for(paths: DatasetPaths) -> tuple[list[RunCard], list[str]]:
@@ -97,7 +98,8 @@ def status(paths: DatasetPaths, *, max_age_hours: int = 48, now: str | None = No
     never made binding at all, so it has no age to measure and is not reported here.
     """
     current = parse_stamp(now) if now else utc_now()
-    judged_ids = {j.prereg_id for j in read_rows(paths.measure_dir / JUDGEMENTS_LEDGER, Judgement)}
+    judgements, foreign_judgements = bound_judgements(paths)
+    judged_ids = {j.prereg_id for j in judgements}
     preregs = list_preregs(paths)
     orphans: list[str] = []
     for pid in preregs:
@@ -150,6 +152,7 @@ def status(paths: DatasetPaths, *, max_age_hours: int = 48, now: str | None = No
         provenance_failed=provenance_failed,
         labels=labels,
         code=code,
+        foreign_judgements=foreign_judgements,
     )
 
 
@@ -236,7 +239,7 @@ def last_vs_last(
     readings = ReadingsLedger(paths.measure_dir / READINGS_LEDGER).rows
     plan_of = {r.reading_id: r.plan_id for r in readings}
     run_plans: dict[str, str | None] = {}
-    rows = read_rows(paths.measure_dir / JUDGEMENTS_LEDGER, Judgement)
+    rows = bound_judgements(paths)[0]
     latest: dict[str, Judgement] = {}
     for j in sorted(rows, key=lambda j: j.ts):
         if metric and j.metric != metric:

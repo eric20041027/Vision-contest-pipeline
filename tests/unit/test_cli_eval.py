@@ -1246,6 +1246,43 @@ def test_eval_status_warns_about_an_orphan_prereg_and_shows_sigma_cli(roots):
     assert "status=OK" in v and "orphans=" not in v
 
 
+def test_eval_status_counts_foreign_judgements(roots):
+    """A row made under another checkout's claim text of the same id is not this root's
+    judgement: it is counted aside, and it neither judges the claim nor changes the status."""
+    _, _, paths = seed_det(roots)
+    assert runner.invoke(app, PREREG_BASE).exit_code == 0
+    r = runner.invoke(app, ["eval", "status", "--dataset", "tiny"])
+    assert r.exit_code == 0 and "foreign_judgements=" not in _last_verdict(r.output)
+    foreign = {
+        "prereg_id": "p1",
+        "ts": stamp(),
+        "baseline_run": "base",
+        "candidate_run": "cand",
+        "metric": "coco_map",
+        "metric_version": "1",
+        "params": {},
+        "higher_is_better": True,
+        "per_subset": {},
+        "bases_positive": 2,
+        "sigma_p": None,
+        "verdict": "PASS",
+        "reasons": [],
+        "reading_ids": [],
+        "bootstrap": {"resamples": 30, "seed": 0},
+        "prereg_sha256": "0" * 64,
+        "t_min": 0.0,
+        "min_bases": 1,
+        "plan_id": "fixed-v1",
+    }
+    paths.measure_dir.mkdir(parents=True, exist_ok=True)
+    (paths.measure_dir / "judgements.jsonl").write_bytes((json.dumps(foreign) + "\n").encode())
+    r = runner.invoke(app, ["eval", "status", "--dataset", "tiny"])
+    assert r.exit_code == 0, r.output
+    v = _last_verdict(r.output)
+    assert "status=OK" in v and "foreign_judgements=1" in v and "judged=0" in v
+    assert "1 judgement row(s) were made under another claim text and are not counted" in r.output
+
+
 def _verdict(output: str) -> str:
     lines = [line for line in output.splitlines() if line.startswith("VERDICT ")]
     assert lines, output

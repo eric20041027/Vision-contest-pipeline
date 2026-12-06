@@ -160,7 +160,8 @@ GOLDEN: dict[str, bytes] = {
         b'"higher_is_better":true,"per_subset":{"valA":{"baseline":0.5,"candidate":0.75,'
         b'"delta":0.25,"se":0.5,"t":0.5,"n":4}},"bases_positive":1,"sigma_p":null,'
         b'"verdict":"PASS","reasons":[],"reading_ids":["r1"],'
-        b'"bootstrap":{"resamples":30,"seed":0},"provenance":null}\n'
+        b'"bootstrap":{"resamples":30,"seed":0},"provenance":null,"prereg_sha256":null,'
+        b'"t_min":null,"min_bases":null,"plan_id":null}\n'
     ),
     "supersession": (
         '{"ts":"2026-09-05T00:00:00.000Z","kind":"k","id":"new1",'

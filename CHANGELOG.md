@@ -196,6 +196,11 @@ VERDICT 的值：
 
 寫下或推導出的資料：
 
+- 判決列多四個欄位：`prereg_sha256`（判決時這個 configs root 的主張在 `prereg.log.jsonl` 第一列的 sha256）、
+  `t_min`、`min_bases`、`plan_id`（沒有讀數可配對時是 null）。`eval judge` 的 `already_judged:`、`eval status`、
+  `eval report`、`submit stage` / `final` 與 `next` 只算這個 configs root 的主張底下做的判決列：sha 對不上、或 id
+  不是這裡登記過的主張的列不算（另一個 checkout 用同 id 但較寬的主張判出的 PASS 不再准入），`eval status` 以
+  `foreign_judgements=` 計數；沒有 sha 的列（0.18 以前寫的）照舊算。
 - 同一個名稱有多列 evidence 時，目前那一列由最新的 `attached_at` 決定（以前依清單順序）；`add_ref` 跟目前那一列
   比對。0.17 / 0.18 寫的紀錄行為不變，例外是清單順序與 `attached_at` 順序不一致的舊紀錄。
 - `env.<n>.json` 的 `distributions` 依正規化名稱排序；探測環境不再從工作目錄 import `torch`。

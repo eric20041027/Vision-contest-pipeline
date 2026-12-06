@@ -11,7 +11,7 @@ from mlverify.core.time import parse_stamp, stamp, utc_now
 from mlverify.data.access.access import DatasetAccess
 from mlverify.measure.ledger import JUDGEMENTS_LEDGER, append_row
 from mlverify.measure.measure import MeasureSpec, measure_run
-from mlverify.measure.prereg import prereg_path
+from mlverify.measure.prereg import claim_shas, prereg_path
 from mlverify.measure.provenance import attach_receipts
 from mlverify.measure.runs import load_run, save_run
 from mlverify.submit import kernel
@@ -591,12 +591,15 @@ def test_final_does_not_rank_a_baseline_that_later_failed_its_claim(uploaded):
     _measure_holdout(uploaded, "good")
     _measure_holdout(uploaded, "bad")
     judged = latest_judgements(uploaded.eval_paths)["p-good"]
+    # A row counts only under the claim text it records (C-3), so p-late is registered here.
+    log_claim(uploaded, "p-late", "bad", "good")
     late = judged.model_copy(
         update={
             "prereg_id": "p-late",
             "candidate_run": "bad",
             "baseline_run": "good",
             "verdict": "FAIL",
+            "prereg_sha256": claim_shas(uploaded.eval_paths)["p-late"],
         }
     )
     append_row(uploaded.eval_paths.measure_dir / JUDGEMENTS_LEDGER, late)

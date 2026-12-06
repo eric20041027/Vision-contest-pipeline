@@ -37,12 +37,14 @@ from mlverify.measure.measure import MeasureSpec, measure_run
 from mlverify.measure.metrics import METRICS, params_key, register_metric
 from mlverify.measure.predictions import write_predictions
 from mlverify.measure.prereg import (
+    bound_judgements,
     claim_params_key,
     claimed_cells,
     create_prereg,
     list_preregs,
     load_prereg,
     measured_elsewhere,
+    prereg_path,
     prereg_time,
     registered_claims,
 )
@@ -1245,3 +1247,84 @@ def test_a_claim_that_asks_for_more_bases_than_it_names_is_refused(roots, tmp_pa
     assert list_preregs(paths) == []
     create_prereg(paths, _pr(subsets=["valB"], min_bases=1), _ledger(paths))
     assert list_preregs(paths) == ["p001"]
+
+
+# C-3: a judgement row is bound to the claim text it was made under.
+
+_NEW_KEYS = ("prereg_sha256", "t_min", "min_bases", "plan_id")
+
+
+def _judged(roots, tmp_path):
+    _, _, paths = det_with_runs(roots, tmp_path, n=40)
+    create_prereg(paths, _pr(), _ledger(paths))
+    _measure(roots, "perfect")
+    _measure(roots, "noisy")
+    return paths, _judge(roots)
+
+
+def _rewrite_ledger(paths, *rows):
+    """Replace judgements.jsonl with these rows (dicts, written as given, LF)."""
+    text = "".join(json.dumps(row) + "\n" for row in rows)
+    (paths.measure_dir / "judgements.jsonl").write_bytes(text.encode("utf-8"))
+
+
+def _row_0180(j, **update):
+    """The row as 0.18 wrote it: none of the four keys 1.0 added."""
+    row = j.model_dump(mode="json", exclude=set(_NEW_KEYS))
+    return {**row, **update}
+
+
+def test_a_judgement_records_the_claim_it_was_made_under(roots, tmp_path):
+    paths, j = _judged(roots, tmp_path)
+    assert j.prereg_sha256 == sha256_file(prereg_path(paths, "p001"))
+    assert (j.t_min, j.min_bases) == (2.0, 2)
+    assert j.plan_id == "fixed-v1"
+    assert read_rows(paths.measure_dir / "judgements.jsonl", Judgement) == [j]
+
+
+def test_a_judgement_with_no_readings_has_no_plan_id(roots, tmp_path):
+    _, _, paths = det_with_runs(roots, tmp_path, n=40)
+    create_prereg(paths, _pr(), _ledger(paths))
+    j = _judge(roots)  # neither run measured
+    assert j.verdict == "FAIL"
+    assert j.plan_id is None
+    assert j.prereg_sha256 == sha256_file(prereg_path(paths, "p001"))
+    assert (j.t_min, j.min_bases) == (2.0, 2)
+
+
+def test_a_row_written_before_1_0_still_counts(roots, tmp_path):
+    paths, j = _judged(roots, tmp_path)
+    row = _row_0180(j)
+    assert not set(_NEW_KEYS) & set(row)
+    _rewrite_ledger(paths, row)
+    assert bound_judgements(paths) == ([Judgement.model_validate(row)], 0)
+
+
+def test_a_row_made_under_another_claim_text_is_not_counted(roots, tmp_path):
+    paths, j = _judged(roots, tmp_path)
+    _rewrite_ledger(paths, j.model_copy(update={"prereg_sha256": "0" * 64}).model_dump(mode="json"))
+    assert bound_judgements(paths) == ([], 1)
+
+
+def test_a_row_of_a_claim_not_registered_here_is_not_counted(roots, tmp_path):
+    paths, j = _judged(roots, tmp_path)
+    _rewrite_ledger(paths, j.model_copy(update={"prereg_id": "elsewhere"}).model_dump(mode="json"))
+    assert j.prereg_sha256 is not None
+    assert bound_judgements(paths) == ([], 1)
+
+
+def test_a_foreign_judgement_does_not_fix_the_bootstrap(roots, tmp_path):
+    paths, j = _judged(roots, tmp_path)
+    foreign = j.model_copy(
+        update={"bootstrap": {"resamples": 1000, "seed": 7}, "prereg_sha256": "0" * 64}
+    )
+    _rewrite_ledger(paths, foreign.model_dump(mode="json"))
+    again = _judge(roots, seed=0)
+    assert again.bootstrap == {"resamples": 30, "seed": 0}
+
+
+def test_a_row_written_before_1_0_still_fixes_the_bootstrap(roots, tmp_path):
+    paths, j = _judged(roots, tmp_path)
+    _rewrite_ledger(paths, _row_0180(j, bootstrap={"resamples": 1000, "seed": 7}))
+    with pytest.raises(ValidationFailed, match="^already_judged:"):
+        _judge(roots, seed=0)

@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from mlverify.artifact import store
 from mlverify.artifact.schema import ArtifactSpec, InputRef
-from mlverify.artifact.writer import ArtifactWriter
+from mlverify.artifact.writer import ArtifactWriter, open_derived
 from mlverify.core.errors import IntegrityError, ValidationFailed
 from mlverify.core.paths import DatasetPaths
 from mlverify.core.records import newer_format
@@ -106,12 +106,12 @@ def claim_receipt(
     """Claim the receipt's directory. With a binding the id is ``binding.receipt_id(seq)`` and a
     taken seq (another worker of the same attempt) is retried with the next one."""
     if binding is None:
-        return ArtifactWriter.create(spec, data_root=data_root)
+        return open_derived(spec, data_root=data_root)
     seq = binding.next_seq()
     for _ in range(MAX_CLAIM_RETRIES):
         candidate = spec.model_copy(update={"id": binding.receipt_id(seq)})
         try:
-            return ArtifactWriter.create(candidate, data_root=data_root)
+            return open_derived(candidate, data_root=data_root)
         except ValidationFailed as e:
             if not str(e).startswith("exists:"):
                 raise

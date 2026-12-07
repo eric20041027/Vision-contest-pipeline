@@ -409,3 +409,52 @@ def test_ingest_refuses_a_run_fused_under_the_other_name(roots, tmp_path):
     )
     with pytest.raises(ValidationFailed, match="fusion_run"):
         ingest(_spec(roots, run_id="fuse-r1", subset="holdout", src=src))
+
+
+def _ingest_args(src, run_id, *extra):
+    args = ["eval", "ingest", "--run", run_id, "--dataset", "tiny", "--plan", "fixed-v1"]
+    return [*args, "--subset", "valA", "--format", "jsonl", "--src", str(src), *extra]
+
+
+def _last_verdict(output):
+    return [line for line in output.splitlines() if line.startswith("VERDICT ")][-1]
+
+
+def test_cli_a_new_run_or_evidence_named_like_a_windows_device_is_refused(roots, tmp_path):
+    ds, plan, _ = det_with_runs(roots, tmp_path, n=20)
+    src = tmp_path / "valA.jsonl"
+    write_predictions(src, perfect_predictions(ds.subset("valA", plan), ds.card))
+    r = CliRunner().invoke(app, _ingest_args(src, "aux", "--trained-on", "train"))
+    assert r.exit_code == 1, r.output
+    verdict = _last_verdict(r.output)
+    assert "status=FAIL" in verdict and "invalid name 'aux'" in verdict
+    assert not run_dir(roots.data, "aux").exists()
+    note = tmp_path / "note.txt"
+    note.write_bytes(b"n")
+    args = _ingest_args(src, "fresh", "--trained-on", "train", "--evidence", f"aux={note}")
+    r = CliRunner().invoke(app, args)
+    assert r.exit_code == 1, r.output
+    verdict = _last_verdict(r.output)
+    assert "status=FAIL" in verdict and "invalid name 'aux'" in verdict
+
+
+def test_cli_a_run_0_18_named_like_a_windows_device_keeps_working(roots, tmp_path):
+    ds, plan, _ = det_with_runs(roots, tmp_path, n=20)
+    old = run_dir(roots.data, "noisy")
+    new = run_dir(roots.data, "aux")
+    new.mkdir()
+    for path in old.rglob("*"):
+        if path.is_file():
+            target = new / path.relative_to(old)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(path.read_bytes())
+    card = (new / "run.yaml").read_bytes().replace(b"run_id: noisy", b"run_id: aux")
+    (new / "run.yaml").write_bytes(card)
+    r = CliRunner().invoke(app, ["eval", "status", "--dataset", "tiny"])
+    assert r.exit_code == 0, r.output
+    assert "unreadable" not in _last_verdict(r.output)
+    src = tmp_path / "valA.jsonl"
+    write_predictions(src, perfect_predictions(ds.subset("valA", plan), ds.card))
+    r = CliRunner().invoke(app, _ingest_args(src, "aux", "--replace"))
+    assert r.exit_code == 0, r.output
+    assert load_run(roots.data, "aux").run_id == "aux"

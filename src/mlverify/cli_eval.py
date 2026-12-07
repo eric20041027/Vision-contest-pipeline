@@ -22,7 +22,7 @@ from mlverify.cli_common import (
 )
 from mlverify.core.errors import ValidationFailed
 from mlverify.core.log import FieldValue, Status
-from mlverify.core.paths import DatasetPaths
+from mlverify.core.paths import DatasetPaths, validate_new_name
 from mlverify.core.time import stamp
 from mlverify.data.evidence_ref import evidence_count, labels_field
 from mlverify.measure.anchors import anchor_key, set_anchor
@@ -490,6 +490,7 @@ def preregister_cmd(
                 f"--class must be one of {COMPONENT_CLASSES}, got {component_class!r}"
             )
         paths = DatasetPaths.resolve(dataset, data_root=data_root, configs_root=configs_root)
+        validate_new_name(prereg_id)  # preregister only writes a new claim
         try:
             pr = PreRegistration(
                 prereg_id=prereg_id,

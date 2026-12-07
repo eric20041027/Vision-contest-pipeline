@@ -179,3 +179,15 @@ def test_a_manifest_with_schema_version_2_is_newer_format(tmp_path):
     (d / "manifest.json").write_bytes(json.dumps(doc).encode("utf-8"))
     with pytest.raises(ValidationFailed, match=r"^newer_format: manifest has schema_version 2"):
         load_manifest(tmp_path, "receipt", "six-slot-v2-s42")
+
+
+def test_a_manifest_with_an_input_named_like_a_device_loads(tmp_path):
+    # 0.18 accepted such an input name; its manifest keeps loading (review I-5)
+    d = artifact_dir(tmp_path, "receipt", "six-slot-v2-s42")
+    d.mkdir(parents=True)
+    spec = _spec(inputs=[{"name": "con", "sha256": SHA}]).model_dump(mode="json")
+    doc = _manifest(spec=spec).model_dump(mode="json")
+    (d / "manifest.json").write_bytes(json.dumps(doc).encode("utf-8"))
+    assert [i.name for i in load_manifest(tmp_path, "receipt", "six-slot-v2-s42").spec.inputs] == [
+        "con"
+    ]

@@ -252,3 +252,19 @@ def test_evidence_count_counts_names_not_rows():
     )
     assert len(refs) == 3
     assert evidence_count(refs) == 1
+
+
+def test_a_0_18_run_card_with_evidence_named_aux_loads():
+    # 0.18 let `--evidence aux=<file>` through; the card it wrote must keep loading (review I-5)
+    doc = {
+        "run_id": "r1",
+        "dataset": "ds",
+        "samples_hash": "h",
+        "plan_id": "p",
+        "trained_on": ["train"],
+        "source": {"framework": "t"},
+        "created_at": STAMP,
+        "evidence": [_ref("aux").model_dump(mode="json")],
+    }
+    card = RunCard.model_validate(doc)
+    assert [(r.name, r.role) for r in card.evidence] == [("aux", "aux")]

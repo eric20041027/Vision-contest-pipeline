@@ -29,7 +29,13 @@ from mlverify.code.grade import code_info
 from mlverify.code.schema import CodeGrade
 from mlverify.core.errors import IntegrityError, PlanMismatchError, ValidationFailed
 from mlverify.core.hashing import sha256_file, sha256_json
-from mlverify.core.paths import ENV_CONFIGS_ROOT, ENV_DATA_ROOT, DatasetPaths, store_path
+from mlverify.core.paths import (
+    ENV_CONFIGS_ROOT,
+    ENV_DATA_ROOT,
+    DatasetPaths,
+    store_path,
+    validate_new_name,
+)
 from mlverify.core.time import stamp, utc_now
 from mlverify.data.dataset import Dataset
 from mlverify.data.evidence import RunScope, check_names
@@ -352,6 +358,7 @@ def _existing(
                 f"{RUN_BOUND_ELSEWHERE}: run {spec.run_id!r} exists but is not a training run",
                 fields={"run": spec.run_id},
             )
+        validate_new_name(spec.run_id)  # a free id: this run is created now
         return None, None
     if not spec.resume:
         raise ValidationFailed(

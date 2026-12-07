@@ -11,10 +11,10 @@ from pathlib import Path
 
 from mlverify.artifact import store
 from mlverify.artifact.schema import RESERVED_NAMES, ArtifactSpec, InputRef, check_file_name
-from mlverify.artifact.writer import ArtifactWriter
+from mlverify.artifact.writer import open_derived
 from mlverify.core.errors import IntegrityError, ValidationFailed
 from mlverify.core.hashing import sha256_file
-from mlverify.core.paths import validate_name
+from mlverify.core.paths import validate_name, validate_new_name
 from mlverify.core.time import stamp
 from mlverify.data.evidence_ref import (
     LABELS_ROLE,
@@ -124,8 +124,17 @@ def check_names(
             )
     for name, _ in evidence:
         check_name(existing, name, name, "evidence")
+        check_new_evidence_name(existing, name)
     for label_set_id in labels:
         check_name(existing, label_set_id, LABELS_ROLE, "label_set")
+
+
+def check_new_evidence_name(existing: list[EvidenceRef], name: str) -> None:
+    """An evidence name the run does not hold yet is created now, so it meets
+    ``validate_new_name``; a name it already holds (a ``--resume`` that attaches new bytes under
+    it) keeps the rule it was created under."""
+    if not any(ref.name == name for ref in existing):
+        validate_new_name(name)
 
 
 def artifact_ref(
@@ -176,7 +185,7 @@ def attach_evidence(
         inputs=[InputRef(name="source", sha256=digest)],
     )
     if store.reuse(spec, data_root, check_files=True) is None:
-        with ArtifactWriter.create(spec, data_root=data_root) as writer:
+        with open_derived(spec, data_root=data_root) as writer:
             entry = writer.add_file(path.name, path)
             if entry.sha256 != digest:
                 raise IntegrityError(

@@ -35,7 +35,7 @@ from mlverify.core.build import build_info, build_string
 from mlverify.core.errors import MLverifyError, ValidationFailed
 from mlverify.core.hashing import MANIFEST_MODES
 from mlverify.core.log import FieldValue, Status, Verdict
-from mlverify.core.paths import DatasetPaths
+from mlverify.core.paths import DatasetPaths, validate_new_name
 from mlverify.data.audit import AUDITS, AuditContext, AuditOptions, run_audit
 from mlverify.data.dataset import Dataset
 from mlverify.data.exporters import ExportSpec, export_subset
@@ -133,6 +133,9 @@ def import_cmd(
             raise ValidationFailed(
                 f"--raw-manifest must be one of {MANIFEST_MODES}, got {raw_manifest!r}"
             )
+        target = DatasetPaths.resolve(name, data_root=data_root, configs_root=configs_root)
+        if not target.card_yaml.is_file():  # a new dataset; a re-import keeps its name
+            validate_new_name(name)
         spec = ImportSpec(
             importer=importer,
             src=src,

@@ -21,7 +21,7 @@ from mlverify.code.schema import CODE_RANK, CodeGrade
 from mlverify.core.build import build_string
 from mlverify.core.errors import IntegrityError, PlanMismatchError, ValidationFailed
 from mlverify.core.hashing import md5_file, sha256_file
-from mlverify.core.paths import DatasetPaths, validate_name
+from mlverify.core.paths import DatasetPaths, validate_new_name
 from mlverify.core.records import newer_format
 from mlverify.core.time import stamp, utc_now
 from mlverify.data.access.access import DatasetAccess
@@ -250,7 +250,7 @@ def _check_id(submission_id: str) -> None:
     """A submission id names a directory under ``submit/<test>/``: path-safe, short enough for
     sync to match, and never the shared ledger's name, which lives in that directory too (spec
     2026-09-28 §3.1) -- in any case, and with any suffix (backup keeps ``.bak-*`` copies)."""
-    validate_name(submission_id)
+    validate_new_name(submission_id)  # only `stage` calls this: the id is created now
     if len(submission_id) > MAX_ID_LENGTH:
         raise ValidationFailed(
             f"submission id {submission_id!r} is longer than {MAX_ID_LENGTH} characters "

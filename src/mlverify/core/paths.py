@@ -78,8 +78,12 @@ def resolve_configs_root(override: Path | None = None) -> Path:
     )
 
 
-# Windows cannot hold a file or directory named like a device, with or without an extension, and
-# drops a trailing dot: a name either one touches cannot exist as a path segment there.
+# Names a new id or evidence name may not take (validate_new_name). Windows drops a trailing dot
+# (`a.` becomes `a`). A name whose part before the first dot is a device name: Windows 11 creates
+# most of them (tried: only a bare `nul` failed), but older Windows and tools that keep the old
+# rule (Explorer, archive tools, sync clients) may take it for the device. Only names created
+# from 1.0 on are held to this; existing ones keep loading (validate_name is the 0.18 rule, and
+# every reader uses it).
 _WINDOWS_DEVICES = frozenset(
     {"CON", "PRN", "AUX", "NUL"}
     | {f"COM{n}" for n in range(1, 10)}
@@ -88,11 +92,19 @@ _WINDOWS_DEVICES = frozenset(
 
 
 def validate_name(name: str) -> None:
-    """Dataset / plan ids become path segments; keep them boring, on Windows too."""
+    """Dataset / plan ids become path segments; keep them boring. The rule every reader of an
+    existing record applies; a name being created also goes through ``validate_new_name``."""
     if not _NAME_RE.match(name):
         raise ValidationFailed(
             f"invalid name {name!r}: must match {_NAME_RE.pattern} (letters, digits, . _ -)"
         )
+
+
+def validate_new_name(name: str) -> None:
+    """``validate_name``, plus what a new id or evidence name may not be: one that ends with
+    ``.``, or whose part before the first ``.`` is a Windows device name (case-insensitive).
+    Called where a command creates the thing, never where a stored record is read."""
+    validate_name(name)
     if name.endswith("."):
         raise ValidationFailed(f"invalid name {name!r}: a name cannot end with '.' on Windows")
     if name.split(".", 1)[0].upper() in _WINDOWS_DEVICES:

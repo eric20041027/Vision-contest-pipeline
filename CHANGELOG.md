@@ -96,9 +96,9 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
 13. **判決列的四個新欄位**：`eval judge` 寫的列多 `prereg_sha256`、`t_min`、`min_bases`、`plan_id`。0.18 以前的
     mlverify 讀到新的判決列會 FAIL，所以讀寫同一個 data root 的每個 checkout 先一起升級，再跑第一個 1.0 的
     `eval judge`。
-14. **新的拒絕**：結尾是 `.`、或第一個 `.` 之前是 Windows 保留裝置名的名字被拒絕，讀既有的 run、產物或 dataset
-    也一樣；指標參數的 key 或 value 含 `,`、`=`、`|` 或換行時被拒絕；錯誤帶的 `status` 不是 FAIL 或 ABORT 時，
-    命令以 ABORT 收尾。細節見 Changed 的「輸入的邊界」。
+14. **新的拒絕**：新建 id 或 evidence 名稱時，結尾是 `.`、或第一個 `.` 之前是 Windows 保留裝置名的名字被拒絕；
+    已經存在的 run、產物、dataset 與 evidence 名稱照常讀、照常用。指標參數的 key 或 value 含 `,`、`=`、`|` 或
+    換行時被拒絕；錯誤帶的 `status` 不是 FAIL 或 ABORT 時，命令以 ABORT 收尾。細節見 Changed 的「輸入的邊界」。
 
 ### Added
 
@@ -268,12 +268,17 @@ VERDICT 的值：
 - 丟出的錯誤自己帶的 `status` 不是 `FAIL` 或 `ABORT`（例如寫成 `OK`，或一個沒定義的字）時，命令以 `ABORT`、exit 2
   收尾，不再用那個字當 VERDICT 的 status、以 exit 0 結束。內建的錯誤類別本來就只用 `FAIL` 與 `ABORT`，
   只有自己定義 `MLverifyError` 子類別的 `--plugin` 會碰到。
-- 名字（dataset、plan、run、提交、預登記、配方、產物 kind 與 id 等會變成目錄名的 id）再多拒絕兩種：結尾是 `.`
-  的（Windows 會把結尾的點丟掉，`a.` 與 `a` 變成同一個目錄），以及第一個 `.` 之前的部分是 Windows 的保留
-  裝置名的——`CON`、`PRN`、`AUX`、`NUL`、`COM1` 到 `COM9`、`LPT1` 到 `LPT9`，不分大小寫，帶副檔名也算
-  （`nul.txt`、`con.tar.gz`）。`console`、`com10`、`v1.0` 這類只是長得像的照舊可用。訊息還是以 `invalid name`
-  開頭，status 還是 FAIL。以前這樣的名字在 Linux 與 macOS 上建得起來、搬到 Windows 就開不了；已經存在的目錄
-  名若正好是這種名字，讀它也會被拒絕。
+- 新建的名字再多拒絕兩種：結尾是 `.` 的，以及第一個 `.` 之前的部分是 Windows 的保留裝置名的——`CON`、`PRN`、
+  `AUX`、`NUL`、`COM1` 到 `COM9`、`LPT1` 到 `LPT9`，不分大小寫，帶副檔名也算（`nul.txt`、`con.tar.gz`）。
+  `console`、`com10`、`v1.0` 這類只是長得像的照舊可用。新建指的是：`data import` 的新 dataset、`data split`
+  的 plan、`train run` 與 `eval ingest` 的新 run、`eval preregister` 的主張、`fuse recipe` 的配方、
+  `submit stage` 的提交、`backup manifest` 的清單、`ArtifactWriter` 新開的產物 id（`artifact create`、
+  `artifact authorize`、`data labels`、`data diff` 都經過它）與還沒有產物的 kind，以及 run 還沒有的 evidence
+  名稱（`--evidence NAME=PATH`、`Session.attach_evidence`）。訊息還是以 `invalid name` 開頭，status 還是 FAIL。
+  已經存在的名字照常讀、照常用（`--resume`、`--replace`、重新 import 都行）；mlverify 從既有名字組出來的 id
+  （`fuse build` 的融合 run、`fuse ablate` 的變體與准入主張、evidence 副本、存取收據、程式碼追蹤）也不檢查。原因：Windows 會把結尾的點
+  丟掉（`a.` 與 `a` 變成同一個目錄）；保留裝置名在 Windows 11 上大多建得起來（試過只有單獨的 `nul` 不行），
+  但舊版 Windows 與照舊規則走的工具（檔案總管、壓縮檔、同步軟體）可能把它當成裝置。
 - 指標的 `--params`（`eval measure`、`eval anchor`、`eval sigma`、`eval preregister` 與 `submit.yaml` 的 `metric_params`）
   的 key 或 value 含 `,`、`=`、`|` 或換行時 FAIL，`reason=` 字是既有的 `invalid:`（`ValidationFailed`）。
   讀數的 id 由 `k=v` 以 `,` 串起來、再與其他欄位以 `|` 串成，這樣的參數讓兩組不同的參數得到同一個 id。

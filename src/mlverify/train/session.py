@@ -18,7 +18,13 @@ from mlverify.core.hashing import sha256_file
 from mlverify.core.paths import is_renamed, read_env, resolve_data_root, store_path
 from mlverify.data.access.access import DatasetAccess
 from mlverify.data.access.schema import AccessRef, Purpose
-from mlverify.data.evidence import RunScope, attach_evidence, check_evidence_file, label_ref
+from mlverify.data.evidence import (
+    RunScope,
+    attach_evidence,
+    check_evidence_file,
+    check_new_evidence_name,
+    label_ref,
+)
 from mlverify.data.evidence_ref import LABELS_ROLE, EvidenceRef, check_name
 from mlverify.measure.runs import load_run
 from mlverify.measure.schema import RunCard
@@ -141,6 +147,7 @@ class Session:
         file, role_used = Path(path).resolve(), role or name
         check_evidence_file(name, file, role_used)
         check_name([*record.evidence, *card.evidence], name, role_used, "evidence")
+        check_new_evidence_name([*record.evidence, *card.evidence], name)
         ref = attach_evidence(
             self.data_root,
             scope,

@@ -24,7 +24,7 @@ from mlverify.core.errors import (
     RegistryError,
     ValidationFailed,
 )
-from mlverify.core.paths import DatasetPaths, validate_name
+from mlverify.core.paths import DatasetPaths, validate_name, validate_new_name
 from mlverify.core.records import newer_format
 from mlverify.core.time import stamp
 from mlverify.data.schema import DatasetCard, Sample
@@ -123,6 +123,7 @@ def save_plan(plan: SplitPlan, paths: DatasetPaths) -> Path:
         raise MLverifyError(
             f"plan file already exists: {target}; plans are immutable, choose a new plan-id"
         )
+    validate_new_name(plan.plan_id)
     write_once_text(
         target, json.dumps(plan.model_dump(mode="json"), ensure_ascii=False, indent=1) + "\n"
     )

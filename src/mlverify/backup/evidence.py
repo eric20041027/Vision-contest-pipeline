@@ -33,6 +33,7 @@ from mlverify.core.paths import (
     logs_dir,
     resolve_stored_path,
     validate_name,
+    validate_new_name,
 )
 from mlverify.core.time import stamp
 from mlverify.data.evidence_ref import EvidenceRef, merge_refs
@@ -515,6 +516,7 @@ def build_manifest(
     validate_name(mid)
     if paths.backup_manifest(mid).exists():
         raise ValidationFailed(f"exists: manifest {mid!r}", fields={"manifest": mid})
+    validate_new_name(mid)
     # spec 2026-10-04 §4.1: stamped before the walk, so a checkpoint registered while it runs is
     # not this manifest's to list -- it makes the next one differ instead
     created = stamp()

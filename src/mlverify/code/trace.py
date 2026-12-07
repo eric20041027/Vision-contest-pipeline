@@ -38,7 +38,7 @@ from types import ModuleType
 from typing import TYPE_CHECKING, Literal
 
 from mlverify.artifact.schema import ArtifactSpec, InputRef
-from mlverify.artifact.writer import ArtifactWriter
+from mlverify.artifact.writer import open_derived
 from mlverify.code import rules
 from mlverify.code.generated import generated_locations
 from mlverify.code.schema import TraceDoc
@@ -406,7 +406,7 @@ def _commit(
             inputs=inputs,
         )
         try:
-            writer = ArtifactWriter.create(spec, data_root=data_root)
+            writer = open_derived(spec, data_root=data_root)
         except ValidationFailed as e:
             if str(e).startswith("exists:"):
                 continue

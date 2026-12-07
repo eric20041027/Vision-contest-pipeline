@@ -8,6 +8,8 @@ than the one it supports means a newer mlverify wrote the record, and the failur
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from pydantic import ValidationError
 
 from mlverify import __version__
@@ -42,6 +44,19 @@ def _unknown(error: dict) -> str | None:
     return None
 
 
+def newer_format_message(what: str, unknown: Sequence[str], others: int = 0) -> str:
+    """The ``newer_format:`` sentence: ``what`` has ``unknown`` (``"event 'x'"``,
+    ``"schema_version 2"``, a field name) that this mlverify does not know. For readers that
+    parse a record without a pydantic model; ``newer_format`` builds the same sentence."""
+    msg = (
+        f"{NEWER_FORMAT}: {what} has {', '.join(unknown)} that mlverify {__version__} does not "
+        "know; a newer mlverify wrote it (upgrade this one), or it was edited by hand"
+    )
+    if others:
+        msg += f" ({others} other problem(s))"
+    return msg
+
+
 def newer_format(error: ValidationError, what: str) -> str | None:
     """A ``newer_format:`` message when ``error`` is about something this mlverify does not
     know, else None (the caller keeps its own message)."""
@@ -49,11 +64,4 @@ def newer_format(error: ValidationError, what: str) -> str | None:
     known = [name for name in found if name is not None]
     if not known:
         return None
-    others = len(found) - len(known)
-    msg = (
-        f"{NEWER_FORMAT}: {what} has {', '.join(known)} that mlverify {__version__} does not "
-        "know; a newer mlverify wrote it (upgrade this one), or it was edited by hand"
-    )
-    if others:
-        msg += f" ({others} other problem(s))"
-    return msg
+    return newer_format_message(what, known, len(found) - len(known))

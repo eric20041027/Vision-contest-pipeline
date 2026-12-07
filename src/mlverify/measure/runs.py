@@ -12,6 +12,7 @@ from mlverify.core.errors import IntegrityError, PlanMismatchError, ValidationFa
 from mlverify.core.hashing import sha256_file
 from mlverify.core.legacy import FUSE_FRAMEWORKS
 from mlverify.core.paths import run_path, validate_name
+from mlverify.core.records import newer_format_message
 from mlverify.core.time import stamp
 from mlverify.data.schema import DatasetCard
 from mlverify.measure.schema import RunCard
@@ -19,6 +20,9 @@ from mlverify.measure.schema import RunCard
 # The `source.framework` a run card carries when `mlverify fuse build` wrote it. Owned here, not by
 # the fusion layer: the measurement layer must recognise a fused run without importing fusion.
 FUSE_FRAMEWORK = "mlverify.fuse"
+# The events `history.jsonl` holds; every writer since 0.2 (ingest, train run, fuse build)
+# writes `replace`.
+HISTORY_EVENTS = frozenset({"replace"})
 
 
 def is_fused(card: RunCard) -> bool:
@@ -110,7 +114,8 @@ def replacements(data_root: Path, run_id: str) -> list[tuple[str, str, str]]:
     In file order. Only ``replace`` events that name a ``subset`` count: ``train run`` writes
     ``replace`` events for a ``field`` (the weights hash), which touch no prediction file. An
     event is listed even when the new bytes equal the old ones; deciding what changed is the
-    caller's business.
+    caller's business. An event this mlverify does not write is ``newer_format:``: a later
+    version may record something here that changes what a replacement means.
     """
     path = run_dir(data_root, run_id) / "history.jsonl"
     if not path.is_file():
@@ -132,7 +137,15 @@ def replacements(data_root: Path, run_id: str) -> list[tuple[str, str, str]]:
                 f"bad ledger row: not a JSON object: {line[:80]!r}",
                 location=f"{path.name}:{lineno}",
             )
-        if row.get("event") != "replace" or "subset" not in row:
+        event = row.get("event")
+        if event is None:  # every released writer names the event
+            raise ValidationFailed("bad ledger row: no event", location=f"{path.name}:{lineno}")
+        if event not in HISTORY_EVENTS:
+            raise ValidationFailed(
+                newer_format_message("history row", [f"event {event!r}"]),
+                location=f"{path.name}:{lineno}",
+            )
+        if "subset" not in row:
             continue
         # append_history always stamps the row and both writers record the old sha; without
         # either, the replacement cannot be placed against a claim or a reading, and guessing

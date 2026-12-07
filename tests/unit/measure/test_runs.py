@@ -102,6 +102,23 @@ def test_replacements_refuses_a_row_that_is_not_json(tmp_path):
     assert seen.value.location == "history.jsonl:2"
 
 
+def test_replacements_refuses_an_event_this_mlverify_does_not_know(tmp_path):
+    append_history(tmp_path, "r1", {"event": "replace", "subset": "valA", "old_sha256": "a"})
+    append_history(tmp_path, "r1", {"event": "future_event", "subset": "valA"})
+    with pytest.raises(
+        ValidationFailed, match="^newer_format: history row has event 'future_event' that"
+    ) as seen:
+        replacements(tmp_path, "r1")
+    assert seen.value.location == "history.jsonl:2"
+
+
+def test_replacements_refuses_a_row_without_an_event(tmp_path):
+    append_history(tmp_path, "r1", {"subset": "valA", "old_sha256": "a"})
+    with pytest.raises(ValidationFailed, match="^bad ledger row: no event") as seen:
+        replacements(tmp_path, "r1")
+    assert seen.value.location == "history.jsonl:1"
+
+
 def test_replacements_refuses_a_history_file_that_is_not_utf8(tmp_path):
     path = run_dir(tmp_path, "r1") / "history.jsonl"
     path.parent.mkdir(parents=True)

@@ -10,7 +10,10 @@ that fits --
   the snapshot rules skip (a hidden or cache segment, a directory holding ``pyvenv.cfg``) is not
   "in the root": a virtualenv inside the project holds distributions, not the project's code;
 - ``stdlib`` / ``distribution``: under the standard library or a site directory, the most specific
-  directory deciding (a site-packages inside a standard-library directory holds distributions);
+  directory deciding (a site-packages inside a standard-library directory holds distributions).
+  A file is where its links lead, with one exception: a name the standard library holds is
+  ``stdlib`` wherever it leads (Debian and Ubuntu link ``<stdlib>/sitecustomize.py`` to ``/etc``,
+  and every interpreter imports it). A link in a site directory is whatever it leads to;
 - ``outside``: anything else, a module inside a zip included --
 
 and the result is a ``code_trace`` artifact bound to the attempt as ``code_trace.a<n>.<seq>``.
@@ -27,7 +30,7 @@ import os
 import site
 import sys
 import sysconfig
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
@@ -151,6 +154,11 @@ def _resolved(file: str | Path) -> Path:
         return Path(os.path.abspath(file))
 
 
+def _named(file: str | Path) -> Path:
+    """The file's path as it is named: made absolute, no link followed."""
+    return Path(_plain(os.path.abspath(file)))
+
+
 def _key(path: Path) -> str:
     return os.path.normcase(str(path))
 
@@ -158,6 +166,20 @@ def _key(path: Path) -> str:
 def _in_a_file(path: Path) -> bool:
     """A path below something that is a file: a module inside a zip (or an egg)."""
     return not os.path.isfile(path) and any(os.path.isfile(parent) for parent in path.parents)
+
+
+def _places(
+    stdlib: Sequence[Path], site: Sequence[Path], spell: Callable[[Path], Path]
+) -> list[tuple[str, ModuleClass]]:
+    """The directories as ``spell`` writes them: the most specific first, the stdlib first on a
+    tie."""
+    found: list[tuple[str, ModuleClass]] = [(_key(spell(d)), "stdlib") for d in stdlib]
+    found += [(_key(spell(d)), "distribution") for d in site]
+    return sorted(found, key=lambda place: -len(place[0]))
+
+
+def _place_of(key: str, places: Sequence[tuple[str, ModuleClass]]) -> ModuleClass | None:
+    return next((cls for place, cls in places if key_within(key, place)), None)
 
 
 class _Root:
@@ -183,15 +205,16 @@ class _Classifier:
         site: Sequence[Path],
     ) -> None:
         self.generated = [(name, _key(_resolved(place))) for name, place in generated.items()]
-        # Innermost root first; then the most specific place, the stdlib first on a tie.
-        self.roots = sorted((_Root(root) for root in roots), key=lambda r: -len(r.key))
-        places = [(_key(_resolved(d)), "stdlib") for d in stdlib]
-        places += [(_key(_resolved(d)), "distribution") for d in site]
-        self.places: list[tuple[str, ModuleClass]] = sorted(places, key=lambda p: -len(p[0]))
+        self.roots = sorted((_Root(root) for root in roots), key=lambda r: -len(r.key))  # innermost
+        self.places = _places(stdlib, site, _resolved)
+        self.named = _places(stdlib, site, _named)  # for a name the standard library holds
         self._venv: dict[str, bool] = {}
 
-    def classify(self, path: Path, key: str | None = None) -> Classified:
-        """The class of a resolved path; ``key`` is its ``_key`` when the caller has it."""
+    def classify(
+        self, path: Path, key: str | None = None, *, named: Path | None = None
+    ) -> Classified:
+        """The class of a resolved path; ``key`` is its ``_key`` when the caller has it, ``named``
+        the same file before its links were followed."""
         key = _key(path) if key is None else key
         if _in_a_file(path):
             return Classified("outside", path.as_posix())
@@ -203,10 +226,10 @@ class _Classifier:
             found = self._in_root(root, path)
             if found is not None:
                 return found
-        for place, cls in self.places:
-            if key_within(key, place):
-                return Classified(cls, path.as_posix())
-        return Classified("outside", path.as_posix())
+        cls = _place_of(key, self.places)
+        if cls is None and named is not None and _place_of(_key(named), self.named) == "stdlib":
+            cls = "stdlib"  # the standard library holds the name; the link leads out of it
+        return Classified(cls or "outside", path.as_posix())
 
     def _is_venv(self, directory: Path) -> bool:
         key = _key(directory)
@@ -244,7 +267,7 @@ def classify_file(
 ) -> Classified:
     """The class of one file (module docstring). Only a file listed in a root's index is read."""
     classifier = _Classifier(roots=roots, generated=generated, stdlib=stdlib, site=site)
-    return classifier.classify(_resolved(path))
+    return classifier.classify(_resolved(path), named=_named(path))
 
 
 def _file_of(module: object) -> str | None:
@@ -282,7 +305,7 @@ def classify_modules(
         if key in seen:
             continue
         seen.add(key)
-        found = classifier.classify(path, key)
+        found = classifier.classify(path, key, named=_named(file))
         counts[found.cls] += 1
         if found.generated_by is not None:
             generated_by[found.generated_by] = generated_by.get(found.generated_by, 0) + 1

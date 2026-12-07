@@ -1021,3 +1021,130 @@ spec 第 5 節：草稿不進 repo。草稿放在開發機桌面的 `mlverify-la
 - 名字被佔走時只說明、不設法讀到資料夾那一份：換一個沒人用的套件名，或用 `python -m mlverify`。
 - 去掉 `\\?\` 前綴那一步沒有自動測試，只有審查者在 uv 管理的 Python 上實測。
 - `cwd` 在命令執行中被刪掉時，`Path.cwd()` 的例外不會變成 `MLverifyError`（沒有處理，也沒有測試）。
+
+## 凍結前的格式項（2026-12-06）
+
+12/5 的架構審查列出 1.0 凍結格式之前要定的事，12/6 寫成計畫，第一批定成下面十四條裁決；使用者 12/6 說「開始執行」，接受了這十四條。審查報告、證據與計畫留在本機，沒有進 git；括號裡的代號（B-4、A5、C-3…）是審查報告的編號。分支 `fix/pre-1.0-format`，從 `fix/plugin-cwd-dicom-glob` 的 `1c27058`（上一節的紀錄）開出，10 個程式 commit（`c97b333` 到 `4b51456`），再加這份紀錄。它疊在上一節的分支上，上一節講的推送順序也適用。
+
+### 做了什麼
+
+- **判決綁住主張的文字**（`c97b333`，C-3）：判決列多四個選用欄位 `prereg_sha256`、`t_min`、`min_bases`、`plan_id`。`eval judge` 的重判規則、`eval status`、`eval report`、`submit stage` / `final` 與 `next` 都經 `bound_judgements` 讀判決，sha 與這個 configs root 的主張不同的列不算。`eval status` 以 `foreign_judgements=` 報這種列的個數，大於 0 才寫。
+- **`newer_format:`**（`448a8a4`，B-4）：新模組 `mlverify.core.records` 判斷 pydantic 的錯誤是不是「不認得的欄位、不認得的事件、比 1 高的 `schema_version`」。mlverify 自己存下的紀錄（台帳列、卡、yaml、manifest、收據、split plan、`stage.json`、dataset diff 等）被解析的地方都經過它；例外類別與 `location` 不變，只換訊息。八個帶 `schema_version` 的模型都加了同一個檢查。寫入的位元組不變。
+- **一個字一個 status**（`e02f35d`，D-H4）：封槍後的拒絕改成 FAIL `ledger_locked:`，`backup manifest` 走訪漏檔改成 ABORT `walk_incomplete:`。`tests/unit/test_reason_words.py` 掃原始碼裡 `mlverify.core.errors` 每個例外類別的建構呼叫，同一個字出現在兩種 status 下就失敗。
+- **VERDICT 的名字**（`4d2ac26`、`228b7e5`、`694a950`，A5、D-M2）：`data` 群組的 `cmd=` 加 `data.` 前綴、`name=` 改成 `dataset=`，`--name` 另收 `--dataset`；失敗的 `submit stage` 把快照 id 放在 `snapshot=`，`code=` 只放等級。`docs/reference/cli.md` 新增「VERDICT 的文法」一節。`228b7e5` 把九個 `data` 命令在資料集不存在時的 status 逐一釘住。
+- **`DatasetPaths.configs_submissions_log`**（`8ef8530`，A2）：原本的 `submissions_log` 改名，指的檔與命令讀寫的檔都不變。
+- **輸入的邊界**（`e4b3523`、`f977e82`、`4b51456`，D-M1、B-11、B-12）：例外的 `status` 不是 FAIL 或 ABORT 時當 ABORT；名字拒絕結尾的 `.` 與 Windows 保留裝置名；指標參數拒絕 `,`、`=`、`|` 與換行。`4b51456` 另外用測試釘住 `reading_id`、預測檔的一行與 `estimate_id` 現在的輸出。
+- **承諾的文字**（這份紀錄的 commit）：`CHANGELOG.md` 表頭與 `[1.0.0rc1]` 的「1.0 承諾的契約」加同樣的四句（一個字一個 status、`newer_format:`、VERDICT 的文法與 `--json`、內建登記名稱與外掛同名）；「從 0.18 升上來」加第 11 到 14 項；`[1.0.0rc1]` 的「輸入的邊界」併成一個清單。`docs/reference/python-api.md` 加選用掛鉤方法與外掛名稱前綴兩句。`cli.md` 文法第 2 條寫明 FAIL 與 ABORT 都有 `reason=`，以及字與 status 的對應。`CLAUDE.md` / `AGENTS.md` 與 orientation skill（`.claude`、`.agents` 兩邊）加 `newer_format:` 的意思。
+
+### 裁決
+
+計畫的十四條，使用者 12/6 以「開始執行」接受。每條附判斷錯了的代價。
+
+1. **不替每一列加版本欄位，改成凍結讀者的規則**（B-4）。1.0 的讀者遇到不認得的欄位、不認得的事件、比自己高的 `schema_version` 一律 FAIL `newer_format:`，其他讀不動的情況用既有的字；1.0 寫出的位元組不變，0.18 也還讀得動沒用到新欄位的列。代價：一列在哪一版的規則下寫的，只能從它有哪些欄位推斷；手改 yaml 打錯欄位名也會得到 `newer_format:`（訊息說兩種可能）。
+2. **`data` 群組的 `cmd=` 加 `data.` 前綴，識別欄位從 `name=` 改成 `dataset=`**（A5）。`--name` 保留，另收 `--dataset`。代價：比對 `cmd=split` 或 `name=` 的 0.x 腳本要改。
+3. **別的主張文字判出的判決列「不算」，不 FAIL**（C-3）。審查建議 FAIL `mismatch:`；不採用，因為台帳只增不改，一筆外來的列會讓這個 checkout 永遠 FAIL，而候選已經量過、不能換 id 重新主張。代價：外來的列不擋任何命令，要看 `eval status` 的 `foreign_judgements=` 才知道有。
+4. **兩個撞名的字分開**（D-H4）。`locked:` 只給檔案鎖的競爭（ABORT），封槍後的拒絕改成 `ledger_locked:`（FAIL）；`manifest_incomplete:` 只給「清單比 run 登記的少」（FAIL），走訪漏檔改成 `walk_incomplete:`（ABORT）。承諾加一句：同一個字永遠對應同一個 status。代價：比對 `locked:` 判斷封槍的腳本要改；沒有字的失敗在 1.x 仍然只能靠 exit code 分辨。
+5. **`--json` 的 `result` 不在承諾內**（D-M2）。承諾的是 `cmd`、`status`、`fields`。代價：依賴 `result` 的腳本沒有保證；之後要承諾某幾個命令的 `result` 是 MINOR。
+6. **判決列的四個新欄位是選用的**（C-3）。1.0 之前寫的列沒有它們，照舊算數。代價：1.0 之前的 PASS 仍然只靠 id 對回主張。
+7. **不認得的事件不略過**（B-4）。只增不改的台帳讀到不認得的 `event` 就 FAIL `newer_format:`；略過會讓舊版少看一個事件（例如 `lock`）還繼續做決定。代價：一個 data root 的寫入者仍然要一起升級，跟以前一樣。
+8. **`DatasetPaths.submissions_log` 改名為 `configs_submissions_log`**（A2）。正在用的台帳由內部函式 `mlverify.submit.location.locate` 決定，不列入承諾。代價：`ledger: shared` 時的台帳路徑，1.0 沒有公開的取法。
+9. **`Metric.compute` 不加 context 物件，改寫承諾的規則**（D-M6）。MINOR 可以替 Protocol 新增選用的掛鉤方法；內建的登記名稱可以在 MINOR 新增，外掛名稱建議帶專案前綴。代價：第一個需要新輸入的指標，會有一個新入口與 `compute` 並存到 2.0。
+10. **scikit-learn 留在核心相依**（D-M7）。`iterative-stratification`（`data split` 的分層用它）本來就相依 scikit-learn 與 scipy，移到 extra 不會讓安裝變輕；延後 import 是第三批的 A6。這條只記在這裡，不寫進承諾。代價：每個訓練 venv 在 1.x 都帶這兩個套件。
+11. **名字只多擋兩種**（B-11）。結尾是 `.` 的，以及 Windows 的保留裝置名（不分大小寫，帶副檔名也算）。只差大小寫的兩個 id 這次不擋，之後用新的 `reason=` 字加是 MINOR。代價：Linux 上仍然能建 `Baseline` 與 `baseline` 兩個 run，這樣的 data root 搬不到 Windows 或 macOS。
+12. **`reading_id` 的格式不改，改成拒絕含分隔符的參數**（B-12）。key 或 value 含 `,`、`=`、`|` 或換行時 FAIL `invalid:`；台帳裡已有的 id 照舊。代價：參數值想放逗號的指標要換分隔符。
+13. **例外的 `status` 不合法時一律當 ABORT**（D-M1）。代價：無。
+14. **`submit stage` 的 `code=` 只放等級**（D-M2），由下面的 R14b 修改過。`code=` 是 `declared`、`commit`、`snapshot`、`traced` 之一；失敗時指出是哪個快照，計畫寫的是 `code_snapshot=`，實作是 `snapshot=`。代價：比對 `code=<快照 id>` 的腳本要改。
+
+下面是執行中由控制者代使用者決定的裁決，依決定的先後排列，都還等使用者覆核。其中 R14b 改了使用者 12/6 接受的第 14 條。
+
+- **P1**（開工前）：Task 3 的掃描把第一個參數是 `newer_format(...) or <式子>` 的 raise 也算成 `newer_format` 這個字，`test_the_two_split_words` 多斷言它只有 FAIL。理由：承諾說一個字一個 status，而這個字是這次新加的。代價：幾行測試。
+- **P2**（開工前）：Task 5 在 `[1.0.0rc1]` 加一行說明改名；計畫的 `git add` 已經包含 `CHANGELOG.md`，但沒有一步寫那一行。代價：無。
+- **P3**（開工前）：Task 2 的檔案清單只是指引，規則是「mlverify 自己存下的紀錄被解析成模型的地方」。命令列選項的解析不算讀紀錄，照舊。依這條，清單以外的四個讀取點也接上了：`data/split.py` 的 `load_plan`、`submit/stage.py` 的 `load_staged`、`backup/manifest.py` 的 `load_manifest`、`data/access/receipt.py` 的 `read_receipt`。代價：打錯的命令列選項仍然報 pydantic 的原文。
+- **`TraceDoc` 的測試**（Task 2 審查後）：計畫要的「程式碼快照」測試寫在 `TraceDoc` 上。`snapshot.json` 是沒有模型的 dict，沒有驗證器可測；`code/schema.py` 裡帶 `schema_version` 的模型是 `TraceDoc`。代價：`snapshot.json` 的版本仍然沒有人檢查（見開放待辦）。
+- **整份形狀不對的文件**（Task 2 審查後記下）：計畫要求「不認得的欄位優先」，所以一份完全對不上的文件現在也說 `newer_format:`。`artifact/authorization.py` 對這種情況不再說 `invalid:`，`test_something_that_is_not_an_authorization_is_invalid` 的斷言跟著改了。代價：把別種文件當成授權讀時，訊息說「較新的版本寫的或被手改過」，沒有說「這不是授權」。
+- **P4**（Task 3）：字的掃描涵蓋 `mlverify.core.errors` 每個例外類別的建構呼叫，包括由輔助函式回傳的（例如 `code/snapshot.py` 的 `_mismatch`），不只 `raise` 敘述。代價：無，只是掃得更廣。
+- **R14b**（Task 4 審查後）：失敗的 `submit stage` 把快照 id 放在 `snapshot=`，不放 `code_snapshot=`。理由：審查要的是一個鍵不帶兩種值，而 `train run` 從 0.18 起就印 `code_snapshot=ok|partial|none`；`snapshot` 當時不是任何 VERDICT 的鍵。使用者 12/6 接受第 14 條的 `code_snapshot=` 時不知道這件事，所以這條改了已接受的裁決，要在最後向使用者報告。代價：如果判斷錯了，rc1 之前要在三處程式與文件再改一次名。
+- **P5**（Task 6）：Task 6 的三個行為改變各在做那個改變的 commit 裡寫一項 `[1.0.0rc1]`。理由：每個改變都要記在那個條目，而 Task 7 的清單不包含這三項。代價：無。
+- **P6**（Task 7）：計畫 Task 7 Step 5 的全套測試由控制者另外跑（先在 `4b51456` 用 3.12 帶覆蓋率，再在最後的 head 跑四個 Python 版本），不由 Task 7 的實作者跑。數字與整條分支的審查結果，在審查之後用一個文件 commit 補進這一節。代價：多一個文件 commit。
+- **P7**（Task 7）：「從 0.18 升上來」多一項指向 Task 6 的三個拒絕（第 14 項）。理由：0.18 的使用者升級時會碰到，而他們讀的是那份清單。代價：多一項重複的說明。
+
+### 審查
+
+每個 task 一位實作者、一位審查者。Task 1、2 的實作者與審查者是 opus，Task 3 到 6 是 sonnet，Task 7 的實作者是 opus。
+
+- **Task 1**：Approved，沒有 Critical / Important。實作者改了兩個既有測試：`tests/unit/submit/test_final.py` 偽造的 `p-late` 列是抄 `p-good` 的判決，現在帶著別的主張的 sha、被正確地丟掉，所以改成經 `log_claim` 登記；`tests/unit/test_append_only_ledgers.py` 釘住的判決列多四個 null 鍵。控制者判定兩者都是這個 task 本來就會造成的。diff 裡看不出相容性測試有沒有跑，控制者在 `c97b333` 重跑 `test_compat_v0170.py` 與 `test_compat_v0180.py`（46 passed）。四個 Minor 延後；其中「升級說明沒寫 0.18 讀新判決列會 FAIL」由這份紀錄的 commit 補上（「從 0.18 升上來」第 13 項），其餘三個在開放待辦。
+- **Task 2**：第一次執行在中途因 API 逾時中斷，留下未 commit 的改動，同一位實作者接著做完。Approved，沒有 Critical / Important。實作者提的五點：整份形狀不對的文件變成 `newer_format:`（見裁決）；來源稽核有三種情況說 `newer_format:` 而不是 `mismatch:`，仍是 `IntegrityError`、FAIL；`snapshot.json` 不檢查版本（見 `TraceDoc` 的裁決）；`tests/unit/code/test_code_schema.py` 的 leaf-import 測試改名，允許清單多了 `mlverify.core.records`；清單外的四個讀取點依 P3 接上。控制者 grep 確認沒有地方把 `ValidationFailed` 或 `MLverifyError` 包成 ABORT 類別重丟。六個 Minor 延後。
+- **Task 3**：沒有發現。掃描找到 892 個建構呼叫，472 個帶字，118 個不同的字；改名前只有 `locked` 與 `manifest_incomplete` 出現在兩種 status 下。開工時答應過使用者：掃到第三個撞名的字就停下來問怎麼分。沒有第三個，所以沒有問。審查者 grep 確認沒有文件還把 `locked:` 用在封槍、把 `manifest_incomplete` 用在走訪漏檔。三個 Minor 延後。
+- **Task 4**：實作者回報 `data lineage` 在資料集不存在時是 ABORT（`PlanMismatchError` 的 `plan not found`），所以把名字測試放寬成 FAIL 或 ABORT。控制者在審查前請實作者把九個命令的 status 逐一釘住（`228b7e5`：`lineage` 是 ABORT，其他八個是 FAIL），並在最後的程式上重跑。審查結果是 Needs fixes：一個 Important（`.claude/skills/mlverify-train-submit-backup/reference.md` 與鏡射仍說失敗的 `submit stage` 的 `code=` 帶快照 id），四個 Minor（extend-registry skill 的 grep 樣式 `cmd=audit\.` 對不到新名字；沒有測試看成功的 VERDICT 帶 `dataset=`；文法第 2 條說「失敗時」，其實 FAIL 與 ABORT 都算；`code_snapshot=` 會有兩種值）。第 4 個 Minor 由 R14b 回答；Important、R14b 與前兩個 Minor 在一輪修正裡做完（`694a950`），重審沒有新的問題。第 3 個 Minor 由這份紀錄的 commit 改掉。
+- **Task 5**：Approved，沒有 Critical / Important。控制者確認 `__version__` 仍是 `1.0.0rc1`。兩個 Minor 延後。
+- **Task 6**：Approved，沒有 Critical / Important。控制者在 `4b51456` 跑兩個相容性測試、`test_reason_words.py` 與 `test_public_api.py`（50 passed），並確認三個 commit 各帶自己的 CHANGELOG 項。審查者指出 `[1.0.0rc1]` 的「輸入的邊界」中間多一個空行、後面多一個空行，由這份紀錄的 commit 改掉；另一個 Minor 延後。
+- **Task 7**（這份紀錄的 commit）的審查與整條分支的審查，在它們做完之後補進這一節。
+
+### 測試結果
+
+下表是每個 task 跑的聚焦測試，都在 Windows、Python 3.12（`.venv`）上，`--no-cov`。全套測試與四個 Python 版本的結果還沒有，跑完後由之後的 commit 補進這一節。
+
+| commit | 範圍 | passed | skipped | failed | 備註 |
+|---|---|---|---|---|---|
+| `c97b333` | `tests/unit/measure`、`submit`、`gates`、`test_cli_eval.py`、`test_cli_next.py`、兩個相容性測試 | 1105 | 0 | 0 | 兩個修正之後的最後一次 |
+| `c97b333` | `tests/unit/backup`、`provenance`、`test_append_only_ledgers.py`、`test_cli_submit.py`、六個 `test_e2e_*`、`test_gc_references.py`、`test_regression_gate.py`、`test_public_api.py` | 1160 | 5 | 1 | 失敗的是釘住位元組的判決列，改了之後那兩個檔 63 passed |
+| `c97b333` | `test_compat_v0170.py`、`test_compat_v0180.py`（控制者） | 46 | 0 | 0 | |
+| `448a8a4` | `tests/unit/core`、`measure`、`submit`、`artifact` | 1251 | 1 | 1 | 失敗的是改了斷言的授權測試；改了之後 `test_authorization.py` 90 passed |
+| `448a8a4` | `tests/unit/data`、`code`、`backup` | 978 | 6 | 0 | |
+| `448a8a4` | `tests/unit/train`、`fuse`、兩個相容性測試 | 516 | 5 | 0 | |
+| `448a8a4` | `tests/unit/provenance`、`test_cli_eval.py` | 895 | 5 | 0 | |
+| `e02f35d` | `test_reason_words.py`、`tests/unit/submit`、`backup`、`gates`、`test_cli_submit.py`、`test_cli_backup.py`、`test_e2e_submit.py`、`test_e2e_backup.py`、`test_regression_gate.py` | 942 | 0 | 0 | |
+| `228b7e5` | `test_cli.py`、`tests/unit/core`、`data`、`submit`、`provenance/test_cli_diff.py`、`test_cli_submit.py`、`test_e2e_flow.py`、`test_e2e_submit.py`、`test_quickstart_example.py` | 1209 | 1 | 0 | 在拿掉一行沒用的 `import re` 之前跑；拿掉之後 `test_cli.py` 重跑通過 |
+| `694a950` | `test_cli.py`、`tests/unit/submit`、`test_cli_submit.py`、`test_e2e_submit.py`、`test_reason_words.py` | 616 | 0 | 0 | 修正那一輪 |
+| `8ef8530` | `tests/unit/core`、`submit`、`backup`、`gates`、`provenance/test_index.py`、`test_public_api.py`、`test_e2e_shared_ledger.py` | 1142 | 1 | 0 | |
+| `8ef8530` | `test_cli_submit.py`、`test_e2e_submit.py`、`test_e2e_code.py`、`test_e2e_backup.py` | 39 | 0 | 0 | |
+| `f977e82` | `tests/unit/core`、`artifact`、`data`、`fuse`、`train`、`test_reason_words.py` | 1237 | 6 | 0 | |
+| `4b51456` | `test_cli.py`、`tests/unit/core`、`measure`、`gates`、`test_cli_eval.py`、兩個相容性測試、`test_reason_words.py` | 898 | 1 | 0 | |
+| `4b51456` | 兩個相容性測試、`test_reason_words.py`、`test_public_api.py`（控制者） | 50 | 0 | 0 | |
+| 這份紀錄的 commit | `test_public_api.py`、`test_skills_plugin.py`、`test_package.py`、`test_regression_gate.py`、`test_rename_to_mlverify.py`（讀這次改的文件的測試） | 74 | 0 | 0 | 只改文件 |
+
+每個行為改變的新測試都先在舊程式上看過失敗。在 Claude 桌面 app 的 shell 裡已知會失敗的 14 個 code-trace 測試，在涵蓋它們的幾次（`448a8a4` 的 `train` 與 `backup`、`8ef8530` 的 `test_e2e_code.py`、`f977e82` 的 `artifact` 與 `train`）都沒有出現。
+
+### 開放待辦
+
+計畫先列下的：
+
+- 只差大小寫的兩個 id 現在建得起來（例如 `Baseline` 與 `baseline`），這樣的 data root 搬不到 Windows 或 macOS。要擋就在每個建立 id 的地方查同一層的既有名字，用新的 `reason=` 字（1.x 的 MINOR）。
+- `eval judge` 與 `submit stage` 的 VERDICT 不印判決用的門檻（`t_min`、`min_bases`），`submit.yaml` 也沒有准入的下限，任何門檻判出的 PASS 都准入。要補就加 VERDICT 欄位與 `submit.yaml` 的選用欄位，都是 MINOR。
+- DICOM 與 COCO 匯入缺相依套件時的失敗沒有 `reason=` 字，status 不在承諾內。給它一個新字是 MINOR。
+- `WriteResult.fields` 在承諾清單上，但框架沒有讀它：`submit/stage.py` 只用 `rows`、`samples`、`missing`，writer 填的 `fields` 不會出現在任何地方。要嘛讓 `submit stage` 把它放進 VERDICT 或 `stage.json`（MINOR），要嘛在 `python-api.md` 寫明它目前沒有作用。
+- `fix/open-minors`（W8，`mlverify report`）合併前要對過三件事：讀判決要經 `bound_judgements`（`submit/gate.py` 的 `latest_judgements` 已經改成經過它），台帳路徑用 `configs_submissions_log`，`data` 命令的名字帶 `data.` 前綴。rebase 之後 grep 這三個名字、跑它的測試。
+- 審查報告的第二批（C-1、C-2、B-1 到 B-3、D-H1、D-H2、D-H3，以及 C-4 的措辭）還沒排程。
+
+讀紀錄與 `newer_format:`（Task 2）：
+
+- `snapshot.json` 寫了 `schema_version`（`code/scan.py` 的 `_SNAPSHOT_SCHEMA`），但沒有任何地方讀它。讀 `TraceDoc` 的兩處（`code/grade.py`、`train/coderun.py`）把驗證失敗吞掉，等級靜靜降成 `snapshot`，所以讀不動或較新版寫的 trace 只會讓等級變低、不會 FAIL。要關掉就替 `snapshot.json` 加讀取時的版本檢查，並讓讀 trace 的地方把 `newer_format:` 往上報。
+- `code/snapshot.py` 的 `_manifest` 依訊息是否以 `bad manifest:` 開頭決定要不要轉成 `IntegrityError` `mismatch:`。程式碼快照的 manifest 有不認得的欄位或更高的 `schema_version` 時，現在以 `ValidationFailed` `newer_format:` 出去（仍是 FAIL）；那段 docstring 沒寫這條路，也沒有測試。要關掉就補 docstring 與測試，或改成依例外類型分流。
+- `mlverify.core.records` 處理 `union_tag_invalid` 的分支照現在的寫法不會觸發：pydantic 把 union 的位置放在 `loc`，最後一段不是 `event`。目前沒有模型用這種 union；第一個用的模型出現時，補測試並修判斷。
+- `schema_version` 寫成 JSON 字串 `"2"` 時，寬鬆轉型讓它走回舊的訊息，不是 `newer_format:`。mlverify 自己不會寫字串；要一致就先拒絕非整數。
+- `data/labels.py` 的 `load_label_set` 讓 pydantic 的錯誤直接出去，沒有包成 mlverify 的例外（這次之前就是這樣）。要關掉就包成 `ValidationFailed`，並經過 `newer_format`。
+- 四行的 `schema_version` 驗證器在八個模型裡各寫一次（計畫要求這樣寫）。抽成一個共用的驗證器是 PATCH。
+
+`reason=` 字（Task 3、Task 4）：
+
+- `tests/unit/test_reason_words.py` 看不到幾種寫法：屬性呼叫（`errors.ValidationFailed(...)`）、`as` 別名、先組在變數裡的訊息、`.format()` 與 `%`、定義在 `mlverify.core.errors` 以外的子類別。`Scan.skipped` 有計數，但沒有測試限制它。要關掉就擴充掃描，或替 `skipped` 加上限的斷言。
+- 同一個函式裡同時有 `newer_format(...) or …` 與別的例外類別時，P1 的歸屬規則會把 `newer_format` 也算給那個類別。今天沒有這樣的函式；出現時掃描會誤報撞名，到時候把歸屬改成只看同一個 raise。
+- `tests/unit/backup/test_completeness.py` 以子字串 `"walk_incomplete:" in verdict` 斷言，可以改成錨定在 `reason=` 欄位上。
+- `data lineage` 在資料集不存在時是 ABORT（`PlanMismatchError` 的 `plan not found`，沒有字），其他八個 `data` 命令是 FAIL。這是審查 D-H4 的「plan not found」，不在第一批；`tests/unit/test_cli.py` 的 `test_data_commands_are_named_data_dot` 釘住這個現況，改的時候一起改。
+
+判決綁主張（Task 1）：
+
+- `measure/judge.py` 讀預登記台帳兩次（`bound_judgements` 與 `claim_shas` 各一次）。合成一次是 PATCH。
+- `measure/judge.py` 的 tuning 分支仍然自己算 `next(iter(pairs.values()))[0].plan_id`，跟新算的 `plan_id` 重複。改成共用一個值是 PATCH。
+- 沒有測試直接驗證：同 id 的外來判決列不算之後，那份主張在 `eval status` 裡過了 48 小時會變成沒有判決的主張。補一個測試即可。
+
+名字與參數（Task 6）：
+
+- `validate_name` 在讀既有的 run、產物與 dataset 時也會跑，所以 Linux 使用者已有的、結尾是 `.` 或是保留裝置名的名字，現在讀也被拒絕（計畫第 11 條接受了拒絕，讀的一側寫在 CHANGELOG）。要讓這些名字還讀得到，就要把讀與建立的檢查分開。
+- 這台機器沒有裝 mypy，`run_command` 拿掉的 `# type: ignore` 只有 ruff 看過。在裝了 mypy 的環境跑一次即可確認。
+- `measure/metrics/base.py` 對 key 與 value 的檢查是一個很密的 `any(...)`，換行字元寫成 `chr(10)`、`chr(13)`（這台機器的工具會解碼跳脫字元，所以是刻意的）。拆開寫是 PATCH。
+
+測試整理（Task 5）：
+
+- ruff 重排之後，`tests/unit/test_cli_submit.py` 與 `tests/unit/submit/test_sync.py` 有註解掛在右括號上，只是外觀。
+- 沒有測試證明 `ledger: shared` 時 configs 底下的台帳檔被忽略。補一個測試即可。

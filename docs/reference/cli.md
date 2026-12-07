@@ -80,7 +80,7 @@ VERDICT cmd=next status=OK dataset=demo plan=fixed-v1 gate=3 step=claim pending=
 每個命令的 VERDICT 行照下面五條寫；這五條在 1.0 的承諾內。
 
 1. 一行以 `VERDICT ` 開頭，後面是以單一空白分隔的 `key=value`。
-2. 第一個是 `cmd=`，第二個是 `status=`；失敗時第三個是 `reason=`。其餘欄位的順序不在承諾內。
+2. 第一個是 `cmd=`，第二個是 `status=`；`status=FAIL` 與 `status=ABORT` 時第三個是 `reason=`。其餘欄位的順序不在承諾內。同一個 `reason=` 字（例如 `locked:`、`ledger_locked:`）永遠對應同一個 status；`reason=` 沒有字的失敗，status 不在承諾內，之後的 MINOR 可以給它一個字。
 3. 值不含空白、`"`、`=` 時原樣寫，否則（包含空字串）寫成 JSON 字串；布林是 `true` / `false`，浮點數是 Python 的 `repr`。
 4. 一個命令可以印不只一行 `VERDICT`（`data audit` 每個檢查一行）。最後一行是命令本身的，exit code 跟它走。
 5. `--json` 時 stdout 是一份 JSON，`cmd`、`status`、`fields` 與 VERDICT 相同，在承諾內；`result` 不在承諾內。

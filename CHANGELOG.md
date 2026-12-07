@@ -5,6 +5,10 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
 ## 版本規則
 
 - **1.0 承諾的契約**：既有欄位的意思、既有的 VERDICT 欄位、既有的 `reason=` 字、exit code 的類別（0 = OK 或 WARN、1 = FAIL、2 = ABORT）、產物的佈局與 manifest、紀錄與台帳的形狀，以及 `docs/reference/python-api.md` 列出的公開 Python API（訓練腳本的 `Session` 與存取器、`ArtifactWriter`、`--plugin` 用的六個 `register_*` 與 Protocol：名稱、參數、欄位）。訊息措辭（`reason=` 字後面的說明）與人看的輸出不在承諾內；清單以外的 Python 模組與名稱都算內部。
+  - 同一個 `reason=` 字永遠對應同一個 status。沒有字的失敗，status 不在承諾內；之後的 MINOR 可以給它一個字。
+  - 舊版讀到含有它不認得的欄位、事件，或更高 `schema_version` 的紀錄時 FAIL，`reason=` 以 `newer_format:` 開頭。讀不動的其他情況用既有的字。
+  - VERDICT 的文法見 `docs/reference/cli.md`。`--json` 的 `cmd`、`status`、`fields` 在承諾內，`result` 不在。
+  - 內建的登記項名稱可以在 MINOR 新增；與它同名的外掛會在載入時失敗，要改名。
 - **MAJOR（`X.0.0`）**：改掉承諾裡的任何一項，或移除命令、選項、欄位。對 Python API，是移除或改名清單上的名稱、參數、欄位，新增必填的參數或欄位，選用的變成必填，改預設值，或 Protocol 多一個成員、Protocol 方法多一個框架會傳的參數（全文在 `docs/reference/python-api.md`）。
 - **MINOR（`1.N.0`）**：新增欄位、事件、命令、選項、`reason=` 字、登記表項目、公開的 Python 名稱、使用者呼叫的函式多一個有預設值的參數、選用欄位，或新增擋捷徑的拒絕（1.x 接受的輸入之後可能拒絕，但一律用新的 `reason=` 字，不借用、不改既有字的意思）。讀舊產物的人靠這個數字判斷「有沒有新東西」；舊版讀到新版寫的紀錄仍然可能 FAIL。
 - **PATCH（`1.N.P`）**：不改寫入位元組、不改契約的修正——bug、訊息措辭、效能、測試、文件、內部重構。
@@ -48,6 +52,10 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
   `mlverify.cli_common`、`load_plan`、`export_subset`。
 - 舊版讀到新版寫的紀錄，仍然可能 FAIL（跟 0.x 一樣）。
 - 訊息措辭（`reason=` 字後面的說明）、人看的輸出、型別標註的寫法與 docstring 不在承諾內。
+- 同一個 `reason=` 字永遠對應同一個 status。沒有字的失敗，status 不在承諾內；之後的 MINOR 可以給它一個字。
+- 舊版讀到含有它不認得的欄位、事件，或更高 `schema_version` 的紀錄時 FAIL，`reason=` 以 `newer_format:` 開頭。讀不動的其他情況用既有的字。
+- VERDICT 的文法見 `docs/reference/cli.md`。`--json` 的 `cmd`、`status`、`fields` 在承諾內，`result` 不在。
+- 內建的登記項名稱可以在 MINOR 新增；與它同名的外掛會在載入時失敗，要改名。
 
 ### 從 0.18 升上來
 
@@ -80,6 +88,17 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
    `artifact authorize --free` / `--set` 不做這個互換，對 0.18 的 basis 要寫舊名字（`…dist-vcp`）。
 10. **這個 repo 的開發環境**：測試用的環境變數改成 `MLVERIFY_TEST_PG_*`、`MLVERIFY_REALDATA_ROOT`、
    `MLVERIFY_REALDATA_CONFIGS`；只設舊名字時，PostgreSQL 與真實資料的測試會 skip。
+11. **比對 VERDICT 的腳本**：`data` 群組的 `cmd=` 變成 `data.<命令>`（`data audit` 每個檢查是
+    `data.audit.<檢查名>`），識別欄位從 `name=` 變成 `dataset=`；封槍之後的拒絕從 `locked:` 變成 `ledger_locked:`
+    （`locked:` 只剩等不到檔案鎖的 ABORT）；`backup manifest` 走訪漏檔從 `manifest_incomplete:` 變成
+    `walk_incomplete:`；失敗的 `submit stage` 把快照 id 放在 `snapshot=`，`code=` 只放等級。比對舊名字的腳本要改。
+12. **Python 腳本**：`DatasetPaths.submissions_log` 改成 `DatasetPaths.configs_submissions_log`。
+13. **判決列的四個新欄位**：`eval judge` 寫的列多 `prereg_sha256`、`t_min`、`min_bases`、`plan_id`。0.18 以前的
+    mlverify 讀到新的判決列會 FAIL，所以讀寫同一個 data root 的每個 checkout 先一起升級，再跑第一個 1.0 的
+    `eval judge`。
+14. **新的拒絕**：結尾是 `.`、或第一個 `.` 之前是 Windows 保留裝置名的名字被拒絕，讀既有的 run、產物或 dataset
+    也一樣；指標參數的 key 或 value 含 `,`、`=`、`|` 或換行時被拒絕；錯誤帶的 `status` 不是 FAIL 或 ABORT 時，
+    命令以 ABORT 收尾。細節見 Changed 的「輸入的邊界」。
 
 ### Added
 
@@ -255,12 +274,10 @@ VERDICT 的值：
   （`nul.txt`、`con.tar.gz`）。`console`、`com10`、`v1.0` 這類只是長得像的照舊可用。訊息還是以 `invalid name`
   開頭，status 還是 FAIL。以前這樣的名字在 Linux 與 macOS 上建得起來、搬到 Windows 就開不了；已經存在的目錄
   名若正好是這種名字，讀它也會被拒絕。
-
 - 指標的 `--params`（`eval measure`、`eval anchor`、`eval sigma`、`eval preregister` 與 `submit.yaml` 的 `metric_params`）
   的 key 或 value 含 `,`、`=`、`|` 或換行時 FAIL，`reason=` 字是既有的 `invalid:`（`ValidationFailed`）。
   讀數的 id 由 `k=v` 以 `,` 串起來、再與其他欄位以 `|` 串成，這樣的參數讓兩組不同的參數得到同一個 id。
   內建指標的參數不含這些字元，只有 `--plugin` 登記的指標與手寫的值會碰到；已經寫進台帳的讀數不受影響。
-
 
 ### 讀舊紀錄
 

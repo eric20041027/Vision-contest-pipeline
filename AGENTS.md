@@ -50,6 +50,7 @@
 
 ## 版本
 - SemVer，1.0 起寫在 `CHANGELOG.md` 表頭的契約是對外的承諾：MAJOR = 改掉既有欄位、VERDICT 欄位、`reason=` 字的意思，改 exit code 類別、產物的佈局與 manifest、紀錄與台帳的形狀、`docs/reference/python-api.md` 列出的 Python 名稱、參數與欄位（新增必填的參數或欄位、選用變必填、改預設值、Protocol 多一個成員或 Protocol 方法多一個框架會傳的參數也算），或移除東西；MINOR = 新增欄位、事件、命令、選項、`reason=` 字、登記項、公開的 Python 名稱、使用者呼叫的函式多一個有預設值的參數、選用欄位，或帶新 `reason=` 字的擋捷徑拒絕；PATCH = 其餘修正；候選版 `X.Y.ZrcN` 先發，rc 期間的修正發下一個 rc。1.0 之前（`0.x`）MINOR 就是契約改變。規則、build string 格式與發版四步在 `CHANGELOG.md` 表頭。
+- `reason=` 以 `newer_format:` 開頭的 FAIL：mlverify 自己寫的紀錄有這一版不認得的欄位、事件，或比它高的 `schema_version`，意思是較新的 mlverify 寫的（升級這一版）或被手改過；其他讀不動的情況用既有的字。
 - `src/mlverify/__init__.py` 的 `__version__` 是唯一來源（`pyproject.toml` 動態讀它）。產物的 `mlverify_version` 是 `mlverify.core.build.build_string()`——版本 + commit + dirty（`0.2.0+g<sha>.dirty`），`mlverify version` 印同一字串；每個 release 一個 `vX.Y.Z` annotated tag。`0.1.0` 是未發版的開發期，該時期的產物回推不到單一 commit（CHANGELOG 有說明）。
 
 ## 文件

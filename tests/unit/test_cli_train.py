@@ -514,7 +514,7 @@ def test_train_run_help_documents_min_free_gib(roots):
     assert "--min-free-gib" in out and "0" in out
 
 
-def test_train_run_cli_names_disk_full(roots, tmp_path):
+def test_train_run_cli_names_child_disk_full(roots, tmp_path):
     seed_det(roots)
     work = tmp_path / "work"
     work.mkdir()
@@ -531,7 +531,7 @@ def test_train_run_cli_names_disk_full(roots, tmp_path):
     assert "; free space, then --resume" in r.output
 
 
-def test_train_run_cli_names_low_disk_after_a_failed_command(roots, tmp_path, monkeypatch):
+def test_train_run_cli_names_child_low_disk_after_a_failed_command(roots, tmp_path, monkeypatch):
     """A child that fails without a disk word, on a disk that dropped below the bar after it
     started: the VERDICT stays FAIL and says ``child_low_disk:`` with no ``disk_evidence=``."""
     seed_det(roots)

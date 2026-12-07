@@ -1024,7 +1024,7 @@ spec 第 5 節：草稿不進 repo。草稿放在開發機桌面的 `mlverify-la
 
 ## 凍結前的格式項（2026-12-06）
 
-12/5 的架構審查列出 1.0 凍結格式之前要定的事，12/6 寫成計畫，第一批定成下面十四條裁決；使用者 12/6 說「開始執行」，接受了這十四條。審查報告、證據與計畫留在本機，沒有進 git；括號裡的代號（B-4、A5、C-3…）是審查報告的編號。分支 `fix/pre-1.0-format`，從 `fix/plugin-cwd-dicom-glob` 的 `1c27058`（上一節的紀錄）開出，共 17 個 commit：7 個 task 的 10 個程式 commit（`c97b333` 到 `4b51456`）、Task 7 的文件 commit `6ad13ac`、整條分支審查之後的修正波 6 個 commit（`e020fcb` 到 `34b017d`），再加收尾這一節的文件 commit。它疊在上一節的分支上，上一節講的推送順序也適用。推送與打 tag 之前還有一件要使用者決定的事，見開放待辦的第一項。
+12/5 的架構審查列出 1.0 凍結格式之前要定的事，12/6 寫成計畫，第一批定成下面十四條裁決；使用者 12/6 說「開始執行」，接受了這十四條。審查報告、證據與計畫留在本機，沒有進 git；括號裡的代號（B-4、A5、C-3…）是審查報告的編號。分支 `fix/pre-1.0-format`，從 `fix/plugin-cwd-dicom-glob` 的 `1c27058`（上一節的紀錄）開出，共 17 個 commit：7 個 task 的 10 個程式 commit（`c97b333` 到 `4b51456`）、Task 7 的文件 commit `6ad13ac`、整條分支審查之後的修正波 6 個 commit（`e020fcb` 到 `34b017d`），再加收尾這一節的文件 commit。它疊在上一節的分支上，上一節講的推送順序也適用。推送與打 tag 之前要使用者決定的那件事（兩個磁碟的字怎麼拆）在 12/7 解決，見「拆字（2026-12-07）」；那之後多三個 commit：`ac19e03`、`c536b83`，與記下拆字的文件 commit。
 
 ### 做了什麼
 
@@ -1181,11 +1181,41 @@ spec 第 5 節：草稿不進 repo。草稿放在開發機桌面的 `mlverify-la
 
 `6ad13ac` 只比 `4b51456` 多改文件。`34b017d` 的四次是在程式為 `34b017d`、工作樹裡有這個收尾 commit 還沒提交的文件改動時跑的；這些改動裡只有 `CHANGELOG.md` 被測試讀到（`tests/unit/test_package.py` 讀它的 `## [` 標題）。跟分支之前的 `ac28a85` 比，多 98 個測試通過，skipped 一樣是 114，覆蓋率高 0.04 個百分點（96.41% → 96.45%）；跟 `6ad13ac` 比多 23 個，是修正波加的測試。`34b017d` 的四次是在同一台機器上同時跑的（3.12 從 23:27:55 起，其他三個從 23:34:02 起），所以比之前的幾次久，不是變慢。 Task 6 釘住的三個值在四個版本上都成立。在 Claude 桌面 app 的 shell 裡已知會失敗的 14 個 code-trace 測試，在任何一次全套與涵蓋它們的聚焦測試裡都沒有出現。
 
+### 拆字（2026-12-07）
+
+使用者對兩個磁碟的字的回答是「照建議拆」。做在 `ac19e03`，兩個測試的名字在 `c536b83`。
+
+- 訓練命令失敗後 `train run` 對磁碟的兩個診斷改用新字：console 有磁碟滿的字樣是 FAIL `child_disk_full:`，可用空間低於門檻是 FAIL `child_low_disk:`。`low_disk:` 只剩第一次寫入前可用空間不足的 ABORT，`disk_full:` 只剩 mlverify 自己的紀錄寫不下的 ABORT。字不帶 `child_` 是 mlverify 自己停下（exit 2），帶 `child_` 是訓練命令失敗後的診斷（exit 1）。
+- 程式只改 `train/disk.py` 的兩個字串；`cli_train.py` 照舊把它放進 `reason=` 與人看的那一行。
+- 測試先改，看過 10 個失敗才改程式。`test_reason_words.py` 的表換成兩個新字，多一個 `test_the_disk_words_say_who_stopped`：不帶前綴的字只被丟出、只對 ABORT，`child_` 的字只被回傳。
+- 文件：`[1.0.0rc1]` 的「一個 `reason=` 字只對一個 status」與升級第 11 項、`cli.md`、`CLAUDE.md` 與 `AGENTS.md`、三個 skill 檔與它們的鏡射。`[1.0.0rc1]` 裡提到 `AWAITING_SPLIT` 的子句拿掉了（N-3）。
+
+裁決：
+
+- **S1**：`train.log.jsonl` 的 `note` 事件照舊寫 `key=disk_full` 或 `key=low_disk`，`DiskFailure.key` 不變。紀錄的 key 不是 `reason=` 的字，改它會讓 0.16 以來寫的紀錄換形狀，沒有好處。代價：log 裡的 key 與 VERDICT 的字差一個 `child_` 前綴，讀的人要知道（寫在 `cli.md` 與 skill 的 reference）。
+- **S2**：`AWAITING_SPLIT` 與守著它的測試刪掉，不是留一個空的清單。空的豁免清單是下一個撞名的字可以停的地方；沒有它，回傳的字與丟出的 status 不同時測試當下就失敗。代價：以後再撞名，要先修或先問才過得了測試，這是原意。
+- **S3**：新字裡含有舊字（`child_low_disk:` 含 `low_disk:`），跟 `ledger_locked:` 含 `locked:` 一樣。名字照使用者同意的不改，升級第 11 項多一句「要分辨就比整個字」。代價：用子字串比對的腳本分不出 ABORT 與 FAIL，以前也分不出。
+- **S4**：審查的三個 Minor。`test_cli_train.py` 有兩個測試的名字還帶舊字，改了（`c536b83`）。`disk.py` 模組說明裡「1.0 以前」那一句留著，它說明 log 的 key 與 VERDICT 的字為什麼不同。升級第 11 項很長、磁碟這一句容易被略過，不拆：那一項就是腳本要跟著改的 VERDICT 變更，Added 那一條也單獨寫了。代價：讀升級清單的人可能漏看。
+
+審查：一位審查者（唯讀）讀 `a060c61..ac19e03` 的 diff。結論是符合要求、品質可以，0 Critical、0 Important、3 Minor（見 S4）。它從程式確認了三件事：`reason` 的文字不落地（`note` 事件只有 `key`、`marker`、`free_bytes`），diff 裡沒有任何讀取端或 schema，現行文件裡沒有殘留的舊 FAIL 字。它沒有跑 ruff 與全套測試，也沒有檢查新的 f-string 拼錯字時掃描抓不抓得到。
+
+測試（Windows；四個全套同時跑）：
+
+| commit | 範圍 | passed | skipped | failed | 時間 | 覆蓋率 |
+|---|---|---|---|---|---|---|
+| `ac19e03` | 全套，3.12，`.venv`，`--cov` | 4451 | 114 | 0 | 29 分 59 秒 | 96.45% |
+| `ac19e03` | 全套，3.11，`--isolated` | 4451 | 114 | 0 | 20 分 07 秒 | |
+| `ac19e03` | 全套，3.13，`--isolated` | 4451 | 114 | 0 | 21 分 32 秒 | |
+| `ac19e03` | 全套，3.14，`--isolated` | 4451 | 114 | 0 | 20 分 34 秒 | |
+| `c536b83` | `test_cli_train.py`、`test_regression_gate.py`，3.12，`--no-cov` | 47 | 0 | 0 | | |
+
+測試數跟 `34b017d` 一樣是 4451：少一個守 `AWAITING_SPLIT` 的測試，多一個 `test_the_disk_words_say_who_stopped`。`c536b83` 只改兩個測試的名字，全套沒有在它上面重跑。Linux、macOS 與 PostgreSQL 仍然沒跑。
+
 ### 開放待辦
 
-**推送與打 tag 之前要先解決的（使用者決定）**
+**推送與打 tag 之前要先解決的**
 
-- `low_disk:` 與 `disk_full:` 各有兩種 status，承諾的「同一個 `reason=` 字永遠對應同一個 status」對這兩個字還不成立。四個地方：`train run` 開始前量到可用空間低於 `--min-free-gib`，丟出 ABORT `low_disk:`；訓練命令失敗後、可用空間低於門檻，回傳 FAIL `low_disk:`（「磁碟可能滿了」）；訓練命令失敗後、console 有磁碟滿的字樣，回傳 FAIL `disk_full:`；mlverify 寫自己的紀錄時磁碟滿，丟出 ABORT `disk_full:`（都在 `train/disk.py`，回傳的那兩個經 `cli_train.py` 印出）。怎麼拆是使用者的決定（F1）。在那之前 `tests/unit/test_reason_words.py` 把這兩個字放在 `AWAITING_SPLIT`，並在它們不再撞名時失敗；但這份清單不是空的時候，沒有任何東西擋住打 tag。拆字的 commit 要清空 `AWAITING_SPLIT`，並拿掉 `[1.0.0rc1]` 「一個 `reason=` 字只對一個 status」那一項裡提到 `AWAITING_SPLIT` 的子句（N-3）。
+- 已解決（2026-12-07，見上面的「拆字」）：`low_disk:` 與 `disk_full:` 各有兩種 status。
 
 計畫先列下的：
 

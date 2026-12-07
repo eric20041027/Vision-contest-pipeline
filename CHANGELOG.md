@@ -281,7 +281,8 @@ VERDICT 的值：
   `artifact authorize`、`data labels`、`data diff` 都經過它）與還沒有產物的 kind，以及 run 還沒有的 evidence
   名稱（`--evidence NAME=PATH`、`Session.attach_evidence`）。訊息還是以 `invalid name` 開頭，status 還是 FAIL。
   已經存在的名字照常讀、照常用（`--resume`、`--replace`、重新 import 都行）；mlverify 從既有名字組出來的 id
-  （`fuse build` 的融合 run、`fuse ablate` 的變體與准入主張、evidence 副本、存取收據、程式碼追蹤）也不檢查。原因：Windows 會把結尾的點
+  （`fuse build` 預設的融合 run `fuse-<配方>`、`fuse ablate` 的變體與准入主張、evidence 副本、存取收據、程式碼追蹤）
+  也不檢查；`fuse build --run` 自己指定的新 run id 目前也不檢查。原因：Windows 會把結尾的點
   丟掉（`a.` 與 `a` 變成同一個目錄）；保留裝置名在 Windows 11 上大多建得起來（試過只有單獨的 `nul` 不行），
   但舊版 Windows 與照舊規則走的工具（檔案總管、壓縮檔、同步軟體）可能把它當成裝置。
 - 指標的 `--params`（`eval measure`、`eval anchor`、`eval sigma`、`eval preregister` 與 `submit.yaml` 的 `metric_params`）

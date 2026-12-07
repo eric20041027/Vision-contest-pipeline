@@ -12,6 +12,7 @@
   - 程式碼快照的 `snapshot.json`：不讀它的 `schema_version`；`code verify` 拿它的位元組跟這一版會寫的比，不同就是 `mismatch:`。
   - `samples.jsonl` 與預測檔的列：有不認得的欄位時 FAIL，但沒有字（訊息是欄位驗證的原文）。
   - provenance 的索引與圖：讀不動的 split plan、`fuse.json`、`stage.json` 等記成 BROKEN 的節點，不讓命令 FAIL。
+  - 看全局的 `next`、`backup status`、`gc scan` 讀不動某份紀錄時繼續做下去，需要那份紀錄的命令才 FAIL：`next` 把讀不動的 `history.jsonl` 或 `fuse.json` 當成沒有，照樣算出下一步（可能建議 `eval judge`，而它接著 FAIL `newer_format`）；`backup status` 不讀 `history.jsonl` 與 `fuse.json`，清單列的 run 卡或 `train.yaml` 讀不動時，那份清單的完整性記成沒查（`completeness unchecked`，附上哪份紀錄與原因的第一行），以 WARN 結束；`gc scan` 不解析 `history.jsonl`，讀不動 run 卡、`train.yaml` 或 `fuse.json` 的 run 整個跳過、記進 `skipped=`，它的檔可能被列成 `unreferenced`，以 WARN 結束。
 
   其他讀不動的紀錄照舊是原本的訊息（`bad ledger row`、`mismatch:` 等）。
 
@@ -91,7 +92,7 @@ VERDICT cmd=next status=OK dataset=demo plan=fixed-v1 gate=3 step=claim pending=
 1. 一行以 `VERDICT ` 開頭，後面是以單一空白分隔的 `key=value`。
 2. 第一個是 `cmd=`，第二個是 `status=`。命令因錯誤結束時（每一個 `status=ABORT`，以及丟出錯誤的 `status=FAIL`），第三個是 `reason=`。命令把 FAIL 當成自己的結果回報時（例如 `eval judge --strict` 判不過的主張、`artifact verify`、`backup verify`、`code verify`、`provenance verify-index`、失敗的 `train run` 嘗試、`data audit` 的檢查），欄位照那個命令自己的寫：可能沒有 `reason=`，有的話要依鍵找、不靠位置。其餘欄位的順序不在承諾內。同一個 `reason=` 字（例如 `locked`、`ledger_locked`）永遠對應同一個 status；`reason=` 沒有字的失敗，status 不在承諾內，之後的 MINOR 可以給它一個字。
 
-   `reason=` 的字：值開頭（先跳過一個可有可無的 `<錯誤類別>: ` 前綴，例如 `ValidationFailed: `、`IntegrityError: `）是一個小寫識別字（`[a-z][a-z0-9_]*`）緊接 `:` 時，那個識別字就是字，例如 `reason="ValidationFailed: newer_format: …"` 與 `reason="mismatch: note.csv"` 的字是 `newer_format` 與 `mismatch`；值整個只是一個這樣的識別字時（`backup verify` 的 `mismatch`、`drift`，Ctrl+C 的 `interrupted`），整個值就是字。前綴在不在、是哪個類別名，不在承諾內。值沒有這樣的開頭就沒有字。
+   `reason=` 的字分兩步讀。先拿掉值開頭一個可有可無的 `<錯誤類別>: ` 前綴（大寫開頭的類別名接 `: `，例如 `ValidationFailed: `、`IntegrityError: `）。剩下的部分開頭是一個小寫識別字（`[a-z][a-z0-9_]*`）緊接 `:` 時，那個識別字就是字；剩下的部分整個只是一個這樣的識別字時，整個就是字。例如 `reason="ValidationFailed: newer_format: …"` 與 `reason="mismatch: note.csv"` 的字是 `newer_format` 與 `mismatch`；`backup verify` 的 `reason=mismatch`、`reason=drift`，Ctrl+C 的 `reason=interrupted`，以及 `reason="ValidationFailed: unsupported_backend"`，字是整個剩下的部分（`unsupported_backend`）。前綴在不在、是哪個類別名，不在承諾內。剩下的部分不是這兩種形狀就沒有字。
 3. 值不含空白、`"`、`=` 時原樣寫，否則（包含空字串）寫成 JSON 字串；布林是 `true` / `false`，浮點數是 Python 的 `repr`。
 4. 一個命令可以印不只一行 `VERDICT`（`data audit` 每個檢查一行）。最後一行是命令本身的，exit code 跟它走。
 5. `--json` 時 stdout 是一份 JSON，`cmd`、`status`、`fields` 與 VERDICT 相同，在承諾內；`result` 不在承諾內。

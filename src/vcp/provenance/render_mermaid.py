@@ -17,7 +17,7 @@ import html
 import os
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePath, PureWindowsPath
 
 from vcp.core.errors import ValidationFailed
 from vcp.provenance.render import ARTIFACT_KIND, GraphView, ViewEdge, ViewNode
@@ -378,6 +378,14 @@ def _inside(path: Path, root: Path) -> bool:
     return False
 
 
+def _drive_inside(path: PurePath) -> bool:
+    """A Windows path with a colon behind its anchor: a second drive in the middle of the path,
+    which no file or directory there can be named."""
+    if not isinstance(path, PureWindowsPath):
+        return False
+    return any(":" in part for part in path.parts[1 if path.anchor else 0 :])
+
+
 def prepare_output(out: Path, data_root: Path) -> tuple[Path, str]:
     """Check ``--out`` before any work: a known suffix, an absolute place outside the data root,
     and either absent or a file this command wrote before. Returns the path and the format."""
@@ -389,7 +397,9 @@ def prepare_output(out: Path, data_root: Path) -> tuple[Path, str]:
     # Resolve the object as given: on Python 3.11 copying a Path rebuilds it from its parts and
     # turns a drive-relative ``\?\C:...`` typo into a cwd-relative path that passes the check.
     target = (out if isinstance(out, Path) else Path(out)).resolve()
-    if not target.is_absolute():  # e.g. a mistyped extended-length prefix on Windows
+    # A mistyped extended-length prefix on Windows resolves to a drive-relative path on older
+    # Pythons and, from 3.14.8 (gh-102475), to an absolute one that names a drive in the middle.
+    if not target.is_absolute() or _drive_inside(target):
         raise ValidationFailed(f"out_not_absolute: {out} resolves to {target}")
     if _inside(target, Path(data_root).resolve()):
         raise ValidationFailed(

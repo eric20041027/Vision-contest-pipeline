@@ -4,6 +4,8 @@ import pytest
 from typer.testing import CliRunner
 
 from helpers import det_samples, seed_tiny
+from mlverify.artifact.schema import ArtifactSpec
+from mlverify.artifact.writer import ArtifactWriter
 from mlverify.cli import app
 from mlverify.core.errors import IntegrityError, PlanMismatchError, ValidationFailed
 from mlverify.core.paths import DatasetPaths, artifact_dir
@@ -249,6 +251,25 @@ def test_a_tampered_or_absent_label_set_does_not_load(roots, tmp_path):
         load_label_set(roots.data, "pseudo-v1")
     with pytest.raises(ValidationFailed, match="not_found"):
         load_label_set(roots.data, "nope")
+
+
+def _committed_summary(roots, label_set_id, doc):
+    spec = ArtifactSpec(kind="label_set", id=label_set_id, dataset="tiny", plan_id="fixed-v1")
+    with ArtifactWriter.create(spec, data_root=roots.data) as writer:
+        writer.write_json("label_set.json", doc)
+        writer.commit()
+
+
+def test_a_label_set_a_newer_mlverify_wrote_is_newer_format(roots, tmp_path):
+    _, plan = seed_tiny(roots)
+    res = create_label_set(_spec(roots, _csv(tmp_path / "a.csv", sorted(plan.ids_in("train")))))
+    doc = res.summary.model_dump(mode="json")
+    _committed_summary(roots, "newer", doc | {"future_field": 1})
+    with pytest.raises(ValidationFailed, match="^newer_format: label set has future_field"):
+        load_label_set(roots.data, "newer")
+    _committed_summary(roots, "broken", {k: v for k, v in doc.items() if k != "rows"})
+    with pytest.raises(ValidationFailed, match="^invalid: label_set/broken is not a label set"):
+        load_label_set(roots.data, "broken")
 
 
 runner = CliRunner()

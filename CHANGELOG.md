@@ -6,7 +6,7 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
 
 - **1.0 承諾的契約**：既有欄位的意思、既有的 VERDICT 欄位、既有的 `reason=` 字、exit code 的類別（0 = OK 或 WARN、1 = FAIL、2 = ABORT）、產物的佈局與 manifest、紀錄與台帳的形狀，以及 `docs/reference/python-api.md` 列出的公開 Python API（訓練腳本的 `Session` 與存取器、`ArtifactWriter`、`--plugin` 用的六個 `register_*` 與 Protocol：名稱、參數、欄位）。訊息措辭（`reason=` 字後面的說明）與人看的輸出不在承諾內；清單以外的 Python 模組與名稱都算內部。
   - 同一個 `reason=` 字永遠對應同一個 status。沒有字的失敗，status 不在承諾內；之後的 MINOR 可以給它一個字。
-  - 舊版讀到含有它不認得的欄位、事件，或更高 `schema_version` 的紀錄時 FAIL，`reason=` 以 `newer_format:` 開頭。讀不動的其他情況用既有的字。
+  - 舊版讀到它解析成固定欄位的紀錄（台帳列、卡、yaml、manifest、產物裡的 JSON 文件、`history.jsonl` 的事件）含有它不認得的欄位、事件，或更高的 `schema_version` 時，需要那份紀錄的命令 FAIL，`reason=` 的字是 `newer_format`；只列狀態的 `eval status` 與 `next` 把這樣的 run 卡（`next` 還有 `submit.yaml`）算成讀不動並以 WARN 結束。例外見 `docs/reference/cli.md` 開頭；讀不動的其他情況照舊。
   - VERDICT 的文法見 `docs/reference/cli.md`。`--json` 的 `cmd`、`status`、`fields` 在承諾內，`result` 不在。
   - 內建的登記項名稱可以在 MINOR 新增；與它同名的外掛會在載入時失敗，要改名。
 - **MAJOR（`X.0.0`）**：改掉承諾裡的任何一項，或移除命令、選項、欄位。對 Python API，是移除或改名清單上的名稱、參數、欄位，新增必填的參數或欄位，選用的變成必填，改預設值，或 Protocol 多一個成員、Protocol 方法多一個框架會傳的參數（全文在 `docs/reference/python-api.md`）。
@@ -53,7 +53,7 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
 - 舊版讀到新版寫的紀錄，仍然可能 FAIL（跟 0.x 一樣）。
 - 訊息措辭（`reason=` 字後面的說明）、人看的輸出、型別標註的寫法與 docstring 不在承諾內。
 - 同一個 `reason=` 字永遠對應同一個 status。沒有字的失敗，status 不在承諾內；之後的 MINOR 可以給它一個字。
-- 舊版讀到含有它不認得的欄位、事件，或更高 `schema_version` 的紀錄時 FAIL，`reason=` 以 `newer_format:` 開頭。讀不動的其他情況用既有的字。
+- 舊版讀到它解析成固定欄位的紀錄（台帳列、卡、yaml、manifest、產物裡的 JSON 文件、`history.jsonl` 的事件）含有它不認得的欄位、事件，或更高的 `schema_version` 時，需要那份紀錄的命令 FAIL，`reason=` 的字是 `newer_format`；只列狀態的 `eval status` 與 `next` 把這樣的 run 卡（`next` 還有 `submit.yaml`）算成讀不動並以 WARN 結束。例外見 `docs/reference/cli.md` 開頭；讀不動的其他情況照舊。
 - VERDICT 的文法見 `docs/reference/cli.md`。`--json` 的 `cmd`、`status`、`fields` 在承諾內，`result` 不在。
 - 內建的登記項名稱可以在 MINOR 新增；與它同名的外掛會在載入時失敗，要改名。
 
@@ -90,7 +90,7 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
    `MLVERIFY_REALDATA_CONFIGS`；只設舊名字時，PostgreSQL 與真實資料的測試會 skip。
 11. **比對 VERDICT 的腳本**：`data` 群組的 `cmd=` 變成 `data.<命令>`（`data audit` 每個檢查是
     `data.audit.<檢查名>`），識別欄位從 `name=` 變成 `dataset=`；封槍之後的拒絕從 `locked:` 變成 `ledger_locked:`
-    （`locked:` 只剩等不到檔案鎖的 ABORT）；`backup manifest` 走訪漏檔從 `manifest_incomplete:` 變成
+    （`locked:` 只剩等不到檔案鎖的 ABORT；`ledger_locked:` 裡含有 `locked:`，比對要比整個字，不要用子字串）；`backup manifest` 走訪漏檔從 `manifest_incomplete:` 變成
     `walk_incomplete:`；失敗的 `submit stage` 把快照 id 放在 `snapshot=`，`code=` 只放等級。比對舊名字的腳本要改。
 12. **Python 腳本**：`DatasetPaths.submissions_log` 改成 `DatasetPaths.configs_submissions_log`。
 13. **判決列的四個新欄位**：`eval judge` 寫的列多 `prereg_sha256`、`t_min`、`min_bases`、`plan_id`。0.18 以前的
@@ -132,11 +132,16 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
   VERDICT 也帶這個欄位。`already_measured:`（同一份預測在別的 run id 底下量過的那一種）的 VERDICT 多
   `run=<候選>`。
 - 警告行的鍵 `code_snapshot_reason=<label>:<reason>`（不是 VERDICT 欄位）。
-- **讀到比自己新的紀錄**：mlverify 自己寫的紀錄（台帳列、卡、yaml、manifest 與其他 JSON 文件）有這一版不認得的
-  欄位、不認得的事件，或 `schema_version` 比這一版支援的大時，讀它的命令 FAIL `newer_format:`，訊息說是哪一份、
-  哪個欄位，以及「較新的 mlverify 寫的（升級這一版），或被手改過」。其他讀不動的紀錄照舊是原本的訊息
-  （`bad ledger row`、`mismatch:` 等）。`dataset.yaml`、存取收據、來源稽核、程式碼追蹤與 dataset diff 的
-  `schema_version` 以前不檢查，現在不是 1 就拒絕。寫入的位元組不變；0.17 與 0.18 寫的紀錄照常讀。
+- **讀到比自己新的紀錄**：mlverify 解析成固定欄位的紀錄（台帳列、卡、yaml、manifest、產物裡的 JSON 文件，以及
+  `history.jsonl` 的事件）有這一版不認得的欄位、不認得的事件，或 `schema_version` 比這一版支援的大時，需要那份
+  紀錄的命令 FAIL `newer_format:`，訊息說是哪一份、哪個欄位，以及「較新的 mlverify 寫的（升級這一版），或被手改
+  過」；`eval status` 與 `next` 把這樣的 run 卡（`next` 還有 `submit.yaml`）算成讀不動、以 WARN 結束。
+  `history.jsonl` 裡不是 `replace` 的事件以前略過，現在 FAIL `newer_format:`，沒有 `event` 的列 FAIL
+  `bad ledger row`；`label_set.json` 讀不動以前是沒有字的 ABORT，現在是 FAIL `newer_format:` 或 `invalid:`。
+  `dataset.yaml`、存取收據、來源稽核與 dataset diff 的 `schema_version` 以前不檢查，現在不是 1 就拒絕；程式碼
+  追蹤的模型也一樣，但讀它的地方把讀不動的追蹤當成不算數（等級是 `snapshot`，不 FAIL）。例外的清單在
+  `docs/reference/cli.md` 開頭。其他讀不動的紀錄照舊是原本的訊息（`bad ledger row`、`mismatch:` 等）。寫入的位元組
+  不變；0.17 與 0.18 寫的紀錄照常讀。
 - **一個 `reason=` 字只對一個 status**：以前有兩個字掛在不同 status 的錯誤類別下。封槍之後 `submit` 拒絕寫入，改成 FAIL `ledger_locked:`（原本是 FAIL `locked:`）；`locked:` 現在只剩一個意思，等不到台帳鎖或同一個程序重入同一把鎖的 ABORT。`backup manifest` 建完自檢發現走訪漏了 run 登記的檔，改成 ABORT `walk_incomplete:`（原本是 ABORT `manifest_incomplete:`）；`manifest_incomplete:` 現在只剩「清單列的檔比 run 登記的少」的 FAIL（`backup verify`、tier 3 `backup push`）。`tests/unit/test_reason_words.py` 掃原始碼裡兩種字：錯誤類別建構呼叫的字（丟出的），與命令放在結果裡的字（回傳的：指定給 `reason` 鍵或以 `reason=` 傳入的字串、`backup verify` 的 `REASONS`）。丟出的字出現在兩種 status 下就失敗；回傳的字要列在測試的表裡、寫明 status，表裡沒有、表裡多了掃不到的，或同一個字回傳與丟出的 status 不同，都失敗（測試的 `AWAITING_SPLIT` 列出的字除外，這份清單在 `1.0.0rc1` 打 tag 前必須是空的）。
 - `scripts/rename_to_mlverify.py`：把 repo 從舊名字改成新名字的腳本（可重跑、第二次沒有差異；`--check` 唯讀）。
 - `docs/reference/python-api.md`：公開 Python API 的清單（每個名稱的參數、欄位與 Protocol 成員）與它的版本規則；

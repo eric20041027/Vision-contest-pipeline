@@ -10,11 +10,14 @@ from typer.testing import CliRunner
 
 import mlverify
 from helpers import CATS, det_samples, write_dicom_study, write_exif_image, write_images
+from mlverify.artifact.schema import ArtifactSpec
+from mlverify.artifact.writer import ArtifactWriter
 from mlverify.cli import app, parse_opts, render_table
 from mlverify.cli_common import CmdResult, run_command
 from mlverify.core.build import build_info, build_string
 from mlverify.core.errors import MLverifyError, ValidationFailed
 from mlverify.core.legacy import ENV_RENAMED
+from mlverify.core.paths import artifact_dir
 from mlverify.data.dataset import write_samples_jsonl
 from mlverify.data.exporters import EXPORTERS, ExportOutput, register_exporter
 from mlverify.data.importers import IMPORTERS, get_importer, register_importer
@@ -1025,6 +1028,34 @@ def test_reason_is_the_third_field_of_a_failure(roots, tmp_path):
     r = _fail_data(roots, "validate", tmp_path)
 
     assert _last_verdict(r.output).startswith("VERDICT cmd=data.validate status=FAIL reason=")
+
+
+def test_a_fail_a_command_reports_as_its_result_keeps_its_own_fields(roots):
+    """Grammar point 2's other half: a FAIL that is the command's answer (here a tampered
+    artifact) is not raised, so its fields come in the command's own order and a reason, when
+    there is one, is found by key."""
+    spec = ArtifactSpec(kind="evidence", id="note-1")
+    with ArtifactWriter.create(spec, data_root=roots.data) as art:
+        art.write_text("note.csv", "a")
+        art.commit()
+    (artifact_dir(roots.data, "evidence", "note-1") / "note.csv").write_bytes(b"b")
+    r = CliRunner().invoke(
+        app,
+        [
+            "artifact",
+            "verify",
+            "--kind",
+            "evidence",
+            "--id",
+            "note-1",
+            "--data-root",
+            str(roots.data),
+        ],
+    )
+    assert r.exit_code == 1, r.output
+    line = _last_verdict(r.output)
+    assert line.startswith("VERDICT cmd=artifact.verify status=FAIL kind=evidence id=note-1 ")
+    assert ' reason="mismatch: note.csv" ' in line
 
 
 class _ClaimsOk(MLverifyError):

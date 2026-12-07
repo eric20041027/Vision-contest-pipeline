@@ -363,12 +363,14 @@ def test_diagnose_prefers_the_console_then_low_disk_then_nothing(tmp_path):
         marker="No space left on device",
         free_bytes=2 * GIB,
         evidence="console",
-        reason='disk_full: the command exited 1 and its console says "No space left on device"',
+        reason=(
+            'child_disk_full: the command exited 1 and its console says "No space left on device"'
+        ),
     )
     low = diagnose(1, badbit, _after(2 * GIB))
     assert (low.key, low.marker, low.evidence, low.free_bytes) == ("low_disk", None, None, 2 * GIB)
     assert low.reason == (
-        "low_disk: the command exited 1 with 2.0 GiB free "
+        "child_low_disk: the command exited 1 with 2.0 GiB free "
         "(below --min-free-gib 10); the disk may have filled"
     )
     assert diagnose(1, badbit, _after(50 * GIB)) is None
@@ -380,7 +382,7 @@ def test_diagnose_reports_the_exit_code_and_a_fractional_bar(tmp_path):
     badbit = _log(tmp_path, "ios_base::badbit\n", "badbit.log")
     low = diagnose(137, badbit, _after(GIB * 3 // 2, min_free=2.5))
     assert low.reason == (
-        "low_disk: the command exited 137 with 1.5 GiB free "
+        "child_low_disk: the command exited 137 with 1.5 GiB free "
         "(below --min-free-gib 2.5); the disk may have filled"
     )
 

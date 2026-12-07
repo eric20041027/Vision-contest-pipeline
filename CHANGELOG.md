@@ -91,7 +91,9 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
 11. **比對 VERDICT 的腳本**：`data` 群組的 `cmd=` 變成 `data.<命令>`（`data audit` 每個檢查是
     `data.audit.<檢查名>`），識別欄位從 `name=` 變成 `dataset=`；封槍之後的拒絕從 `locked:` 變成 `ledger_locked:`
     （`locked:` 只剩等不到檔案鎖的 ABORT；`ledger_locked:` 裡含有 `locked:`，比對要比整個字，不要用子字串）；`backup manifest` 走訪漏檔從 `manifest_incomplete:` 變成
-    `walk_incomplete:`；失敗的 `submit stage` 把快照 id 放在 `snapshot=`，`code=` 只放等級。比對舊名字的腳本要改。
+    `walk_incomplete:`；失敗的 `submit stage` 把快照 id 放在 `snapshot=`，`code=` 只放等級；訓練命令失敗後
+    `train run` 對磁碟的兩個診斷從 `disk_full:`、`low_disk:` 變成 `child_disk_full:`、`child_low_disk:`（不帶前綴的
+    兩個字只剩 ABORT；新字裡含有舊字，要分辨就比整個字）。比對舊名字的腳本要改。
 12. **Python 腳本**：`DatasetPaths.submissions_log` 改成 `DatasetPaths.configs_submissions_log`。
 13. **判決列的四個新欄位**：`eval judge` 寫的列多 `prereg_sha256`、`t_min`、`min_bases`、`plan_id`。0.18 以前的
     mlverify 讀到新的判決列會 FAIL，所以讀寫同一個 data root 的每個 checkout 先一起升級，再跑第一個 1.0 的
@@ -142,7 +144,7 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
   追蹤的模型也一樣，但讀它的地方把讀不動的追蹤當成不算數（等級是 `snapshot`，不 FAIL）。例外的清單在
   `docs/reference/cli.md` 開頭。其他讀不動的紀錄照舊是原本的訊息（`bad ledger row`、`mismatch:` 等）。寫入的位元組
   不變；0.17 與 0.18 寫的紀錄照常讀。
-- **一個 `reason=` 字只對一個 status**：以前有兩個字掛在不同 status 的錯誤類別下。封槍之後 `submit` 拒絕寫入，改成 FAIL `ledger_locked:`（原本是 FAIL `locked:`）；`locked:` 現在只剩一個意思，等不到台帳鎖或同一個程序重入同一把鎖的 ABORT。`backup manifest` 建完自檢發現走訪漏了 run 登記的檔，改成 ABORT `walk_incomplete:`（原本是 ABORT `manifest_incomplete:`）；`manifest_incomplete:` 現在只剩「清單列的檔比 run 登記的少」的 FAIL（`backup verify`、tier 3 `backup push`）。`tests/unit/test_reason_words.py` 掃原始碼裡兩種字：錯誤類別建構呼叫的字（丟出的），與命令放在結果裡的字（回傳的：指定給 `reason` 鍵或以 `reason=` 傳入的字串、`backup verify` 的 `REASONS`）。丟出的字出現在兩種 status 下就失敗；回傳的字要列在測試的表裡、寫明 status，表裡沒有、表裡多了掃不到的，或同一個字回傳與丟出的 status 不同，都失敗（測試的 `AWAITING_SPLIT` 列出的字除外，這份清單在 `1.0.0rc1` 打 tag 前必須是空的）。
+- **一個 `reason=` 字只對一個 status**：以前有四個字各對兩種 status。封槍之後 `submit` 拒絕寫入，改成 FAIL `ledger_locked:`（原本是 FAIL `locked:`）；`locked:` 現在只剩一個意思，等不到台帳鎖或同一個程序重入同一把鎖的 ABORT。`backup manifest` 建完自檢發現走訪漏了 run 登記的檔，改成 ABORT `walk_incomplete:`（原本是 ABORT `manifest_incomplete:`）；`manifest_incomplete:` 現在只剩「清單列的檔比 run 登記的少」的 FAIL（`backup verify`、tier 3 `backup push`）。`train run` 在訓練命令失敗後對磁碟的兩個診斷，改成 FAIL `child_disk_full:`（console 有磁碟滿的字樣，`disk_evidence=console`）與 FAIL `child_low_disk:`（可用空間低於 `--min-free-gib`）（原本是 FAIL `disk_full:` 與 FAIL `low_disk:`）；`low_disk:` 現在只剩第一次寫入前可用空間不足的 ABORT，`disk_full:` 只剩 mlverify 自己的紀錄寫不下的 ABORT。字不帶 `child_` 是 mlverify 自己停下，帶 `child_` 是訓練命令失敗後的診斷。`train.log.jsonl` 的 `note` 事件照舊寫 `key=disk_full` 或 `key=low_disk`，紀錄的位元組不變。`tests/unit/test_reason_words.py` 掃原始碼裡兩種字：錯誤類別建構呼叫的字（丟出的），與命令放在結果裡的字（回傳的：指定給 `reason` 鍵或以 `reason=` 傳入的字串、`backup verify` 的 `REASONS`）。丟出的字出現在兩種 status 下就失敗；回傳的字要列在測試的表裡、寫明 status，表裡沒有、表裡多了掃不到的，或同一個字回傳與丟出的 status 不同，都失敗。
 - `scripts/rename_to_mlverify.py`：把 repo 從舊名字改成新名字的腳本（可重跑、第二次沒有差異；`--check` 唯讀）。
 - `docs/reference/python-api.md`：公開 Python API 的清單（每個名稱的參數、欄位與 Protocol 成員）與它的版本規則；
   `tests/unit/test_public_api.py` 比對程式碼與清單，公開 API 一變就失敗。

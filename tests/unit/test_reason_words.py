@@ -202,18 +202,15 @@ def scan() -> Scan:
 # from the command code that sets the status. A new returned word fails the test until it is here.
 RETURNED_STATUS = {
     "bad_stamps": "FAIL",  # backup verify (cli_backup.py: OK if res.ok else FAIL)
-    "disk_full": "FAIL",  # train run, a failed attempt (cli_train.py: failed -> FAIL)
+    "child_disk_full": "FAIL",  # train run, a failed attempt (cli_train.py: failed -> FAIL)
+    "child_low_disk": "FAIL",  # train run, a failed attempt
     "drift": "FAIL",  # backup verify
     "extra": "FAIL",  # artifact verify (cli_artifact.py: FAIL if res.failed)
-    "low_disk": "FAIL",  # train run, a failed attempt
     "manifest_incomplete": "FAIL",  # backup verify
     "mismatch": "FAIL",  # artifact verify, code verify, backup verify
     "missing": "FAIL",  # artifact verify, code verify, backup verify
     "usage": "ABORT",  # the usage line (cli.py: Verdict(cmd="usage", status="ABORT"))
 }
-# The split of these words is the user's decision (final review I-1, 2026-12-06): each is raised
-# as an ABORT and returned as a FAIL today. This set must be empty before 1.0.0rc1 is tagged.
-AWAITING_SPLIT = {"low_disk", "disk_full"}
 REASON_WORDS_MODULE = "mlverify.backup.verify"  # its REASONS tuple holds bare words
 
 
@@ -318,19 +315,20 @@ def test_a_returned_word_has_the_status_it_is_raised_with():
     clashes = {
         word: (sorted(raised[word]), status)
         for word, status in RETURNED_STATUS.items()
-        if word in raised and raised[word] != {status} and word not in AWAITING_SPLIT
+        if word in raised and raised[word] != {status}
     }
     assert not clashes, f"raised statuses vs returned status: {clashes}"
 
 
-def test_awaiting_split_holds_only_words_that_collide_today():
-    raised = scan().words
-    colliding = {
-        word
-        for word, status in RETURNED_STATUS.items()
-        if word in raised and raised[word] != {status}
-    }
-    assert colliding >= AWAITING_SPLIT, f"no longer collide: {sorted(AWAITING_SPLIT - colliding)}"
+def test_the_disk_words_say_who_stopped():
+    """``low_disk`` / ``disk_full`` are mlverify stopping itself (raised, ABORT); what a failed
+    training command says about the disk is ``child_low_disk`` / ``child_disk_full`` (returned,
+    FAIL)."""
+    raised, returned = scan().words, scan_returned()
+    assert raised["low_disk"] == {"ABORT"} and raised["disk_full"] == {"ABORT"}
+    assert "low_disk" not in returned and "disk_full" not in returned
+    assert {"child_low_disk", "child_disk_full"} <= set(returned)
+    assert "child_low_disk" not in raised and "child_disk_full" not in raised
 
 
 def test_every_reason_word_has_one_status():

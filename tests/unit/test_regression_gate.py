@@ -450,11 +450,12 @@ GATE: list[tuple[str, str, dict[str, list[str]]]] = [
         "selection and disk (0.16.0)",
         "submit: select --record writes one selected row per distinct set and status says "
         "missing / slots / differs; sync and upload count the platform CLI's warning lines; "
-        "train: low_disk: before the first write and after a failed attempt, disk_full: from "
-        "the console and from mlverify's own writes, tmp= in train status; a yaml rewrite keeps "
-        "the old file whole and retries a shared target on Windows; an interrupted "
-        "train.log.jsonl append leaves no half line; a first checkpoint save that failed in a "
-        "directory where nothing was registered is still found by train status",
+        "train: low_disk: before the first write and disk_full: from mlverify's own writes, "
+        "child_low_disk: / child_disk_full: after a failed attempt (free space, the console; "
+        "the two child_ words were low_disk: / disk_full: before 1.0), tmp= in train status; "
+        "a yaml rewrite keeps the old file whole and retries a shared target on Windows; an "
+        "interrupted train.log.jsonl append leaves no half line; a first checkpoint save that "
+        "failed in a directory where nothing was registered is still found by train status",
         {
             "tests/unit/submit/test_select.py": [
                 "test_select_records_the_ticked_ids_once",
@@ -469,8 +470,8 @@ GATE: list[tuple[str, str, dict[str, list[str]]]] = [
             ],
             "tests/unit/train/test_run.py": [
                 "test_train_run_aborts_before_any_write_when_a_run_disk_is_low",
-                "test_a_badbit_child_on_a_low_disk_fails_with_low_disk",
-                "test_a_child_that_ran_out_of_disk_fails_with_disk_full",
+                "test_a_badbit_child_on_a_low_disk_fails_with_child_low_disk",
+                "test_a_child_that_ran_out_of_disk_fails_with_child_disk_full",
                 "test_mlverify_that_cannot_write_its_console_stops_the_child_and_aborts",
                 "test_a_train_yaml_that_cannot_be_saved_after_an_upload_aborts_with_disk_full",
                 "test_a_first_save_that_failed_is_found_by_train_status",

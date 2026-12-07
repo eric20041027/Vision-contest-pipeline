@@ -12,10 +12,15 @@ The probe is the module attribute ``usage`` and every caller goes through it, so
 the disk without filling one.
 
 After a failed attempt the same volumes are measured again and the tail of the console is read
-(§5.3): a disk-full word there is ``disk_full:``, otherwise less free space than the bar is
-``low_disk:`` ("may have filled" -- the space is a fact, the cause is not). And when mlverify itself
-cannot write its own record inside ``train run``, ``own_writes`` turns that into the same
-``disk_full:`` as an ABORT.
+(§5.3): a disk-full word there is ``child_disk_full:``, otherwise less free space than the bar is
+``child_low_disk:`` ("may have filled" -- the space is a fact, the cause is not). And when
+mlverify itself cannot write its own record inside ``train run``, ``own_writes`` turns that into
+an ABORT ``disk_full:``.
+
+The plain words are mlverify stopping itself (ABORT, exit 2); the ``child_`` words are what a
+failed training command says about the disk (FAIL, exit 1). Before 1.0 the two diagnoses used
+the plain words too, so one word had two statuses. The ``note`` event in ``train.log.jsonl``
+keeps its keys ``disk_full`` / ``low_disk``: a record is not a ``reason=`` word.
 """
 
 from __future__ import annotations
@@ -191,8 +196,10 @@ def assert_room(check: DiskCheck) -> None:
 @dataclass(frozen=True)
 class DiskFailure:
     """What a failed attempt says about the disk: ``disk_full`` (the console names it) or
-    ``low_disk`` (less room than the bar now). ``evidence`` is ``console`` for the first and
-    None for the second; ``free_bytes`` is the least free space measured afterwards."""
+    ``low_disk`` (less room than the bar now). ``key`` is the ``note`` event's key in
+    ``train.log.jsonl``; ``reason`` starts with the VERDICT word, ``child_disk_full:`` or
+    ``child_low_disk:``. ``evidence`` is ``console`` for the first and None for the second;
+    ``free_bytes`` is the least free space measured afterwards."""
 
     key: Literal["disk_full", "low_disk"]
     reason: str
@@ -237,7 +244,9 @@ def diagnose(exit_code: int, console: Path, after: DiskCheck) -> DiskFailure | N
     if marker is not None:
         return DiskFailure(
             key="disk_full",
-            reason=f'disk_full: the command exited {exit_code} and its console says "{marker}"',
+            reason=(
+                f'child_disk_full: the command exited {exit_code} and its console says "{marker}"'
+            ),
             marker=marker,
             free_bytes=free,
             evidence="console",
@@ -247,7 +256,7 @@ def diagnose(exit_code: int, console: Path, after: DiskCheck) -> DiskFailure | N
         return DiskFailure(
             key="low_disk",
             reason=(
-                f"low_disk: the command exited {exit_code} with {_gib(free):.1f} GiB free "
+                f"child_low_disk: the command exited {exit_code} with {_gib(free):.1f} GiB free "
                 f"(below --min-free-gib {bar:g}); the disk may have filled"
             ),
             marker=None,

@@ -194,6 +194,145 @@ def scan() -> Scan:
     return result
 
 
+# -- reasons a command returns in its result ---------------------------------------------------
+#
+# A command that reports a FAIL as its own result (``artifact verify``, ``code verify``,
+# ``backup verify``, a failed ``train run`` attempt) or the usage line puts a reason in its fields
+# instead of raising. Such a word has no error class, so its status comes from this table, read
+# from the command code that sets the status. A new returned word fails the test until it is here.
+RETURNED_STATUS = {
+    "bad_stamps": "FAIL",  # backup verify (cli_backup.py: OK if res.ok else FAIL)
+    "disk_full": "FAIL",  # train run, a failed attempt (cli_train.py: failed -> FAIL)
+    "drift": "FAIL",  # backup verify
+    "extra": "FAIL",  # artifact verify (cli_artifact.py: FAIL if res.failed)
+    "low_disk": "FAIL",  # train run, a failed attempt
+    "manifest_incomplete": "FAIL",  # backup verify
+    "mismatch": "FAIL",  # artifact verify, code verify, backup verify
+    "missing": "FAIL",  # artifact verify, code verify, backup verify
+    "usage": "ABORT",  # the usage line (cli.py: Verdict(cmd="usage", status="ABORT"))
+}
+# The split of these words is the user's decision (final review I-1, 2026-12-06): each is raised
+# as an ABORT and returned as a FAIL today. This set must be empty before 1.0.0rc1 is tagged.
+AWAITING_SPLIT = {"low_disk", "disk_full"}
+REASON_WORDS_MODULE = "mlverify.backup.verify"  # its REASONS tuple holds bare words
+
+
+def _module_functions(tree: ast.Module) -> dict[str, ast.FunctionDef]:
+    return {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
+
+
+def _returned_heads(
+    resolver: _Resolver, module: str, functions: dict[str, ast.FunctionDef], node: ast.expr
+) -> list[str]:
+    """Leading texts of a reason value: the value itself, or what a module-level function of the
+    same module returns when the value is a call to it."""
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in functions:
+        out = []
+        for ret in ast.walk(functions[node.func.id]):
+            if isinstance(ret, ast.Return) and ret.value is not None:
+                text, _ = resolver.head(module, ret.value)
+                if text is not None:
+                    out.append(text)
+        return out
+    text, _ = resolver.head(module, node)
+    return [] if text is None else [text]
+
+
+def _reason_values(tree: ast.Module) -> list[ast.expr]:
+    """Values given to a ``reason`` key (``x["reason"] = v``, ``{"reason": v}``) or passed as
+    ``reason=v`` to anything that is not an error class."""
+    out: list[ast.expr] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if (
+                    isinstance(target, ast.Subscript)
+                    and isinstance(target.slice, ast.Constant)
+                    and target.slice.value == "reason"
+                ):
+                    out.append(node.value)
+        elif isinstance(node, ast.Dict):
+            out += [
+                v
+                for k, v in zip(node.keys, node.values, strict=True)
+                if isinstance(k, ast.Constant) and k.value == "reason"
+            ]
+        elif isinstance(node, ast.Call):
+            name = node.func.id if isinstance(node.func, ast.Name) else None
+            if name in ERROR_STATUS:
+                continue
+            out += [kw.value for kw in node.keywords if kw.arg == "reason"]
+    return out
+
+
+def _bare_reasons(tree: ast.Module) -> list[str]:
+    for node in tree.body:
+        if (
+            isinstance(node, ast.Assign)
+            and any(isinstance(t, ast.Name) and t.id == "REASONS" for t in node.targets)
+            and isinstance(node.value, ast.Tuple)
+        ):
+            return [e.value for e in node.value.elts if isinstance(e, ast.Constant)]
+    return []
+
+
+def scan_returned() -> dict[str, list[str]]:
+    """Returned reason word -> the sites that return it."""
+    resolver = _Resolver()
+    parsed = {}
+    for path in sorted(SRC.rglob("*.py")):
+        module = _module_name(path)
+        tree = ast.parse(path.read_bytes())
+        parsed[module] = (path, tree)
+        resolver.constants[module] = _string_constants(tree)
+        resolver.imports[module] = _imports(tree, module, path.name == "__init__.py")
+    out: dict[str, list[str]] = defaultdict(list)
+    for module, (path, tree) in parsed.items():
+        rel = path.relative_to(SRC.parent).as_posix()
+        functions = _module_functions(tree)
+        for value in _reason_values(tree):
+            for text in _returned_heads(resolver, module, functions, value):
+                match = WORD.match(text)
+                if match:
+                    out[match.group(1)].append(f"{rel}:{value.lineno}")
+        if module == REASON_WORDS_MODULE:
+            for word in _bare_reasons(tree):
+                out[word].append(f"{rel} REASONS")
+    return out
+
+
+def test_every_returned_reason_word_is_in_the_table():
+    found = scan_returned()
+    unknown = {w: sites for w, sites in found.items() if w not in RETURNED_STATUS}
+    assert not unknown, f"a returned reason word needs its status in RETURNED_STATUS: {unknown}"
+
+
+def test_every_table_entry_is_still_returned():
+    found = scan_returned()
+    stale = sorted(set(RETURNED_STATUS) - set(found))
+    assert not stale, f"RETURNED_STATUS names words no command returns any more: {stale}"
+
+
+def test_a_returned_word_has_the_status_it_is_raised_with():
+    raised = scan().words
+    clashes = {
+        word: (sorted(raised[word]), status)
+        for word, status in RETURNED_STATUS.items()
+        if word in raised and raised[word] != {status} and word not in AWAITING_SPLIT
+    }
+    assert not clashes, f"raised statuses vs returned status: {clashes}"
+
+
+def test_awaiting_split_holds_only_words_that_collide_today():
+    raised = scan().words
+    colliding = {
+        word
+        for word, status in RETURNED_STATUS.items()
+        if word in raised and raised[word] != {status}
+    }
+    assert colliding >= AWAITING_SPLIT, f"no longer collide: {sorted(AWAITING_SPLIT - colliding)}"
+
+
 def test_every_reason_word_has_one_status():
     found = scan()
     clashes = {w: s for w, s in found.words.items() if len(s) > 1}

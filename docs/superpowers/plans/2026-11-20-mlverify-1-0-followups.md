@@ -616,6 +616,19 @@ W1 到 W5 與 W2 合併進 main 之後：
 6. `uv run --no-project python scripts/rename_to_mlverify.py --check` 要是 exit 0；然後 `uv run pytest`、四個版本、`uv build` 與 `scripts/check_dist.py`、`examples/quickstart.py`、`claude plugin validate`。
 7. 本節的文件 commit 重新套上。
 
+### 2026-12-08 重新產生的結果
+
+#73 到 #79 都合併之後，照上面的步驟做了一次。推上去的分支是這一次產生的；本節其他地方的 hash（`c3a330d`、`5efb56f`、`d99ce66`、`048e44f`）屬於 11/27 那條沒有 push 的本機分支，在 GitHub 上找不到。
+
+- **基底**：main `af994f5`（#79 的合併 commit）。18 個手寫的 commit 搬過去沒有衝突。
+- **腳本一次跑完**（exit 0）：12 條 patch 都對得上，沒有規則解釋不了的舊名字，`ruff check .` 沒有 `E501`。第 3、4 步這次都沒用到。
+- **腳本的輸出**：`db4b40c`，555 個檔；它前一個 commit 是 `9977542`。
+- **與 11/27 的結果比**：整棵樹只差 9 個檔（+257 / −24），正好是 main 上有、11/27 的本機分支沒有的那些：#74 的三個修正（`61cbec8`、`80863db`、`baed2bd`）、#76 的同分修正與它的說明，以及本後記。其餘逐位元相同。「腳本留下的 `vcp`」那張表只有 `docs/superpowers/` 一列不同（後記變長，8297）。
+- **第 5 步的清單多了三個不該加的路徑**：工作目錄裡沒進 git、與改名無關的草稿。它們沒有進 commit。看清單時除了預期的三類，其他的一律先問。
+- **驗證**（樹 `e795180`）：腳本 `--check` exit 0；`ruff check .` 與 `ruff format --check .` 乾淨；`CLAUDE.md` 與 `AGENTS.md` 相同、兩個 skills 目錄相同；`uv build` 後 `scripts/check_dist.py`（3.11 到 3.14 四個版本的 smoke）與 `twine check --strict` 通過；`examples/quickstart.py` exit 0；`claude plugin validate` 對 plugin 與 marketplace 都通過。
+- **全套測試**：Linux（WSL，Ubuntu 26.04、系統的 Python 3.14.4，`--cov=mlverify`）4332 passed、124 skipped、0 failed，5 分 32 秒，覆蓋率 96.38%。這是改名後的樹第一次在 Linux 上跑全套（開放待辦第 5 項的 Linux 部分）。
+- **這次沒有重做的**：Windows 四個版本與 macOS 的全套（交給 CI 的七個測試 job；11/27 的結果在下一小節）；獨立審查（與審過三輪的結果只差上面那 9 個檔，它們各自在 #74、#76 審過）。
+
 ### 各版本的全套測試結果
 
 最終的 commit `c3a330d`（2026-11-27，數字取自 pytest 的摘要列；兩個版本同時跑）：

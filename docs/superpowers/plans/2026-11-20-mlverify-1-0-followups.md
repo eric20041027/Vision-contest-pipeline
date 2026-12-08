@@ -628,6 +628,7 @@ W1 到 W5 與 W2 合併進 main 之後：
 - **驗證**（樹 `e795180`）：腳本 `--check` exit 0；`ruff check .` 與 `ruff format --check .` 乾淨；`CLAUDE.md` 與 `AGENTS.md` 相同、兩個 skills 目錄相同；`uv build` 後 `scripts/check_dist.py`（3.11 到 3.14 四個版本的 smoke）與 `twine check --strict` 通過；`examples/quickstart.py` exit 0；`claude plugin validate` 對 plugin 與 marketplace 都通過。
 - **全套測試**：Linux（WSL，Ubuntu 26.04、系統的 Python 3.14.4，`--cov=mlverify`）4332 passed、124 skipped、0 failed，5 分 32 秒，覆蓋率 96.38%。這是改名後的樹第一次在 Linux 上跑全套（開放待辦第 5 項的 Linux 部分）。
 - **這次沒有重做的**：Windows 四個版本與 macOS 的全套（交給 CI 的七個測試 job；11/27 的結果在下一小節）；獨立審查（與審過三輪的結果只差上面那 9 個檔，它們各自在 #74、#76 審過）。
+- **push 之後補上的**：本機 Windows（3.12）的全套在同一棵樹上跑完，4338 passed、118 skipped、0 failed，覆蓋率 96.41%（與 Linux 那一輪同時跑，23 分 47 秒）。比 11/27 多的 5 個 passed 是 main 帶進來的測試。
 
 ### 各版本的全套測試結果
 
@@ -770,6 +771,14 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 草稿 2026-11-24 寫在分支 `docs/agent-first-readme`（`8bcd5e7`，疊在 W5 上），用的是改名之後的名字，所以在那條分支上 README 說的命令還不存在。2026-11-27 疊到 W6 上：兩個內容 commit（`325dd0d` README、`9332c89` 套件與 plugin 的說明）cherry-pick 過來，衝突取草稿的版本；草稿的後記 commit 不搬，本節取代它。原本的草稿分支改名 `docs/agent-first-readme-draft` 留著，`docs/agent-first-readme` 指向新的一條。
 
 12/7 之後 W6 那個「腳本的輸出」commit 會在最新的 main 上重新產生（見 W6 一節），W7 的 commit 要跟著 rebase 到新的 W6 上：衝突時 README、`docs/assets/readme/`、`.github/social-preview.png` 取 W7 的版本；改名腳本的遮罩（`e54cbe9`）跟著 W7 一起搬：改名後的守門測試靠它認得 README 裡講舊名字的那幾句。
+
+2026-12-08，W6 重新產生並推上去之後（#80），本分支的 8 個 commit 照上一段接到新的 W6 上。沒有衝突，每個 commit 的改動與原本相同。本節引用的 hash（`8bcd5e7`、`325dd0d`、`9332c89`、`e54cbe9`、`c3a330d`）屬於沒有 push 的本機分支，在 GitHub 上找不到；遮罩那個 commit 的標題是 `chore: keep the marketplace's new name, hold the READMEs' sentences about the old name`。接上去之後重新驗的（這一段寫進來之前的那棵樹）：
+
+- Linux 全套（WSL，Ubuntu 26.04、系統的 Python 3.14.4）：4332 passed、124 skipped、0 failed。
+- Windows（3.12）：讀到這次改動的檔案（README、`pyproject.toml`、兩個 plugin 檔、改名腳本）的 16 個測試檔，439 passed、3 skipped。全套交給 CI。
+- `ruff check .` 與 `ruff format --check .` 乾淨；改名腳本的 `--check` exit 0。
+- `uv build`、`scripts/check_dist.py`（3.11 到 3.14 四個版本的 smoke）、`twine check --strict`；兩份 README 的 `audit_readme.py`；`claude plugin validate` 對 plugin 與 marketplace。
+- 沒有重做：下面的查核（README 的內容沒有變）。
 
 ### 草稿做了什麼（2026-11-24）
 

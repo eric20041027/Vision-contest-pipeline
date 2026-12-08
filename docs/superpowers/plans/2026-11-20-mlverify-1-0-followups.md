@@ -109,7 +109,7 @@ Windows 的全套沒有在本機重跑，由 CI 的三個 Windows job 驗。
 
 - `tests/performance/provenance/evaluate_adaptive.py` 的 `_Environment.python_version` 仍限 `3.12.x`。這是「證據只收 3.12 校準」的規則，沒有動；若要接受別的版本的量測列，是另一個決定。
 - **push 之後要換 branch protection 的必要檢查。** `main` 的必要檢查綁在 job 名稱上，舊名稱 `Tests (ubuntu-latest)`、`Tests (windows-latest)` 會消失，新名稱是七個 `Tests (<os>, py<版本>)`。push 之後要到 repo 設定把必要檢查換成新名稱，否則 PR 會一直等不存在的檢查。這是 repo 設定的變更，由使用者做或先取得同意。（2026-12-07 已換，見上一節。）
-- DICOM 匯入器的 `--opt glob=` 樣式若以 `**` 結尾，3.11、3.12 比對不到檔案而 FAIL，3.13、3.14 會匯入底下所有檔案（`pathlib` 的 `**` 語意在 3.13 改了）。位置 `src/vcp/data/importers/dicom.py:47-53`。這個差異原本就在，現在落在支援範圍內，要決定統一成哪一種。**已統一（2026-12-05）**：結尾的 `**` 在每個版本都是底下所有檔案，`**` 夾在名字裡一律 FAIL；見最後一節「rc1 前補的兩項」。
+- DICOM 匯入器的 `--opt glob=` 樣式若以 `**` 結尾，3.11、3.12 比對不到檔案而 FAIL，3.13、3.14 會匯入底下所有檔案（`pathlib` 的 `**` 語意在 3.13 改了）。位置 `src/vcp/data/importers/dicom.py:47-53`。這個差異原本就在，現在落在支援範圍內，要決定統一成哪一種。**已統一（2026-12-05）**：結尾的 `**` 在每個版本都是底下所有檔案，`**` 夾在名字裡一律 FAIL；見「rc1 前補的兩項」一節。
 - 3.11 的環境解出 numpy 2.4.6、scipy 1.17.1，3.12 以上是 2.5.2、1.18.1。兩邊算出的讀數是否逐位元相同沒有量過；只確認過 quickstart 在四個版本上的雜湊、讀數 id 與快照 id 相同。
 - `data materialize --workers N` 在 Linux 的 3.14 上會用 forkserver 當預設啟動方式，沒有跑過。
 - `UV_LINK_MODE=symlink` 裝的環境裡，site-packages 的每個檔都是連到 uv 快取（`<cache>/archive-v0/…`）的 symlink，解開後不在任何 site 目錄裡，所以每個套件的模組都是 `outside`、trace 永遠 `incomplete`（在 WSL 上用 pyyaml 確認過）。這是 0.18.0 就有的行為，這次沒有動。要不要讓 site 目錄裡的連結也照名字算 `distribution`，等於決定「用連結裝進來的開發中套件」算不算缺口，是另一個決定。
@@ -852,7 +852,7 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 
 草稿時記下的四項，逐項對現況：
 
-- **`--plugin` 從目前資料夾匯入：已修（2026-12-05），見最後一節「rc1 前補的兩項」；README 已改寫。** 原本的狀況：`load_plugins` 只做 `importlib.import_module`，安裝出來的 `mlverify` 指令不會把目前資料夾放進 `sys.path`，所以 `mlverify … --plugin my_contest.metrics` 是 ABORT（`cannot import plugin`）；`python -m mlverify` 或設 `PYTHONPATH` 才匯入得到。README 照這個寫了；`CLAUDE.md` 的 `--plugin projects.<contest>.metrics` 用法也只在那兩種情況成立。1.0 前要決定：修程式（例如匯入失敗時改試目前資料夾），或只改文件。
+- **`--plugin` 從目前資料夾匯入：已修（2026-12-05），見「rc1 前補的兩項」一節；README 已改寫。** 原本的狀況：`load_plugins` 只做 `importlib.import_module`，安裝出來的 `mlverify` 指令不會把目前資料夾放進 `sys.path`，所以 `mlverify … --plugin my_contest.metrics` 是 ABORT（`cannot import plugin`）；`python -m mlverify` 或設 `PYTHONPATH` 才匯入得到。README 照這個寫了；`CLAUDE.md` 的 `--plugin projects.<contest>.metrics` 用法也只在那兩種情況成立。1.0 前要決定：修程式（例如匯入失敗時改試目前資料夾），或只改文件。
 - **拒絕落在 ABORT：已處理。** 封存子集改成 FAIL（W2）；`GuardrailError`、`PlanMismatchError`、`RegistryError` 留在 ABORT（W2 的裁決：它們是「命令沒辦法做它的工作」）；打錯選項現在有 VERDICT（W6）。README 的狀態表照這個寫。
 - **擋不住的四條路：大多已擋。** 換 run id、`--replace` 後重判、換種子都擋了，失敗或沒判的候選不能當 baseline stage（W2）。還開著的繞道列在 W2 一節的開放待辦。
 - **FAIL 之後 `next` 顯示 `admission ok`：已修**（W2 的 `next` 修正；0.80 的 FAIL 版本現在是 `gate 4 admission not_yet`）。
@@ -941,7 +941,7 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 - 建置相依沒有釘版本（裁決 4，W5 的待辦）。
 - 測試數 badge 現在是 Windows 3.12 的 4333；發版 commit 換成 CI 的數字。
 - `HANDOVER.md` 與 `CODEX_PROMPT.md` 只改了版本那幾行（裁決 6）。
-- 從前面的工作流帶過來、1.0 之前要決定的：`--plugin` 無法從目前資料夾匯入（W7）；訓練腳本讀舊的 `VCP_SEED` 拿到空值（W6 開放待辦第 1 項，現在寫在升級說明裡）。2026-12-05：`--plugin` 已修（最後一節）；`VCP_SEED` 維持現況（`projects/` 與 `examples/` 都不讀它，使用者選「照建議做」，沒有要求改）。
+- 從前面的工作流帶過來、1.0 之前要決定的：`--plugin` 無法從目前資料夾匯入（W7）；訓練腳本讀舊的 `VCP_SEED` 拿到空值（W6 開放待辦第 1 項，現在寫在升級說明裡）。2026-12-05：`--plugin` 已修（「rc1 前補的兩項」一節）；`VCP_SEED` 維持現況（`projects/` 與 `examples/` 都不讀它，使用者選「照建議做」，沒有要求改）。
 
 ## W10 曝光的文案
 

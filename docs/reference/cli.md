@@ -187,7 +187,7 @@ uv run mlverify eval judge --dataset D --prereg p1 --strict
 
 `--class tuning` 的主張還要先有 σ_p（`mlverify eval sigma --method splithalf|bootstrap|prior`），否則判決 `FAIL reason=no_sigma`。最後用 `mlverify eval status --dataset D` 看有沒有寫了卻沒判的主張，`mlverify eval report --dataset D` 看全部讀數與 last-vs-last。
 
-比賽官方計分器、比賽專屬格式或自訂 σ_p 估法放在 `projects/<contest>/`，以 `--plugin projects.<contest>.metrics` 匯入，模組自己呼叫 `register_metric` / `register_converter` / `register_sigma_method` 登記，`src/mlverify` 不出現比賽名稱。
+比賽官方計分器、比賽專屬格式或自訂 σ_p 估法放在 `projects/<contest>/`，以 `--plugin projects.<contest>.metrics` 匯入，模組自己呼叫 `register_metric` / `register_converter` / `register_sigma_method` 登記，`src/mlverify` 不出現比賽名稱。每個收 `--plugin` 的命令都先照 Python 的方式匯入；Python 找不到那個模組（或它所在的套件）時，再到下命令的資料夾找一次：那個資料夾加在 `sys.path` 的最後，不會蓋過已安裝的模組，第二次也找不到就拿掉，錯誤訊息多一句 `(also looked in the current folder, <資料夾>)`。所以安裝出來的 `mlverify` 指令在 `projects` 所在的那一層下命令，也匯入得到 `projects.<contest>.metrics`。跟 `python -m mlverify`（它把目前資料夾放在最前面）不同的地方：頂層套件的名字已經是別處的一般套件時（例如某個套件裝了一個 `tests`，或跟標準函式庫同名；namespace 套件不算，它會把資料夾那一份也收進來），資料夾裡的那一份不會被讀到，訊息會說 `'<名字>' already comes from <位置>`；換一個沒人用的套件名。模組自己 import 的套件不存在時，報的是那個套件，不會再找一次。
 
 ## 融合層命令 `mlverify fuse`
 
@@ -637,7 +637,7 @@ uv run mlverify data materialize --name rsna-knee --mode png --resize 256 --work
 uv run mlverify data materialize --name rsna-knee --mode npy --stack-seq --workers 4
 ```
 
-`sample_level=study|series`、`view_level=slice|series`、`group_from=<tag>`（預設 PatientID）、`glob=`、`tags=` 為其餘選項。快取在 `datasets/<name>/cache/materialize/<mode>[-r<長邊>]/`，`manifest.jsonl` 內路徑皆為相對路徑。
+`sample_level=study|series`、`view_level=slice|series`、`group_from=<tag>`（預設 PatientID）、`glob=`（預設 `**/*.dcm`；以 `**` 結尾表示底下所有檔案，每個 Python 版本都一樣，不是 DICOM 的檔記成 skipped `not_dicom`；`**` 只能是完整的一段，`**.dcm` 這種寫法 FAIL）、`tags=` 為其餘選項。快取在 `datasets/<name>/cache/materialize/<mode>[-r<長邊>]/`，`manifest.jsonl` 內路徑皆為相對路徑。
 
 ### 在 Kaggle notebook 上跑
 

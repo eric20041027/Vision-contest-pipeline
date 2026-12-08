@@ -124,6 +124,44 @@ def test_dicom_import_skips_non_dicom_and_validates_options(roots):
         get_importer("dicom").run(_spec(roots, src, task="cls"))
 
 
+@pytest.mark.parametrize(
+    ("pattern", "expected"),
+    [
+        ("**", ["sub/a.dcm", "sub/deeper/b.DCM", "sub/deeper/c.txt", "top.dcm"]),
+        ("sub/**", ["sub/a.dcm", "sub/deeper/b.DCM", "sub/deeper/c.txt"]),
+        ("sub/**/*.txt", ["sub/deeper/c.txt"]),
+    ],
+)
+def test_a_trailing_double_star_finds_every_file_beneath_on_every_python(
+    tmp_path, pattern, expected
+):
+    # Python 3.13 made a trailing "**" match files as well as folders; before, it matched folders
+    # only, so the same --opt glob= imported everything on one version and nothing on another
+    for rel in ("top.dcm", "sub/a.dcm", "sub/deeper/b.DCM", "sub/deeper/c.txt"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_bytes(b"")
+    found = [p.relative_to(tmp_path).as_posix() for p in dicom.find_files(tmp_path, pattern)]
+    assert found == expected
+
+
+@pytest.mark.parametrize("pattern", ["**.dcm", "sub/**.dcm", "***"])
+def test_a_double_star_inside_a_name_is_refused_on_every_python(tmp_path, pattern):
+    # 3.11 and 3.12 raise on it and 3.13 reads it as "*", so no reading holds on every version
+    with pytest.raises(ValidationFailed, match="whole path component"):
+        dicom.find_files(tmp_path, pattern)
+
+
+def test_a_trailing_double_star_imports_the_tree_and_skips_what_is_not_dicom(roots):
+    src = _tree(roots)
+    res = get_importer("dicom").run(_spec(roots, src, glob="**"))
+    assert [s.sample_id for s in res.dataset.samples] == ["1.2.1", "1.2.2", "1.2.3"]
+    assert res.rows_read == 11  # 9 slices + the two CSV files
+    assert sorted((r["file"], r["reason"]) for r in _skipped(res)) == [
+        ("labels.csv", "not_dicom"),
+        ("series.csv", "not_dicom"),
+    ]
+
+
 def test_dicom_import_without_pydicom_aborts(roots, monkeypatch):
     src = _tree(roots)
 

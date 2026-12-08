@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any
 
 from mlverify.core.errors import ValidationFailed
@@ -45,7 +45,18 @@ def workers_option(opts: dict[str, str]) -> int:
 
 
 def find_files(src: Path, pattern: str) -> list[Path]:
-    """Files matching ``pattern`` under ``src``; a ``.dcm`` pattern matches any suffix case."""
+    """Files matching ``pattern`` under ``src``; a ``.dcm`` pattern matches any suffix case, and a
+    trailing ``**`` means every file beneath. Python 3.13 made a trailing ``**`` match files as
+    well as folders, while 3.11 and 3.12 match folders only, so it is spelled ``**/*`` here. A
+    ``**`` inside a name (``**.dcm``) raises on 3.11 and 3.12 and reads as ``*`` on 3.13, so it
+    is refused on every version."""
+    parts = PurePath(pattern).parts
+    if any("**" in part and part != "**" for part in parts):
+        raise ValidationFailed(
+            f"--opt glob= {pattern!r}: '**' must be a whole path component, as in **/*.dcm"
+        )
+    if parts and parts[-1] == "**":
+        pattern = f"{pattern}/*"
     if pattern.lower().endswith(".dcm"):
         found = (p for p in src.glob(pattern[: -len(".dcm")] + ".*") if p.suffix.lower() == ".dcm")
     else:

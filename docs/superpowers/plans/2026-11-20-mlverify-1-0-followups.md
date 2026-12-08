@@ -109,7 +109,7 @@ Windows 的全套沒有在本機重跑，由 CI 的三個 Windows job 驗。
 
 - `tests/performance/provenance/evaluate_adaptive.py` 的 `_Environment.python_version` 仍限 `3.12.x`。這是「證據只收 3.12 校準」的規則，沒有動；若要接受別的版本的量測列，是另一個決定。
 - **push 之後要換 branch protection 的必要檢查。** `main` 的必要檢查綁在 job 名稱上，舊名稱 `Tests (ubuntu-latest)`、`Tests (windows-latest)` 會消失，新名稱是七個 `Tests (<os>, py<版本>)`。push 之後要到 repo 設定把必要檢查換成新名稱，否則 PR 會一直等不存在的檢查。這是 repo 設定的變更，由使用者做或先取得同意。（2026-12-07 已換，見上一節。）
-- DICOM 匯入器的 `--opt glob=` 樣式若以 `**` 結尾，3.11、3.12 比對不到檔案而 FAIL，3.13、3.14 會匯入底下所有檔案（`pathlib` 的 `**` 語意在 3.13 改了）。位置 `src/vcp/data/importers/dicom.py:47-53`。這個差異原本就在，現在落在支援範圍內，要決定統一成哪一種。
+- DICOM 匯入器的 `--opt glob=` 樣式若以 `**` 結尾，3.11、3.12 比對不到檔案而 FAIL，3.13、3.14 會匯入底下所有檔案（`pathlib` 的 `**` 語意在 3.13 改了）。位置 `src/vcp/data/importers/dicom.py:47-53`。這個差異原本就在，現在落在支援範圍內，要決定統一成哪一種。**已統一（2026-12-05）**：結尾的 `**` 在每個版本都是底下所有檔案，`**` 夾在名字裡一律 FAIL；見最後一節「rc1 前補的兩項」。
 - 3.11 的環境解出 numpy 2.4.6、scipy 1.17.1，3.12 以上是 2.5.2、1.18.1。兩邊算出的讀數是否逐位元相同沒有量過；只確認過 quickstart 在四個版本上的雜湊、讀數 id 與快照 id 相同。
 - `data materialize --workers N` 在 Linux 的 3.14 上會用 forkserver 當預設啟動方式，沒有跑過。
 - `UV_LINK_MODE=symlink` 裝的環境裡，site-packages 的每個檔都是連到 uv 快取（`<cache>/archive-v0/…`）的 symlink，解開後不在任何 site 目錄裡，所以每個套件的模組都是 `outside`、trace 永遠 `incomplete`（在 WSL 上用 pyyaml 確認過）。這是 0.18.0 就有的行為，這次沒有動。要不要讓 site 目錄裡的連結也照名字算 `distribution`，等於決定「用連結裝進來的開發中套件」算不算缺口，是另一個決定。
@@ -852,7 +852,7 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 
 草稿時記下的四項，逐項對現況：
 
-- **`--plugin` 從目前資料夾匯入：仍開著。** `load_plugins` 只做 `importlib.import_module`，安裝出來的 `mlverify` 指令不會把目前資料夾放進 `sys.path`，所以 `mlverify … --plugin my_contest.metrics` 是 ABORT（`cannot import plugin`）；`python -m mlverify` 或設 `PYTHONPATH` 才匯入得到。README 照這個寫了；`CLAUDE.md` 的 `--plugin projects.<contest>.metrics` 用法也只在那兩種情況成立。1.0 前要決定：修程式（例如匯入失敗時改試目前資料夾），或只改文件。
+- **`--plugin` 從目前資料夾匯入：已修（2026-12-05），見最後一節「rc1 前補的兩項」；README 已改寫。** 原本的狀況：`load_plugins` 只做 `importlib.import_module`，安裝出來的 `mlverify` 指令不會把目前資料夾放進 `sys.path`，所以 `mlverify … --plugin my_contest.metrics` 是 ABORT（`cannot import plugin`）；`python -m mlverify` 或設 `PYTHONPATH` 才匯入得到。README 照這個寫了；`CLAUDE.md` 的 `--plugin projects.<contest>.metrics` 用法也只在那兩種情況成立。1.0 前要決定：修程式（例如匯入失敗時改試目前資料夾），或只改文件。
 - **拒絕落在 ABORT：已處理。** 封存子集改成 FAIL（W2）；`GuardrailError`、`PlanMismatchError`、`RegistryError` 留在 ABORT（W2 的裁決：它們是「命令沒辦法做它的工作」）；打錯選項現在有 VERDICT（W6）。README 的狀態表照這個寫。
 - **擋不住的四條路：大多已擋。** 換 run id、`--replace` 後重判、換種子都擋了，失敗或沒判的候選不能當 baseline stage（W2）。還開著的繞道列在 W2 一節的開放待辦。
 - **FAIL 之後 `next` 顯示 `admission ok`：已修**（W2 的 `next` 修正；0.80 的 FAIL 版本現在是 `gate 4 admission not_yet`）。
@@ -941,7 +941,7 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 - 建置相依沒有釘版本（裁決 4，W5 的待辦）。
 - 測試數 badge 現在是 Windows 3.12 的 4333；發版 commit 換成 CI 的數字。
 - `HANDOVER.md` 與 `CODEX_PROMPT.md` 只改了版本那幾行（裁決 6）。
-- 從前面的工作流帶過來、1.0 之前要決定的：`--plugin` 無法從目前資料夾匯入（W7）；訓練腳本讀舊的 `VCP_SEED` 拿到空值（W6 開放待辦第 1 項，現在寫在升級說明裡）。
+- 從前面的工作流帶過來、1.0 之前要決定的：`--plugin` 無法從目前資料夾匯入（W7）；訓練腳本讀舊的 `VCP_SEED` 拿到空值（W6 開放待辦第 1 項，現在寫在升級說明裡）。2026-12-05：`--plugin` 已修（最後一節）；`VCP_SEED` 維持現況（`projects/` 與 `examples/` 都不讀它，使用者選「照建議做」，沒有要求改）。
 
 ## W10 曝光的文案
 
@@ -976,3 +976,48 @@ spec 第 5 節：草稿不進 repo。草稿放在開發機桌面的 `mlverify-la
 - `mlverify` 在 PyPI 上還沒有人註冊（2026-11-28 是 404），pending publisher 不保留名字。任何貼文之前 rc1 必須已經上傳。
 - Anthropic 目錄 Validate 時，看它讀的是 `.claude/README.md` 還是 repo 根的 README，以及 plugin 資料夾裡是否也要一份 LICENSE（`plugin.json` 寫了 `"license": "MIT"`，LICENSE 檔只在 repo 根）。
 - 兩份 README 的測試徽章（目前 4333）在發版時改成那次 CI 實際通過的數字。
+
+## rc1 前補的兩項（2026-12-05）
+
+12/5 盤點開放待辦時，1.0 前還要實作的只剩 W7 的 `--plugin` 與 W1 的 DICOM `**`；使用者選「照建議做兩項」。分支 `fix/plugin-cwd-dicom-glob`，疊在 `chore/release-1.0.0rc1`（`04a117e`）上，8 個 commit（`1cae578` 到 `ac28a85`），再加這份紀錄。12/7 之後推的時候，這幾個 commit 要排在 W9 的發版 commit 之前（或把 W9 rebase 到它們上面），跟 W8（`fix/open-minors`）一樣；W6 重新產生之後也要跟著 rebase。
+
+2026-12-08，實際的順序跟上一段不同：W9 的發版分支先推上去並合併（#82），本分支的 9 個 commit 再接到那之後的 main 上。#82 把版本改成 `1.0.0rc1`，但 CHANGELOG 條目的標題仍是「未發版」、沒有打 tag，所以這兩項修正照樣在發版日與 tag 之前；這裡加的 CHANGELOG 幾行直接落在 `1.0.0rc1` 的條目裡。前 8 個 commit 沒有衝突，每個 commit 的改動與原本相同。第 9 個（這份紀錄）在 W1 開放待辦的清單有一處要手動合併：main 上「換 branch protection 的必要檢查」那一行多了「2026-12-07 已換」，兩邊的字都留著。本節引用的 hash（`04a117e`、`1cae578` 到 `ac28a85`）屬於沒有 push 的本機分支，在 GitHub 上找不到。接上去之後重新驗的（這一段寫進來之前的那棵樹）：
+
+- Linux 全套（WSL，Ubuntu 26.04、系統的 Python 3.14.4）：4352 passed、124 skipped、0 failed，覆蓋率 96.37%。比 #82 的 4333 多 19 個，就是這條分支加的測試。
+- Windows，`tests/unit/measure`、`tests/unit/data/importers`、`tests/unit/test_cli_eval.py`，3.11、3.12、3.13、3.14：每個版本 405 passed。
+- `ruff`、改名腳本的 `--check`、`uv build`、`scripts/check_dist.py`（3.11 到 3.14 四個版本的 smoke）、`twine check --strict`、`examples/quickstart.py`、`claude plugin validate` 對 plugin 與 marketplace。
+- 沒有重做：審查（程式碼沒有變）。Windows 的全套沒有在本機重跑，由 CI 的三個 Windows job 驗。CI 沒有 macOS 的 job，下面「測試結果」說的 macOS 仍然沒有人跑過。
+
+### 做了什麼
+
+- **`--plugin`**（`src/mlverify/measure/plugins.py`，所有收 `--plugin` 的命令都經過它）：Python 找不到那個模組、或它所在的套件時，把目前資料夾加在 `sys.path` 最後再找一次；成功就留著，失敗就拿掉，訊息多一句 `(also looked in the current folder, <資料夾>)`。頂層套件已經是別處的一般套件時，再加 `'<名字>' already comes from <檔案>`。模組自己 import 的套件不存在時照報，不找第二次。目前資料夾已在 `sys.path` 上（`python -m mlverify`）時也不找。
+- **DICOM `glob=`**（`find_files`）：最後一段是 `**` 時改寫成 `<樣式>/*`，四個版本都是底下所有檔案；有一段含 `**` 卻不是剛好 `**`（`**.dcm`、`***`、`a**/b`）→ `ValidationFailed`（FAIL）。
+- 文件：兩份 README（不再叫人用 `python -m mlverify` 或 `PYTHONPATH`）、`docs/reference/cli.md`（plugin 一段與 DICOM 選項）、CHANGELOG 1.0.0rc1 的「匯入：」、data-pipeline skill（`.claude` 與 `.agents` 兩邊）。
+
+### 裁決
+
+1. 目前資料夾加在最後、不是最前面，所以不會蓋過已安裝的模組。代價：頂層名字已經是別處的一般套件時（這個 venv 裡 `iterstrat` 就帶了一個 `site-packages/tests`），資料夾裡的那一份讀不到，`python -m mlverify` 卻讀得到。所以訊息要說出那個名字從哪裡來，文件也寫明了，不再說「與 `python -m mlverify` 一樣」。
+2. 只在缺的是 plugin 本身或它的上層套件時（看 `ModuleNotFoundError.name`）才找第二次；`ImportError` 與其他例外照報。
+3. namespace 套件與 builtin 沒有 `__file__`，一律不說「被佔走」：namespace 套件在資料夾加進來之後會把那一份也收進來。
+4. `**` 夾在名字裡改成拒絕，不改成某一種解讀：3.11、3.12 本來就丟例外，3.13 起當成 `*`，沒有一種讀法在四個版本上都成立。審查者在四個版本上試過 `**`、`sub/**`、`sub\**`、`**/**`、`**/*.dcm`、`sub/**/x.dcm`、`../**` 等，結果都相同；沒有「以前每個版本都能用、現在被拒絕」的樣式。
+5. `VCP_SEED` 維持只寫在升級說明（`projects/`、`examples/` 都不讀它）。
+
+### 審查
+
+同一位 fable 審查者三輪，每一輪都用腳本證明。第一輪：0 Critical、1 Important（文件說安裝出來的指令與 `python -m mlverify` 一樣，名字被佔走時不成立）、3 Minor（`sys.path` 有 bytes 時變成裸的 `TypeError`；第二次失敗時匯入過的上層套件留在 `sys.modules`；`**.dcm` 依版本不同）。第二輪：0 Critical / Important，3 Minor 都在 `_taken_elsewhere`（namespace 套件被誤說成被佔走；`__path__ = None` 變成裸的 `TypeError`；位置帶 `\\?\` 前綴）。第三輪：沒有任何發現。第一輪的第 2 項 Minor 刻意不修，見下方開放待辦。
+
+### 測試結果
+
+| commit | 範圍 | passed | skipped | failed | 備註 |
+|---|---|---|---|---|---|
+| `ac28a85` | 全套，3.12（`.venv`） | 4353 | 114 | 0 | 覆蓋率 96.41%，26 分 07 秒 |
+| `ac28a85` | `tests/unit/measure`、`tests/unit/data/importers`、`test_cli_eval.py`，3.11 / 3.13 / 3.14（`--isolated`） | 405 | 0 | 0 | 每個版本都是 405 |
+
+新的測試先在舊程式上跑過：針對修正的那些都會失敗（端對端那一個是把 `plugins.py` 換回 `04a117e` 的版本跑的），守門的幾個（`json`、`sys.metrics`、`sub/**/*.txt`、缺套件不重找）本來就會過。都在 Windows 上跑；Linux 與 macOS 等 12/7 之後的 CI。
+
+### 開放待辦
+
+- 第二次也找不到時，過程中匯入的上層套件留在 `sys.modules`。命令接著就 ABORT，沒有影響；把 `load_plugins` 當函式重複呼叫的人才看得到。
+- 名字被佔走時只說明、不設法讀到資料夾那一份：換一個沒人用的套件名，或用 `python -m mlverify`。
+- 去掉 `\\?\` 前綴那一步沒有自動測試，只有審查者在 uv 管理的 Python 上實測。
+- `cwd` 在命令執行中被刪掉時，`Path.cwd()` 的例外不會變成 `MLverifyError`（沒有處理，也沒有測試）。

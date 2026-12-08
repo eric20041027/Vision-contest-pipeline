@@ -256,7 +256,7 @@ COCO mAP, mIoU and Dice need the `eval` extra, and the DICOM importer needs the 
 
 New tasks, formats and metrics are additions. Twelve axes (task, importer, exporter, decoder, split strategy, audit, converter, metric, σ_p method, fuser, output format, platform) are registries, so adding a kind adds an entry and leaves the schema and the CLI unchanged.
 
-Contest-specific metrics, converters, fusers and output formats live in your own contest folder and load with `--plugin <module>`, so no contest-specific code goes into MLverify itself. The module has to be importable: run the command as `python -m mlverify` from the folder's parent directory, or put that directory on `PYTHONPATH`.
+Contest-specific metrics, converters, fusers and output formats live in your own contest folder and load with `--plugin <module>`, so no contest-specific code goes into MLverify itself. MLverify imports the module the way Python would, and when Python cannot find it, looks once more in the folder you run the command from. Run the command from the folder that holds the module, or for a dotted name such as `projects.my_contest.metrics`, from the folder that holds `projects`.
 
 ## What MLverify does not do
 

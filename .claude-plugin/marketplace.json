@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "mlverify",
-  "description": "The mlverify skills as a Claude Code plugin: the rules of a leakage-proof vision contest, for use in any project.",
+  "description": "The MLverify skills as a Claude Code plugin: the rules a coding agent follows in a leakage-proof image-recognition contest, for use in any project.",
   "owner": {
     "name": "eric20041027",
     "url": "https://github.com/eric20041027"
@@ -10,10 +10,10 @@
     {
       "name": "mlverify",
       "source": "./.claude",
-      "description": "Skills that teach an agent to run a vision contest with mlverify: orientation, the contest lifecycle, data, measurement and fusion admission, training / submission / backup, provenance and its graph, releases and environments, registry extensions.",
+      "description": "Skills that teach a coding agent the rules of an image-recognition contest run with MLverify: orientation, the contest lifecycle, data, measurement and fusion admission, training / submission / backup, provenance and its graph, releases and environments, registry extensions.",
       "homepage": "https://github.com/eric20041027/Vision-contest-pipeline",
       "license": "MIT",
-      "keywords": ["vision", "contest", "kaggle", "provenance", "evaluation", "skills"]
+      "keywords": ["image-recognition", "contest", "kaggle", "coding-agent", "provenance", "evaluation", "skills"]
     }
   ]
 }

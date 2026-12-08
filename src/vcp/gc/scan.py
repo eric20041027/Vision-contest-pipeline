@@ -31,7 +31,7 @@ from vcp.core.hashing import sha256_file
 from vcp.core.paths import is_junction, store_path
 from vcp.core.time import stamp
 from vcp.gc.layout import CLASSES, Where, classify, unit_of
-from vcp.gc.references import References, collect_references, path_key
+from vcp.gc.references import References, collect_references, path_key, safe_resolve
 
 MIB = 1024**2
 DEFAULT_MIN_MIB = 100.0
@@ -130,6 +130,16 @@ def check_min_mib(value: float) -> int:
     return math.floor(value * MIB)
 
 
+def _resolve_root(path: Path, what: str) -> Path:
+    """A root the scan cannot start from: a link loop is a refusal (FAIL), not a skipped unit."""
+    try:
+        return safe_resolve(Path(path))
+    except OSError as e:
+        raise ValidationFailed(
+            f"not_found: {what} cannot be resolved ({e.strerror})", fields={"root": str(path)}
+        ) from e
+
+
 def check_roots(paths: Sequence[Path]) -> list[Path]:
     """Each ``--root`` must be a directory; returned resolved."""
     out: list[Path] = []
@@ -139,7 +149,7 @@ def check_roots(paths: Sequence[Path]) -> list[Path]:
             raise ValidationFailed(
                 f"not_found: --root {path} is not a directory", fields={"root": str(path)}
             )
-        out.append(path.resolve())
+        out.append(_resolve_root(path, f"--root {path}"))
     return out
 
 
@@ -641,10 +651,10 @@ def scan(
     """Read every reference, then walk the roots (``options`` have passed ``check_roots``)."""
     scanned_at = stamp()
     refs = collect_references(data_root, configs_root)
-    data = Path(data_root).resolve()
-    configs = Path(configs_root).resolve()
+    data = _resolve_root(data_root, f"the data root {data_root}")
+    configs = _resolve_root(configs_root, f"the configs root {configs_root}")
     checkpoints = [path for path in refs.checkpoint_dirs if _scannable_checkpoint_dir(path)]
-    resolved = [Path(path).resolve() for path in options]
+    resolved = [_resolve_root(path, f"--root {path}") for path in options]
     walks = _walks(data, checkpoints, resolved)
     scanner = _Scanner(
         refs,

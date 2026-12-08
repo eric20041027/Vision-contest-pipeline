@@ -29,6 +29,7 @@ from vcp.data.evidence_ref import CODE_ROLE, EvidenceRef, add_refs, check_name
 from vcp.data.split import assert_plan_matches, load_plan
 from vcp.measure.converters import ConvertContext, get_converter
 from vcp.measure.predictions import check_predictions, write_predictions
+from vcp.measure.prereg import claims_resting_on
 from vcp.measure.provenance import attach_receipts, provenance
 from vcp.measure.runs import (
     append_history,
@@ -88,6 +89,8 @@ class IngestResult(BaseModel):
     path: Path
     sha256: str
     replaced: bool
+    # the claims that had a reading on the file this call replaced with other bytes
+    replaced_claims: list[str] = Field(default_factory=list)
     created_run: bool
     provenance: str
     code: CodeGrade = "declared"  # the saved run's grade (vcp.code.grade), read after the save
@@ -104,7 +107,7 @@ def _export_sha(export_dir: Path | None) -> str | None:
     manifest = export_dir / "manifest.json"
     if not manifest.is_file():
         raise ValidationFailed(
-            f"--export-manifest {export_dir}: manifest.json not found "
+            f"not_found: --export-manifest {export_dir}: manifest.json not found "
             "(the directory must be a vcp export)"
         )
     return sha256_file(manifest)
@@ -114,7 +117,7 @@ def _file_sha(path: Path | None, what: str) -> str | None:
     if path is None:
         return None
     if not path.is_file():
-        raise ValidationFailed(f"{what} file not found: {path}")
+        raise ValidationFailed(f"not_found: {what} file not found: {path}")
     return sha256_file(path)
 
 
@@ -262,8 +265,15 @@ def _attach(
     # Ruling 2026-09-26 (Task 7): names must not conflict before a single byte is copied, exactly
     # as `train run` already enforces (spec §5.2 / §5.4) -- checked against the run's own current
     # list before either a --labels lookup or a --evidence copy happens below.
-    check_names(card.evidence, parsed, labels)
-    _check_code_names(card.evidence, snapshots, labels)
+    # A run that was trained by `vcp train run` also holds evidence in train.yaml; one name must not
+    # end up as two kinds across the two files.
+    from vcp.train.records import has_record, load_record
+
+    known = list(card.evidence)
+    if has_record(data_root, card.run_id):
+        known = [*load_record(data_root, card.run_id).evidence, *known]
+    check_names(known, parsed, labels)
+    _check_code_names(known, snapshots, labels)
     code_refs = [
         code_ref(data_root, label, snapshot_id, attempt=None, binding="manual")
         for label, snapshot_id in snapshots
@@ -309,15 +319,15 @@ def ingest(spec: IngestSpec) -> IngestResult:
         raise ValidationFailed(
             f"run {spec.run_id!r} already has predictions for {spec.subset!r}; pass --replace"
         )
+    old_sha: str | None = None
+    resting: list[str] = []
     if replaced:
+        old_sha = card.predictions[spec.subset].sha256
+        resting = claims_resting_on(paths, spec.run_id, spec.subset, old_sha)  # before the write
         append_history(
             paths.data_root,
             spec.run_id,
-            {
-                "event": "replace",
-                "subset": spec.subset,
-                "old_sha256": card.predictions[spec.subset].sha256,
-            },
+            {"event": "replace", "subset": spec.subset, "old_sha256": old_sha},
         )
     path = prediction_path(paths.data_root, spec.run_id, spec.subset)
     sha = write_predictions(path, kept)
@@ -355,6 +365,7 @@ def ingest(spec: IngestSpec) -> IngestResult:
         path=path,
         sha256=sha,
         replaced=replaced,
+        replaced_claims=resting if sha != old_sha else [],  # the same bytes took nothing
         created_run=created,
         provenance=info.grade,
         code=code_info(paths.data_root, spec.run_id).grade,

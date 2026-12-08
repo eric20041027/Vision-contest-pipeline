@@ -7,7 +7,7 @@ from vcp.core import lock
 from vcp.core.config import dump_yaml_model
 from vcp.core.errors import ValidationFailed, VcpError
 from vcp.core.paths import DatasetPaths
-from vcp.submit.ledger import SubmissionLedger
+from vcp.submit.ledger import SubmissionLedger, ends_whole
 from vcp.submit.location import (
     ledger_lock_file,
     locate,
@@ -75,14 +75,15 @@ def test_shared_before_adopt_is_refused_whatever_the_configs_ledger_holds(roots,
     if configs == "rows":
         SubmissionLedger(paths.submissions_log).append(_note("history"))
     shared_ledger(paths).mkdir(parents=True)  # a directory in its place is not a ledger either
+    with pytest.raises(ValidationFailed, match="^invalid: .*is a directory") as ei:
+        locate(paths, _profile("shared"))
+    assert ei.value.fields == {"ledger": "shared"}
+    with pytest.raises(ValidationFailed, match="^invalid: .*is a directory"):
+        read_only(paths, _profile("shared"))
+    shared_ledger(paths).rmdir()
     with pytest.raises(ValidationFailed, match="not_adopted: .*ledger adopt --dataset t") as ei:
         locate(paths, _profile("shared"))
     assert "does not exist yet" in str(ei.value) and ei.value.fields == {"ledger": "shared"}
-    with pytest.raises(ValidationFailed, match="not_adopted"):
-        read_only(paths, _profile("shared"))
-    shared_ledger(paths).rmdir()
-    with pytest.raises(ValidationFailed, match="not_adopted"):
-        locate(paths, _profile("shared"))
     assert not shared_ledger(paths).exists()  # asking never creates it
     _adopted_empty(paths)
     assert locate(paths, _profile("shared")) == shared_ledger(paths)
@@ -107,6 +108,31 @@ def test_a_transaction_holds_the_ledgers_lock_and_reads_after_taking_it(roots, m
     lock_file = ledger_lock_file(paths, shared_ledger(paths))
     assert lock_file.parent == roots.data / "locks" and lock_file.is_file()
     assert [p.name for p in shared_ledger(paths).parent.iterdir()] == ["submissions.jsonl"]
+
+
+def test_a_last_row_without_a_newline_stops_the_transaction(roots):
+    paths = _paths(roots)
+    profile = _profile()
+    paths.submissions_log.parent.mkdir(parents=True)
+    paths.submissions_log.write_bytes(_note("whole").model_dump_json(exclude_none=True).encode())
+    before = paths.submissions_log.read_bytes()
+    with pytest.raises(ValidationFailed, match="bad ledger row") as seen:
+        with transaction(paths, profile, command="t"):
+            pass
+    assert "no newline" in str(seen.value)
+    assert paths.submissions_log.read_bytes() == before
+    # a reader that takes no lock keeps its tolerant behaviour
+    assert read_only(paths, profile).rows == []
+
+
+def test_an_empty_or_missing_ledger_is_whole(tmp_path):
+    assert ends_whole(tmp_path / "absent.jsonl") is True
+    (tmp_path / "e.jsonl").write_bytes(b"")
+    assert ends_whole(tmp_path / "e.jsonl") is True
+    (tmp_path / "w.jsonl").write_bytes(b"{}\n")
+    assert ends_whole(tmp_path / "w.jsonl") is True
+    (tmp_path / "t.jsonl").write_bytes(b"{}\n{")
+    assert ends_whole(tmp_path / "t.jsonl") is False
 
 
 def test_configs_mode_locks_too_and_its_lock_stays_out_of_the_configs_root(roots):

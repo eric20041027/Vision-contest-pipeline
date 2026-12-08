@@ -9,6 +9,7 @@ from submit_fixtures import (
     TEST,
     code_snapshot,
     ingest_run,
+    log_claim,
     seed_eval_runs,
     seed_judgements,
     seed_test_runs,
@@ -17,16 +18,19 @@ from submit_fixtures import (
 )
 from vcp.code.snapshot import KIND
 from vcp.core.config import dump_yaml_model
-from vcp.core.errors import ValidationFailed
+from vcp.core.errors import IntegrityError, ValidationFailed
 from vcp.core.paths import artifact_dir
 from vcp.core.time import parse_stamp, stamp, utc_now
 from vcp.data.access.access import DatasetAccess
+from vcp.measure.ledger import JUDGEMENTS_LEDGER, append_row
 from vcp.measure.measure import MeasureSpec, measure_run
+from vcp.measure.prereg import prereg_path
 from vcp.measure.provenance import attach_receipts
 from vcp.measure.runs import load_run, save_run
 from vcp.submit import kernel
 from vcp.submit.actions import record, score
 from vcp.submit.final import count_unseals, final, lock, next_step_hint, rank_key, unlock
+from vcp.submit.gate import latest_judgements
 from vcp.submit.ledger import SubmissionLedger
 from vcp.submit.profile import init_profile
 from vcp.submit.schema import FinalEntry, LedgerRow, PlatformProfile
@@ -68,7 +72,7 @@ def _measure_holdout(pair, run):
 @pytest.fixture
 def uploaded(pair):
     seed_eval_runs(pair)
-    seed_judgements(pair)
+    seed_judgements(pair, bad_claim=False)
     init_profile(_profile(), **_kw(pair))
     seed_test_runs(pair)
     for sid, eval_run, test_run, kind in (
@@ -557,3 +561,93 @@ def test_final_does_not_look_at_the_code_when_the_profile_does_not_ask(uploaded,
     monkeypatch.setattr(kernel, "code_info", boom)
     res = final(TEST, dry_run=True, **_kw(uploaded))
     assert res.chosen == ["S1"]
+
+
+def test_final_warns_about_a_baseline_that_read_the_sealed_subset(uploaded):
+    _measure_holdout(uploaded, "good")
+    _measure_holdout(uploaded, "bad")
+    with DatasetAccess.open(
+        EVAL,
+        "fixed-v1",
+        subsets={"holdout"},
+        purpose="custom",
+        run_id="bad",
+        unseal_reason="peek",
+        caller="t",
+        data_root=uploaded.roots.data,
+        configs_root=uploaded.roots.configs,
+    ) as access:
+        list(access.iter("holdout"))
+    card = attach_receipts(
+        load_run(uploaded.roots.data, "bad"), [access.receipt_id], data_root=uploaded.roots.data
+    )
+    save_run(uploaded.roots.data, card)
+    res = final(TEST, dry_run=True, **_kw(uploaded))
+    table = {e.submission_id: e for e in res.row.table}
+    assert table["S2"].eligible
+    seen = [w for w in res.warnings if w.startswith("observed_sealed: ")]
+    assert len(seen) == 1 and "S2" in seen[0]
+
+
+def test_final_does_not_rank_a_baseline_that_later_failed_its_claim(uploaded):
+    _measure_holdout(uploaded, "good")
+    _measure_holdout(uploaded, "bad")
+    judged = latest_judgements(uploaded.eval_paths)["p-good"]
+    late = judged.model_copy(
+        update={
+            "prereg_id": "p-late",
+            "candidate_run": "bad",
+            "baseline_run": "good",
+            "verdict": "FAIL",
+        }
+    )
+    append_row(uploaded.eval_paths.measure_dir / JUDGEMENTS_LEDGER, late)
+    res = final(TEST, dry_run=True, **_kw(uploaded))
+    entry = next(e for e in res.row.table if e.submission_id == "S2")
+    assert entry.eligible is False and entry.why == "failed_candidate"
+    assert res.chosen == ["S1"] and "S2" in res.unranked
+
+
+def test_final_does_not_rank_a_baseline_whose_claim_was_measured_and_never_judged(uploaded):
+    """S2 was staged as a baseline before any claim named its run; `stage` would refuse it now,
+    so `final` does not rank it either."""
+    _measure_holdout(uploaded, "good")
+    _measure_holdout(uploaded, "bad")
+    log_claim(uploaded, "p-open", "bad", "good")
+    res = final(TEST, dry_run=True, **_kw(uploaded))
+    entry = next(e for e in res.row.table if e.submission_id == "S2")
+    assert entry.eligible is False and entry.why == "unjudged_candidate"
+    assert res.chosen == ["S1"] and "S2" in res.unranked
+
+
+def test_final_reads_the_claims_only_for_a_baseline_it_could_rank(uploaded):
+    """A claim file that cannot be trusted stops `final` when a baseline's standing depends on
+    the claims, and not before: S2 has no sealed reading yet, so nothing is asked of them."""
+    _measure_holdout(uploaded, "good")
+    log_claim(uploaded, "p-open", "bad", "good")
+    path = prereg_path(uploaded.eval_paths, "p-open")
+    path.write_bytes(path.read_bytes() + b"\n")
+    res = final(TEST, dry_run=True, **_kw(uploaded))
+    assert res.chosen == ["S1"]
+    _measure_holdout(uploaded, "bad")
+    with pytest.raises(IntegrityError, match="^mismatch: .*'p-open'"):
+        final(TEST, dry_run=True, **_kw(uploaded))
+
+
+def test_nothing_ranked_does_not_send_a_claim_held_baseline_to_unseal(uploaded):
+    """S2 has a usable sealed reading; what keeps it out is its run's open claim."""
+    _measure_holdout(uploaded, "bad")
+    log_claim(uploaded, "p-open", "bad", "good")
+    with pytest.raises(ValidationFailed, match="^no_sealed_readings: ") as ei:
+        final(TEST, dry_run=True, **_kw(uploaded))
+    message = str(ei.value)
+    assert "S2 (unjudged_candidate)" in message and "never judged" in message
+    assert "--unseal" in message  # for S1, which has no sealed reading
+    _measure_holdout(uploaded, "good")
+    led = SubmissionLedger(uploaded.test_paths.submissions_log)
+    led.append(_errored("S1", led.uploads("S1")[0].at))
+    with pytest.raises(ValidationFailed) as ei:
+        final(TEST, dry_run=True, **_kw(uploaded))
+    message = str(ei.value)
+    assert "1 of them errored" in message and "S2 (unjudged_candidate)" in message
+    assert "--unseal" not in message

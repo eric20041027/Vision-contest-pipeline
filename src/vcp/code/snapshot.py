@@ -322,6 +322,15 @@ def _copy_kept(writer: ArtifactWriter, root: Path, entry: IndexEntry) -> None:
         )
 
 
+def _unwritable_or_raise(scan: RootScan, error: OSError) -> SnapshotOutcome:
+    """An ``OSError`` that is not a full disk is the data root's, not the code's: ``unwritable``."""
+    from vcp.train.disk import is_disk_full  # not at import time: vcp.train imports this
+
+    if is_disk_full(error):
+        raise error
+    return _outcome(scan, None, "unwritable")
+
+
 def _create(data_root: Path, scan: RootScan) -> SnapshotOutcome:
     try:
         with ArtifactWriter.create(snapshot_spec(scan), data_root=data_root) as writer:
@@ -335,11 +344,7 @@ def _create(data_root: Path, scan: RootScan) -> SnapshotOutcome:
         # The directory stays, as any interrupted job's does (with its failure.json).
         return _outcome(scan, None, "drift")
     except OSError as e:
-        from vcp.train.disk import is_disk_full  # not at import time: vcp.train imports this
-
-        if is_disk_full(e):
-            raise
-        return _outcome(scan, None, "unwritable")
+        return _unwritable_or_raise(scan, e)
     return _outcome(scan, "created", None)
 
 
@@ -377,8 +382,13 @@ def write_snapshot(data_root: Path, scan: RootScan, *, command: str) -> Snapshot
         ):
             holding = True
             return _write_locked(data_root, scan, snapshot_id)
+    except OSError as e:  # a lock file that cannot be made or opened, a directory that is not ours
+        return _unwritable_or_raise(scan, e)
     except VcpError as e:
-        if holding or not str(e).startswith("locked:"):
+        message = str(e)
+        if isinstance(e, ValidationFailed) and message.startswith(("exists:", "not_found:")):
+            return _outcome(scan, None, "unwritable")  # the writer refused: nothing was claimed
+        if holding or not message.startswith("locked:"):
             raise
     return _outcome(scan, None, "locked")
 
@@ -418,6 +428,8 @@ def check_snapshot(data_root: Path, snapshot_id: str) -> SnapshotCheck:
             mismatch.add(name)
     kept_names = {f"{FILES_DIR}/{entry.path}" for entry in index if entry.kept}
     mismatch.update(name for name in held if name not in kept_names)
+    if manifest.spec.params.get("identity_sha256") != identity_sha256(index):
+        mismatch.add(store.MANIFEST)
     found = _snapshot_json_state(directory, snapshot_id, index)
     if found == "missing":
         missing.add(SNAPSHOT_FILE)

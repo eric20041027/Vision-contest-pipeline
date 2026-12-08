@@ -75,7 +75,7 @@ class FakeRunner:
 
 def _staged(pair, profile) -> None:
     seed_eval_runs(pair)
-    seed_judgements(pair)
+    seed_judgements(pair, bad_claim=False)
     init_profile(profile, data_root=pair.roots.data, configs_root=pair.roots.configs)
     if profile.ledger == "shared":  # only adopt creates the shared ledger (spec 2026-09-28 §4.1)
         adopt(TEST, data_root=pair.roots.data, configs_root=pair.roots.configs)
@@ -123,6 +123,21 @@ def test_record_then_score(pair):
         score(TEST, "S1", **_kw(pair))
     led = SubmissionLedger(pair.test_paths.submissions_log)
     assert [r.event for r in led.rows] == ["staged", "staged", "uploaded", "uploaded", "scored"]
+
+
+@pytest.mark.parametrize("ref", ["", " x", "x\n", "a\x00b"])
+def test_record_refuses_a_ref_it_could_never_match(pair, ref):
+    _staged(pair, _profile())
+    with pytest.raises(ValidationFailed, match="^invalid: --platform-ref"):
+        record(TEST, "S1", _now_text(), tz="utc", platform_ref=ref, **_kw(pair))
+    led = SubmissionLedger(pair.test_paths.submissions_log)
+    assert not [r for r in led.rows if r.event == "uploaded"]
+
+
+def test_record_keeps_a_ref_with_a_space_inside(pair):
+    _staged(pair, _profile())
+    out = record(TEST, "S1", _now_text(), tz="utc", platform_ref="a b", **_kw(pair))
+    assert out.row.platform_ref == "a b"
 
 
 def test_record_time_rules(pair):

@@ -134,6 +134,11 @@ def test_a_padded_meta_value_still_finds_its_sample(roots, tmp_path):
         create_label_set(_spec(roots, _csv(tmp_path / "m.csv", ids), id_field="meta.case"))
 
 
+def test_blank_meta_values_are_skipped_not_duplicates():
+    samples = [s.model_copy(update={"meta": {"case": "  "}}) for s in det_samples(2, seed=0)]
+    assert sample_ids_by_key(samples, "meta.case") == {}
+
+
 @pytest.mark.parametrize(
     ("id_field", "key"),
     [

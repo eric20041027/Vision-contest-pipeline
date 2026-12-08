@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 from gates.accepted import refusals
 from gates.builders import (
+    AFTER,
     LATER,
     TS,
     add_plan,
@@ -164,6 +165,39 @@ def test_unreadable_runs_make_next_warn(roots):
     v = _verdict(r.output)
     assert "status=WARN" in v
     assert "unreadable_runs=1" in v
+
+
+def test_a_held_claim_is_shown_and_makes_next_warn(roots):
+    """A stale PASS whose only put-back would break another claim: `next` has no command for
+    it, and says so instead of dropping the claim from the report."""
+    paths = write_dataset(roots)
+    _anchored(roots, paths)
+    write_reading(paths, "baseline", "valB")
+    write_run(roots, "candidate")
+    write_prereg(paths, "p1", baseline="baseline", candidate="candidate")
+    for subset in ("valA", "valB"):
+        write_reading(paths, "candidate", subset, ts=LATER)
+    write_judgement(paths, "p1", "PASS")
+    replace_predictions(roots, "baseline", "valB")  # the baseline corrected after p1's PASS
+    write_run(roots, "second")
+    write_prereg(
+        paths, "p2", baseline="baseline", candidate="second", ts="2026-11-04T00:00:00.000Z"
+    )
+    write_reading(paths, "baseline", "valB", ts=AFTER)
+    for subset in ("valA", "valB"):
+        write_reading(paths, "second", subset, ts=AFTER)
+    r = _next(roots, "--dataset", "demo")
+    assert r.exit_code == 0, r.output
+    v = _verdict(r.output)
+    assert "status=WARN" in v
+    assert "gate=4 step=judge pending=2 held=1" in v  # p2's judgement, then submit init
+    assert "next: vcp eval judge --dataset demo --prereg p2" in r.stdout
+    held = [line for line in r.stdout.splitlines() if line.startswith("held: ")]
+    assert len(held) == 1 and held[0].startswith("held: p1: ")
+    assert all(line.isascii() for line in r.stdout.splitlines())
+    result = json.loads(_next(roots, "--dataset", "demo", "--json").stdout)["result"]
+    assert [h["subject"] for h in result["held"]] == ["p1"]
+    assert set(result["held"][0]) == {"subject", "why"}
 
 
 def test_nothing_pending_prints_the_all_ok_line(roots):

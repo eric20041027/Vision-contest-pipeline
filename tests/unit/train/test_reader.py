@@ -121,7 +121,7 @@ def test_reader_stacked_sequences_keyed_by_seq_id(roots):
 
 def test_reader_failures(roots):
     ds, plan, paths = _image_ds(roots)
-    with pytest.raises(ValidationFailed, match="materialize cache not found"):
+    with pytest.raises(ValidationFailed, match="^not_found: materialize cache not found"):
         MaterializedReader("tiny", "npy", data_root=roots.data, configs_root=roots.configs)
     _mat(roots, "tiny", mode="npy")
     manifest = paths.cache_dir / "materialize" / "npy" / "manifest.jsonl"

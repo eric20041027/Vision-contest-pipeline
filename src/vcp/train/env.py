@@ -51,6 +51,7 @@ for d in m.distributions(path=[p for p in sys.path if p]):
         out["packages"][d.name] = d.version
     except Exception:
         pass
+sys.path[:] = [p for p in sys.path if p]
 try:
     import torch
     out["torch"] = torch.__version__

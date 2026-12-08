@@ -82,7 +82,7 @@ def _measure_holdout(run):
 
 def _ready(pair):
     seed_eval_runs(pair)
-    seed_judgements(pair)
+    seed_judgements(pair, bad_claim=False)
 
 
 def test_manual_platform_story(pair):

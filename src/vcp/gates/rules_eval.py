@@ -180,12 +180,19 @@ def _predictions(
                 command, deeper = _predictions(inputs, member, subset, seen | {card.run_id})
                 lacks = f"no predictions on {subset} either"
                 return command, deeper + _member_note(m.run, card.run_id, lacks)
+    return fuse_build_command(inputs, card, subset), ""
+
+
+def fuse_build_command(inputs: GateInputs, card: RunCard, subset: str) -> str:
+    """``fuse build`` of one subset of the fused run ``card``, its recipe named from fuse.json
+    (a placeholder when that is missing or does not load)."""
+    record = inputs.fuse_records.get(card.run_id)
     recipe = quote(record.recipe_id) if record is not None else "<recipe-id>"
     command = (
         f"vcp fuse build --dataset {quote(inputs.dataset)} --recipe {recipe} "
         f"--run {quote(card.run_id)} --subsets {quote(subset)}"
     )
-    return with_plugins(command, inputs), ""
+    return with_plugins(command, inputs)
 
 
 def measure_or_ingest(
@@ -266,14 +273,21 @@ def preregister_command(inputs: GateInputs, baseline: str, metric: str, candidat
     """The claim-registering command, naming the baseline, metric and eval subsets."""
     plan = inputs.plan
     assert plan is not None
+    evals = eval_subsets(plan, "eval")
     command = (
         f"vcp eval preregister --dataset {quote(inputs.dataset)} --id <claim-id> "
         '--claim "<what the candidate improves>" --component "<what changed>" '
         f"--class <model|tuning> --baseline-run {quote(baseline)} "
         f"--candidate-run {quote(candidate)} --metric {quote(metric)} "
-        f"--subsets {','.join(quote(e) for e in eval_subsets(plan, 'eval'))}"
+        f"--subsets {','.join(quote(e) for e in evals)}{_min_bases(evals)}"
     )
     return with_plugins(command, inputs)
+
+
+def _min_bases(evals: list[str]) -> str:
+    """`` --min-bases 1`` for a plan with a single eval subset: the default of 2 asks for more
+    bases than the claim names, which ``eval preregister`` and ``fuse ablate`` refuse."""
+    return " --min-bases 1" if len(evals) == 1 else ""
 
 
 def _variant_recipes(inputs: GateInputs) -> set[str]:
@@ -297,10 +311,10 @@ def _ablate_item(inputs: GateInputs, card: RunCard, metric: str) -> Item | None:
     if rec is not None and (rec.recipe_id in _variant_recipes(inputs) or len(rec.members) < 2):
         return None
     recipe = quote(rec.recipe_id) if rec is not None else "<recipe-id>"
-    bases = ",".join(quote(e) for e in eval_subsets(plan, "eval"))
+    evals = eval_subsets(plan, "eval")
     command = (
         f"vcp fuse ablate --dataset {quote(inputs.dataset)} --recipe {recipe} --preregister "
-        f"--metric {quote(metric)} --bases {bases}"
+        f"--metric {quote(metric)} --bases {','.join(quote(e) for e in evals)}{_min_bases(evals)}"
     )
     return Item(
         "claim",

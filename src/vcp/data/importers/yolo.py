@@ -21,7 +21,7 @@ from vcp.data.schema import Box, Category, Labels, Sample, View
 def load_names(path: Path) -> list[Category]:
     """classes.txt (one name per line) or a data.yaml whose ``names`` is a list or {id: name}."""
     if not path.is_file():
-        raise ValidationFailed(f"names file not found: {path}")
+        raise ValidationFailed(f"not_found: names file not found: {path}")
     if path.suffix.lower() in (".yaml", ".yml"):
         doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         if not isinstance(doc, dict):
@@ -78,7 +78,7 @@ class YoloImporter:
         images_dir = spec.src / opts.get("images", "images")
         labels_dir = spec.src / opts.get("labels", "labels")
         if not labels_dir.is_dir():
-            raise ValidationFailed(f"labels directory not found: {labels_dir}")
+            raise ValidationFailed(f"not_found: labels directory not found: {labels_dir}")
         categories = load_names(spec.src / opts.get("names", "classes.txt"))
         known = {c.id for c in categories}
         exif_policy = exif_policy_option(opts)

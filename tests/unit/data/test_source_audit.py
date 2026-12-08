@@ -190,6 +190,21 @@ def test_load_source_audit_fails_closed_on_tampering(roots):
     assert load_source_audit(paths, ds.card, data_root=roots.data) is None
 
 
+def test_a_mangled_audit_or_index_is_a_mismatch(roots):
+    ds, plan, paths = _seed(roots)
+    res = write_source_audit(paths, ds.card, data_root=roots.data)
+    d = artifact_dir(roots.data, KIND, res.artifact_id)
+    audit_bytes = (d / AUDIT_FILE).read_bytes()
+    _forge(d, AUDIT_FILE, b"{}")
+    with pytest.raises(IntegrityError, match="^mismatch: bad source audit") as ei:
+        load_source_audit(paths, ds.card, data_root=roots.data)
+    assert ei.value.fields == {"audit": res.artifact_id}
+    _forge(d, AUDIT_FILE, audit_bytes)
+    _forge(d, INDEX_FILE, b"not json" + bytes([10]))
+    with pytest.raises(IntegrityError, match="^mismatch: bad index row"):
+        load_source_audit(paths, ds.card, data_root=roots.data)
+
+
 def test_load_source_audit_isolates_each_check(roots):
     """``test_load_source_audit_fails_closed_on_tampering`` only ever edits bytes that
     ``manifest.json`` still commits to, so ``store.verify`` fails first and the identity,

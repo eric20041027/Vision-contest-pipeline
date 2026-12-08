@@ -26,6 +26,18 @@ def is_fused(card: RunCard) -> bool:
     return card.source.framework in FUSE_FRAMEWORKS
 
 
+def is_recorded_fusion(data_root: Path, card: RunCard) -> bool:
+    """A run ``fuse build`` actually built: the framework says so AND its fusion record exists.
+
+    ``source.framework`` alone is free text a plain ``eval ingest --framework`` can set, so any
+    rule that trusts fused-ness checks the record too, as provenance and the code grade do
+    (lazy import: the fusion layer imports this module).
+    """
+    from vcp.fuse.build import record_path
+
+    return is_fused(card) and record_path(data_root, card.run_id).is_file()
+
+
 def run_dir(data_root: Path, run_id: str) -> Path:
     return run_path(data_root, run_id)
 
@@ -38,7 +50,7 @@ def prediction_path(data_root: Path, run_id: str, subset: str) -> Path:
 def load_run(data_root: Path, run_id: str) -> RunCard:
     path = run_dir(data_root, run_id) / "run.yaml"
     if not path.is_file():
-        raise ValidationFailed(f"run not found: {path}")
+        raise ValidationFailed(f"not_found: run not found: {path}")
     card = load_yaml_model(path, RunCard)
     if card.run_id != run_id:
         raise ValidationFailed(f"run.yaml run_id {card.run_id!r} != {run_id!r}", location=str(path))
@@ -89,3 +101,47 @@ def append_history(data_root: Path, run_id: str, row: dict[str, Any]) -> None:
     path = run_dir(data_root, run_id) / "history.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
     append_whole_line(path, json.dumps({**row, "ts": stamp()}, ensure_ascii=False) + "\n")
+
+
+def replacements(data_root: Path, run_id: str) -> list[tuple[str, str, str]]:
+    """Every ``(subset, ts, old_sha256)`` at which this run's predictions for a subset were
+    replaced: the sha is the file that was there before the replacement.
+
+    In file order. Only ``replace`` events that name a ``subset`` count: ``train run`` writes
+    ``replace`` events for a ``field`` (the weights hash), which touch no prediction file. An
+    event is listed even when the new bytes equal the old ones; deciding what changed is the
+    caller's business.
+    """
+    path = run_dir(data_root, run_id) / "history.jsonl"
+    if not path.is_file():
+        return []
+    out: list[tuple[str, str, str]] = []
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as e:
+        raise ValidationFailed(f"bad ledger row: {e}", location=f"{path.name}:1") from e
+    for lineno, line in enumerate(text.split("\n"), start=1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError as e:
+            raise ValidationFailed(f"bad ledger row: {e}", location=f"{path.name}:{lineno}") from e
+        if not isinstance(row, dict):
+            raise ValidationFailed(
+                f"bad ledger row: not a JSON object: {line[:80]!r}",
+                location=f"{path.name}:{lineno}",
+            )
+        if row.get("event") != "replace" or "subset" not in row:
+            continue
+        # append_history always stamps the row and both writers record the old sha; without
+        # either, the replacement cannot be placed against a claim or a reading, and guessing
+        # would hide it.
+        for key in ("ts", "old_sha256"):
+            if not isinstance(row.get(key), str):
+                raise ValidationFailed(
+                    f"bad ledger row: replace event has no {key}",
+                    location=f"{path.name}:{lineno}",
+                )
+        out.append((str(row["subset"]), row["ts"], row["old_sha256"]))
+    return out

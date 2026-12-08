@@ -553,6 +553,28 @@ def test_any_other_os_error_is_unwritable(roots, tmp_path, monkeypatch):
     assert store.is_partial(roots.data, KIND, scanned.snapshot_id)
 
 
+def test_a_lock_that_cannot_be_taken_is_unwritable(roots, tmp_path, monkeypatch):
+    scanned = _scan(_put(tmp_path / "src", FILES))
+
+    def denied(*args, **kwargs):
+        raise PermissionError(errno.EACCES, "Permission denied")
+
+    monkeypatch.setattr(snapshot, "file_lock", denied)
+    out = write_snapshot(roots.data, scanned, command=CMD)
+    assert (out.state, out.reason) == (None, "unwritable")
+
+
+def test_a_writer_refusal_is_unwritable(roots, tmp_path, monkeypatch):
+    scanned = _scan(_put(tmp_path / "src", FILES))
+
+    def refused(*args, **kwargs):
+        raise ValidationFailed("exists: x")
+
+    monkeypatch.setattr(ArtifactWriter, "create", refused)
+    out = write_snapshot(roots.data, scanned, command=CMD)
+    assert (out.state, out.reason) == (None, "unwritable")
+
+
 def test_a_non_os_failure_is_not_swallowed(roots, tmp_path, monkeypatch):
     scanned = _scan(_put(tmp_path / "src", FILES))
 
@@ -734,6 +756,14 @@ def test_check_snapshot_compares_snapshot_json_with_the_index(roots, tmp_path):
     assert store.verify(roots.data, KIND, out.snapshot_id).failed is False
     check = check_snapshot(roots.data, out.snapshot_id)
     assert not check.ok and check.mismatch == ["snapshot.json"]
+
+
+def test_check_snapshot_compares_the_manifest_identity(roots, tmp_path):
+    _, _, out, adir = _written(roots, tmp_path)
+    _manifest_edit(adir, lambda doc: doc["spec"]["params"].update(identity_sha256="0" * 64))
+    assert store.verify(roots.data, KIND, out.snapshot_id).failed is False
+    check = check_snapshot(roots.data, out.snapshot_id)
+    assert check.ok is False and check.mismatch == ["manifest.json"]
 
 
 def test_check_snapshot_wants_the_identity_to_be_the_id(roots, tmp_path):

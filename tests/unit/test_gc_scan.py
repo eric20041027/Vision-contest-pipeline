@@ -712,3 +712,18 @@ def test_input_checks(tmp_path):
         check_roots([tmp_path / "file.txt"])
     (tmp_path / "x").mkdir()  # POSIX resolves x before "..": a missing x is not a directory
     assert check_roots([tmp_path / "x" / ".."]) == [tmp_path.resolve()]
+
+
+def test_a_link_loop_in_a_root_refuses_the_scan(roots, monkeypatch):
+    """A loop under the data root itself is a FAIL (``ValidationFailed``), not a skipped unit."""
+    real = Path.resolve
+
+    def resolve(self, *args, **kwargs):
+        if self == Path(roots.data):
+            raise RuntimeError(f"Symlink loop from {self}")
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "resolve", resolve)
+    with pytest.raises(ValidationFailed, match="^not_found: the data root") as e:
+        scan(roots.data, roots.configs, options=[], min_bytes=0)
+    assert e.value.fields == {"root": str(roots.data)}

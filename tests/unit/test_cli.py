@@ -483,7 +483,8 @@ def test_export_cli_flow(roots, tmp_path):
             str(tmp_path / "h"),
         ],
     )
-    assert r.exit_code == 2 and "SealedSubsetError" in _last_verdict(r.output)
+    assert r.exit_code == 1 and "SealedSubsetError" in _last_verdict(r.output)
+    assert "status=FAIL" in _last_verdict(r.output)
     r = runner.invoke(
         app,
         [

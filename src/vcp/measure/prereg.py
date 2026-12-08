@@ -2,28 +2,35 @@
 
 A claim is written down BEFORE the candidate is measured, or it is not a claim -- it is a
 description of an answer already seen. Two mechanisms enforce that: ``create_prereg`` refuses a
-candidate that already has a reading for the claimed metric on a claimed subset, and the log
-stamps its own clock so ``judge`` can compare the candidate's readings against the moment the
-claim became binding. Neither the yaml nor the log line is ever rewritten: a changed claim is a
-new id.
+candidate that already has a reading for the claimed metric on a claimed subset -- under its own
+run id, or under another run id whose reading was taken on the same prediction bytes (for a
+fused candidate, which is built from a recipe rather than re-ingested: a reading that answered
+a claim naming that other run as its candidate) -- and the log stamps its own clock so
+``judge`` can compare the candidate's readings, and every replacement of measured bytes in
+either run, against the moment the claim became binding.
+``judge`` also repeats the same-bytes check against the candidate's own first reading, so a
+peek under a scratch run id after the claim is caught too. Neither the yaml nor the log line is
+ever rewritten: a changed claim is a new id.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
 from vcp.core.atomic import write_once_text
 from vcp.core.config import dump_yaml_text, load_yaml_model
-from vcp.core.errors import IntegrityError, ValidationFailed
+from vcp.core.errors import IntegrityError, RegistryError, ValidationFailed
 from vcp.core.hashing import sha256_file
 from vcp.core.paths import DatasetPaths, validate_name
 from vcp.core.time import stamp
 from vcp.data.schema import DatasetCard
-from vcp.measure.ledger import ReadingsLedger, append_row, read_rows
+from vcp.measure.ledger import READINGS_LEDGER, ReadingsLedger, append_row, read_rows
 from vcp.measure.metrics import effective_params, get_metric, params_key
-from vcp.measure.schema import PreRegistration
+from vcp.measure.runs import is_recorded_fusion, load_run, run_dir
+from vcp.measure.schema import PreRegistration, Reading
 
 ALREADY_MEASURED = "already_measured"
 
@@ -67,16 +74,21 @@ def load_prereg(paths: DatasetPaths, prereg_id: str) -> PreRegistration:
             "it was never registered",
             fields={"prereg": prereg_id},
         )
+    _assert_as_logged(path, entry)
+    return load_yaml_model(path, PreRegistration)
+
+
+def _assert_as_logged(path: Path, entry: PreregLogEntry) -> None:
+    """The yaml must still be the bytes its first log row recorded."""
     digest = sha256_file(path)
     if entry.sha256 != digest:
         raise IntegrityError(
-            f"mismatch: pre-registration {prereg_id!r} SHA256 differs from its first log entry "
-            f"({digest[:12]} != {entry.sha256[:12]}); the yaml was edited after registration, "
-            "register the changed claim under a new id",
+            f"mismatch: pre-registration {entry.prereg_id!r} SHA256 differs from its first log "
+            f"entry ({digest[:12]} != {entry.sha256[:12]}); the yaml was edited after "
+            "registration, register the changed claim under a new id",
             location=str(path),
-            fields={"prereg": prereg_id},
+            fields={"prereg": entry.prereg_id},
         )
-    return load_yaml_model(path, PreRegistration)
 
 
 def _first_prereg_entry(paths: DatasetPaths, prereg_id: str) -> PreregLogEntry | None:
@@ -97,10 +109,114 @@ def prereg_time(paths: DatasetPaths, prereg_id: str) -> str | None:
     return entry.ts if entry is not None else None
 
 
+def registered_claims(paths: DatasetPaths) -> list[tuple[PreRegistration, str]]:
+    """Every claim that became binding, with the moment it did (the first log row of its id),
+    in log order.
+
+    For rules that ask about the claims as a whole -- which cells were claimed for a candidate,
+    which claims rest on a file -- rather than judge one. Each yaml is held to its log row the
+    way ``load_prereg`` holds it: a logged claim whose yaml is gone (``not_found:``) or was
+    edited (``mismatch:``) fails the caller, because a rule that skipped it could be switched
+    off by deleting or rewriting the claim it enforces. A yaml with no log row was never
+    registered and is not a claim. The claims are those of this configs root: another checkout
+    of the same data root sees its own.
+    """
+    first: dict[str, PreregLogEntry] = {}
+    for row in read_rows(paths.prereg_log, PreregLogEntry):
+        first.setdefault(row.prereg_id, row)
+    out: list[tuple[PreRegistration, str]] = []
+    for prereg_id, entry in first.items():
+        path = prereg_path(paths, prereg_id)
+        if not path.is_file():
+            raise ValidationFailed(
+                f"not_found: pre-registration {prereg_id!r} is in {paths.prereg_log.name} but "
+                f"its yaml is gone ({path}); a registered claim is never removed, put it back",
+                fields={"prereg": prereg_id},
+            )
+        _assert_as_logged(path, entry)
+        out.append((load_yaml_model(path, PreRegistration), entry.ts))
+    return out
+
+
+def claimed_cells(paths: DatasetPaths, metric: str, params_hash: str) -> dict[tuple[str, str], str]:
+    """``(run, subset)`` -> when the first registered claim on this metric and these params that
+    names ``run`` as its candidate on ``subset`` became binding.
+
+    A reading in such a cell is the answer to a claim. One the same run has in another cell --
+    another metric, other params, a subset no claim of its names -- answers nothing that was
+    claimed, like the reading of a baseline."""
+    out: dict[tuple[str, str], str] = {}
+    for pr, ts in registered_claims(paths):
+        if pr.metric != metric or claim_params_key(pr) != params_hash:
+            continue
+        for subset in pr.subsets:
+            cell = (pr.candidate_run, subset)
+            if cell not in out or ts < out[cell]:
+                out[cell] = ts
+    return out
+
+
+def claim_params_key(pr: PreRegistration) -> str:
+    """The params key the readings of this claim carry.
+
+    ``create_prereg`` writes the metric's effective params into the yaml; a hand-written claim
+    may hold fewer, so they are normalised here the way the judge does it. A metric this
+    command does not know (a plugin it was not given), or params the metric refuses, leave the
+    params as written: the callers only look, and a claim nobody can judge must not fail them.
+    """
+    try:
+        return params_key(effective_params(get_metric(pr.metric), pr.params))
+    except (RegistryError, ValidationFailed):
+        return params_key(pr.params)
+
+
+def claims_measured_on(
+    claims: Iterable[PreRegistration],
+    rows: Iterable[Reading],
+    run_id: str,
+    subset: str,
+    sha256: str,
+) -> list[str]:
+    """The claims that name ``run_id`` -- as baseline or candidate -- on ``subset`` and have a
+    reading of it, for their own metric and params, taken on the file ``sha256``.
+
+    These are the claims ``eval judge`` records as ``prediction_replaced`` once that file is
+    replaced by other bytes (``vcp.measure.judge.replaced_shas``: every registered claim is
+    older than a replacement made now). Asked by the commands that replace a file, so they can
+    say so while the file can still be put back.
+    """
+    taken = [r for r in rows if r.run_id == run_id and r.subset == subset]
+    found: list[str] = []
+    for pr in claims:
+        if run_id not in (pr.baseline_run, pr.candidate_run) or subset not in pr.subsets:
+            continue
+        pk = claim_params_key(pr)
+        if any(
+            r.metric == pr.metric and params_key(r.params) == pk and r.prediction_sha == sha256
+            for r in taken
+        ):
+            found.append(pr.prereg_id)
+    return sorted(found)
+
+
+def claims_resting_on(paths: DatasetPaths, run_id: str, subset: str, sha256: str) -> list[str]:
+    """``claims_measured_on`` over this dataset's registered claims and its readings ledger, as
+    they are now. Called before a replacement writes the file or its history row, so a claim
+    or a ledger row that cannot be read fails the replacement instead of hiding what it takes
+    away."""
+    return claims_measured_on(
+        [pr for pr, _ in registered_claims(paths)],
+        ReadingsLedger(paths.measure_dir / READINGS_LEDGER).rows,
+        run_id,
+        subset,
+        sha256,
+    )
+
+
 def _dataset_task(paths: DatasetPaths) -> str:
     """The task this dataset poses, read from its card alone (the samples are not needed)."""
     if not paths.card_yaml.is_file():
-        raise ValidationFailed(f"dataset card not found: {paths.card_yaml}")
+        raise ValidationFailed(f"not_found: dataset card not found: {paths.card_yaml}")
     return load_yaml_model(paths.card_yaml, DatasetCard).task
 
 
@@ -122,6 +238,62 @@ def measured_subsets(readings: ReadingsLedger, pr: PreRegistration, params_hash:
     )
 
 
+def measured_elsewhere(
+    readings: ReadingsLedger, pr: PreRegistration, params_hash: str, paths: DatasetPaths
+) -> list[str]:
+    """The claimed subsets whose CURRENT candidate predictions were already measured under
+    another run id, as ``"<subset> (as <run_id>)"``.
+
+    ``measured_subsets`` asks about the candidate's run id only, so the same bytes ingested
+    again under a fresh id would pass it with the answer already known. A reading carries the
+    sha of the predictions it was taken on; that sha, not the run id, is what was measured.
+    A candidate with no run.yaml yet has no predictions to compare (``judge`` checks again).
+
+    For a fused candidate the other run's reading counts only when it answered a claim: the
+    other run is the candidate of a registered claim on this metric, these params and that
+    subset (``claimed_cells``). A fused run is built from a recipe, not re-ingested, and the
+    reduced recipe after a failed admission has exactly the bytes of a variant an ablation
+    built and measured -- as a baseline, so nothing was claimed on them. The same recipe under
+    a new id is another matter: its twin was the candidate, and the answer to that claim is
+    known. The claims are read only when there is a twin to ask about.
+    """
+    data_root = paths.data_root
+    if not (run_dir(data_root, pr.candidate_run) / "run.yaml").is_file():
+        return []
+    card = load_run(data_root, pr.candidate_run)
+    current = {s: card.predictions[s].sha256 for s in pr.subsets if s in card.predictions}
+    twins = {
+        (r.subset, r.run_id)
+        for r in readings.rows
+        if r.run_id != pr.candidate_run
+        and r.metric == pr.metric
+        and params_key(r.params) == params_hash
+        and r.subset in current
+        and r.prediction_sha == current[r.subset]
+    }
+    if twins and is_recorded_fusion(data_root, card):
+        claimed = claimed_cells(paths, pr.metric, params_hash)
+        twins = {(subset, run) for subset, run in twins if (run, subset) in claimed}
+    return sorted(f"{subset} (as {run})" for subset, run in twins)
+
+
+def refuse_measured_elsewhere(
+    readings: ReadingsLedger, pr: PreRegistration, params_hash: str, paths: DatasetPaths
+) -> None:
+    """``already_measured:`` when ``measured_elsewhere`` finds anything. One refusal for
+    ``create_prereg`` and for ``vcp fuse ablate``, which asks before it writes when it can."""
+    elsewhere = measured_elsewhere(readings, pr, params_hash, paths)
+    if elsewhere:
+        raise ValidationFailed(
+            f"{ALREADY_MEASURED}: candidate {pr.candidate_run!r} has the same predictions as an "
+            f"already measured run on {elsewhere}; a claim must be written before its "
+            "predictions are measured under any run id (a claim that names only subsets not "
+            "listed here is not refused for this: --subsets, or --bases for fuse ablate, with "
+            "--min-bases no larger than their number)",
+            fields={"run": pr.candidate_run},
+        )
+
+
 def create_prereg(paths: DatasetPaths, pr: PreRegistration, readings: ReadingsLedger) -> Path:
     """Write the claim down, then log the moment it became binding.
 
@@ -141,6 +313,14 @@ def create_prereg(paths: DatasetPaths, pr: PreRegistration, readings: ReadingsLe
         raise ValidationFailed(
             f"pre-registration {pr.prereg_id!r} names duplicate subsets: {pr.subsets}"
         )
+    if pr.min_bases > len(pr.subsets):
+        # The same kind of mistake: a claim that can only ever FAIL -- and once its candidate
+        # is measured, no other claim can be written for those predictions.
+        raise ValidationFailed(
+            f"pre-registration {pr.prereg_id!r} asks for min_bases {pr.min_bases} but names "
+            f"{len(pr.subsets)} subset(s) {pr.subsets}: it could never pass; lower --min-bases "
+            "or name more subsets"
+        )
     metric = get_metric(pr.metric)
     task = _dataset_task(paths)
     if task not in metric.tasks:
@@ -154,6 +334,7 @@ def create_prereg(paths: DatasetPaths, pr: PreRegistration, readings: ReadingsLe
             f"{ALREADY_MEASURED}: candidate {pr.candidate_run!r} has {pr.metric} readings on "
             f"{measured}; pre-register before measuring the candidate"
         )
+    refuse_measured_elsewhere(readings, pr, params_key(params), paths)
     write_once_text(path, dump_yaml_text(pr.model_copy(update={"params": params})))
     try:
         append_row(

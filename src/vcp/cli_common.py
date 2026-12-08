@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -13,6 +13,7 @@ import typer
 from vcp.core.errors import ValidationFailed, VcpError
 from vcp.core.log import FieldValue, Status, Verdict, exit_code, setup_logging
 from vcp.core.paths import logs_dir, resolve_data_root
+from vcp.measure.judge import PREDICTION_REPLACED, replaced_field
 
 CmdResult = tuple[Status, dict[str, FieldValue], Any, list[str]]
 
@@ -50,6 +51,28 @@ def render_table(table: dict[str, dict[str, int]], counts: dict[str, int]) -> st
         return "  ".join(cell.ljust(widths[i]) for i, cell in enumerate(row))
 
     return "\n".join([fmt(header), *(fmt(r) for r in rows)])
+
+
+def replaced_report(
+    dataset: str, cells: Mapping[str, Sequence[str]]
+) -> tuple[dict[str, FieldValue], list[str]]:
+    """What a command that replaced predictions adds when claims had readings on them: the
+    VERDICT field (the claim ids, comma-joined, under the word the judge will use) and one line
+    per ``<run>/<subset>``. Both empty when ``cells`` is: nothing a claim rests on went away.
+
+    Said at the replacement because that is when it can still be undone; the line sends the
+    reader to `vcp next`, which knows whether putting the file back is safe for every claim.
+    """
+    if not cells:
+        return {}, []
+    lines = [
+        f"{PREDICTION_REPLACED}: {cell} held predictions that claim(s) {', '.join(found)} were "
+        f"measured on; `vcp eval judge` now judges them INVALID. Run `vcp next --dataset "
+        f"{dataset}` before measuring the new file: it says whether the measured one can be put "
+        "back, and how."
+        for cell, found in sorted(cells.items())
+    ]
+    return {PREDICTION_REPLACED: replaced_field(cells)}, lines
 
 
 def _logger(data_root: Path | None) -> logging.Logger:

@@ -31,7 +31,7 @@ def recipe_path(paths: DatasetPaths, recipe_id: str) -> Path:
 def load_recipe(paths: DatasetPaths, recipe_id: str) -> Recipe:
     path = recipe_path(paths, recipe_id)
     if not path.is_file():
-        raise ValidationFailed(f"recipe not found: {path}", fields={"recipe": recipe_id})
+        raise ValidationFailed(f"not_found: recipe not found: {path}", fields={"recipe": recipe_id})
     recipe = load_yaml_model(path, Recipe)
     if recipe.recipe_id != recipe_id:
         raise ValidationFailed(

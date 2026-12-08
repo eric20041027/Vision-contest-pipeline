@@ -123,11 +123,11 @@ def test_init_failures(pair):
     assert r.exit_code == 1 and "competition" in _verdict(r.output)
 
 
-def _ready(pair):
+def _ready(pair, *, bad_claim=False):
     from submit_fixtures import seed_eval_runs, seed_judgements, seed_test_runs
 
     seed_eval_runs(pair)
-    seed_judgements(pair)
+    seed_judgements(pair, bad_claim=bad_claim)
     r = runner.invoke(app, _init_args(**{"--writer-opt": "id_field=view_stem"}))
     assert r.exit_code == 0, r.output
     seed_test_runs(pair)
@@ -901,3 +901,10 @@ def test_final_cli_without_a_differing_selection_has_no_selection_field(roots, m
     assert r.exit_code == 0, r.output
     assert "status=OK" in v and "selection=" not in v and "selection:" not in r.output
     assert "next: select S1 on the platform" in r.output
+
+
+def test_stage_refuses_a_failed_candidate_as_baseline_cli(pair):
+    _ready(pair, bad_claim=True)
+    r = _stage("S2", "bad", "bad.test", "--kind", "baseline", "--reason", "anchor")
+    v = _verdict(r.output)
+    assert r.exit_code == 1 and "status=FAIL" in v and "failed_candidate:" in v

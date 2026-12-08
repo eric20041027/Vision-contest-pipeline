@@ -18,7 +18,8 @@ from vcp.core.paths import DatasetPaths
 from vcp.submit.adopt import adopt, merge_ledgers
 from vcp.submit.ledger import SubmissionLedger
 from vcp.submit.location import ledger_lock_file, locate, shared_ledger
-from vcp.submit.schema import Gate, LedgerRow, PlatformProfile
+from vcp.submit.schema import Artifact, Gate, LedgerRow, Pairing, PlatformProfile, Staged
+from vcp.submit.stage import stage_json
 
 runner = CliRunner()
 T = [f"2026-09-28T0{h}:00:00.000Z" for h in range(6)]
@@ -105,6 +106,38 @@ def _uploaded(sid, ts):
     )
 
 
+def _stage_dir(paths, sid, dataset="t"):
+    """The ``stage.json`` a staged submission of this dataset leaves, so a ``--from`` ledger that
+    stages ``sid`` is believable."""
+    staged = Staged(
+        submission_id=sid,
+        dataset=dataset,
+        kind="candidate",
+        eval_run="e",
+        test_run="t1",
+        pairing=Pairing(mode="single"),
+        artifact=Artifact(
+            kind="file",
+            path="submission.csv",
+            bytes=3,
+            sha256="a" * 64,
+            md5="b" * 32,
+            writer="scores_csv",
+            writer_version="1",
+            rows=1,
+            samples=1,
+            missing=0,
+        ),
+        gate=Gate(admission="PASS"),
+        profile_sha256="p" * 64,
+        staged_at=T[0],
+        vcp_version="0",
+    )
+    path = stage_json(paths, sid)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(staged.model_dump_json(exclude_none=True).encode("utf-8"))
+
+
 def _ledger(path, rows):
     led = SubmissionLedger(path)
     for row in rows:
@@ -142,6 +175,8 @@ def test_two_checkouts_ledgers_merge_by_ts_and_their_shared_history_is_kept_once
         tmp_path / "other" / "submissions.jsonl",
         [*history, _staged("S2", T[2]), _uploaded("S2", T[3])],
     )
+    for sid in ("S1", "S2"):
+        _stage_dir(paths, sid)
     before = (mine.read_bytes(), theirs.read_bytes())
     res = adopt("t", sources=[mine, theirs], **_kw(roots))
     assert (res.path, res.rows, res.sources, res.duplicates) == (shared_ledger(paths), 5, 2, 2)
@@ -255,6 +290,7 @@ def test_a_source_named_again_is_read_once_and_waits_for_no_lock(roots, tmp_path
     paths = _setup(roots, _profile())
     other = _ledger(tmp_path / "other-checkout" / "submissions.jsonl", [_staged("S2", T[2])])
     _ledger(paths.submissions_log, [_staged("S1", T[0])])
+    _stage_dir(paths, "S2")
     own = [paths.submissions_log, paths.config_dir / ".." / "t" / "submissions.jsonl"]
     if sys.platform == "win32":
         own.append(Path(str(paths.submissions_log).upper()))
@@ -284,11 +320,29 @@ def test_adopt_refusals_write_nothing(roots, tmp_path):
     assert ei.value.fields == {"ledger": "configs"}
     dump_yaml_model(_profile(), paths.submit_yaml)
     other = _ledger(tmp_path / "o.jsonl", [_staged("S1", T[1], eval_run="other")])
+    _stage_dir(paths, "S1")
     with pytest.raises(ValidationFailed, match="ledger_conflict: .*S1"):
         adopt("t", sources=[paths.submissions_log, other], **_kw(roots))
     with pytest.raises(ValidationFailed, match="not_found: ledger source"):
         adopt("t", sources=[tmp_path / "missing.jsonl"], **_kw(roots))
     assert not shared_ledger(paths).exists()
+    # the shared ledger's path is a directory
+    shared_ledger(paths).mkdir(parents=True)
+    with pytest.raises(ValidationFailed, match="^invalid: .*is a directory"):
+        adopt("t", **_kw(roots))
+    shared_ledger(paths).rmdir()
+    # a --from ledger stages S2, which this dataset never staged
+    foreign = _ledger(tmp_path / "f.jsonl", [_staged("S2", T[2])])
+    with pytest.raises(ValidationFailed, match="^invalid: ") as seen:
+        adopt("t", sources=[foreign], **_kw(roots))
+    assert seen.value.fields == {"id": "S2"}
+    assert not shared_ledger(paths).exists()
+    _stage_dir(paths, "S2", dataset="another")  # staged, but for another dataset
+    with pytest.raises(ValidationFailed, match="^invalid: "):
+        adopt("t", sources=[foreign], **_kw(roots))
+    _stage_dir(paths, "S2")
+    assert adopt("t", sources=[foreign], **_kw(roots)).rows == 2
+    shared_ledger(paths).unlink()
     adopt("t", **_kw(roots))
     before = shared_ledger(paths).read_bytes()
     with pytest.raises(ValidationFailed, match="exists"):

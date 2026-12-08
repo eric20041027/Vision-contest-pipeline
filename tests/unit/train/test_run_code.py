@@ -25,6 +25,7 @@ from vcp.artifact.store import load_manifest
 from vcp.cli import app
 from vcp.code import roots as code_roots
 from vcp.code import rules, trace
+from vcp.code import snapshot as snapshot_module
 from vcp.code.grade import code_info
 from vcp.code.roots import Editable, canonical_name
 from vcp.code.schema import Distribution
@@ -255,6 +256,32 @@ def test_a_snapshot_that_cannot_be_written_degrades_without_authorization(
     assert (root["reason"], root["snapshot"]) == (reason, None)
     assert (res.code_snapshot, res.code_missing) == ("none", ["cwd"])
     assert "code_snapshot=none (code_missing=cwd)" in res.warnings
+    assert not _code_refs(roots)
+
+
+def test_a_partial_snapshot_says_why_and_how_to_clear_it(roots, work, monkeypatch):
+    seed_train(roots)
+
+    def refused(data_root, scan, *, command):
+        return SnapshotOutcome(str(scan.snapshot_id), None, "partial", 0, 0)
+
+    monkeypatch.setattr(coderun, "write_snapshot", refused)
+    res = train_run(_spec(roots, work))
+    assert "code_snapshot=none (code_missing=cwd)" in res.warnings
+    assert "code_snapshot_reason=cwd:partial" in res.warnings
+    assert any("--older-than 0 --apply" in w for w in res.warnings)
+
+
+def test_a_lock_that_cannot_be_taken_degrades_without_authorization(roots, work, monkeypatch):
+    seed_train(roots)
+
+    def denied(*args, **kwargs):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(snapshot_module, "file_lock", denied)
+    res = train_run(_spec(roots, work))
+    assert res.attempt.status == "finished"
+    assert (res.code_snapshot, res.code_missing) == ("none", ["cwd"])
     assert not _code_refs(roots)
 
 

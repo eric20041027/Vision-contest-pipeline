@@ -41,7 +41,7 @@ def test_check_members_loads_cards_in_order(roots, tmp_path):
 
 def test_check_members_failures_name_the_member(roots, tmp_path):
     ds, plan, paths = det_with_runs(roots, tmp_path)
-    with pytest.raises(ValidationFailed, match="run not found") as ei:
+    with pytest.raises(ValidationFailed, match="^not_found: run not found") as ei:
         check_members(
             [Member(run="perfect"), Member(run="ghost")],
             data_root=roots.data,

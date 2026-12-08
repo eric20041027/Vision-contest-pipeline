@@ -4,18 +4,23 @@ from __future__ import annotations
 
 from legacy_names import fuse_under_the_other_name
 from vcp.fuse.build import record_path
+from vcp.gates.report import build_report
 from vcp.gates.rules_eval import claim_items
 from vcp.gates.rules_final import final_items
-from vcp.gates.rules_judge import judge_items
+from vcp.gates.rules_judge import held_claims, judge_items
 from vcp.gates.rules_submit import stage_items
 from vcp.measure.anchors import anchor_key, set_anchor
 from vcp.measure.metrics import params_key
 from vcp.measure.schema import Anchor
 
+from .accepted import refusals
 from .builders import (
+    AFTER,
     TS,
     fuse_ablate,
     inputs_for,
+    rebuild_fused,
+    replace_predictions,
     write_dataset,
     write_fused_run,
     write_judgement,
@@ -111,10 +116,73 @@ def test_a_fused_candidate_is_staged_only_when_every_member_passed(roots):
     paths, _ = _ablated_and_measured(roots)
     write_judgement(paths, "ens-admit-a", "PASS")
     write_judgement(paths, "ens-admit-b", "FAIL")
-    assert stage_items(inputs_for(roots)) == []  # stage would say member_not_admitted
+    inputs = inputs_for(roots)
+    assert stage_items(inputs) == []  # stage would say member_not_admitted
+    # one member's PASS admits nothing: gate 4 has nothing to do and is not `ok`
+    assert {g.gate: g.state for g in build_report(inputs).gates}[4] == "not_yet"
     write_judgement(paths, "ens-admit-b", "PASS")
     (item,) = stage_items(inputs_for(roots))
     assert item.subject == "fuse-ens"
+
+
+def test_a_fused_run_rebuilt_from_a_changed_member_asks_for_the_member_file_first(roots):
+    """`fuse build --replace` from the members as they are writes the file the run already
+    holds: nothing changes and the same step would come back. The file to put back is a
+    member's; `next` cannot tell which one (fuse.json keeps the last build only)."""
+    paths, _ = _ablated_and_measured(roots)
+    write_judgement(paths, "ens-admit-a", "PASS", ts="2026-11-04T00:00:00.000Z")
+    replace_predictions(roots, "a", "valA", ts=AFTER)  # member a ingested again
+    rebuild_fused(roots, "ens", "valA", ts=AFTER)  # and the fusion built again from it
+    inputs = inputs_for(roots)
+    items = judge_items(inputs)
+    assert [i.subject for i in items] == ["ens-admit-a", "ens-admit-b"]  # judged PASS, unjudged
+    member = (
+        "vcp eval ingest --run <member-run> --dataset demo --plan fixed-v1 --subset valA "
+        "--format <format> --src <predictions> --replace"
+    )
+    build = "vcp fuse build --dataset demo --recipe ens --run fuse-ens --subsets valA --replace"
+    for item in items:
+        assert (item.command, item.then) == (member, build)
+        assert "prediction_replaced: fuse-ens/valA" in item.why and "member" in item.why
+        assert refusals(item.command, inputs) == []
+        assert refusals(item.then, inputs) == []
+    assert stage_items(inputs) == []
+    replace_predictions(roots, "a", "valA", rev=0, ts=AFTER)  # the member's first file again
+    for item in judge_items(inputs_for(roots)):
+        assert (item.command, item.then) == (build, None)  # now a rebuild writes another file
+
+
+def test_a_claim_on_a_member_that_never_changed_does_not_hold_the_put_back(roots):
+    """Member b has a PASS of its own and was never replaced: it is not the file to put back,
+    so nothing that claim stands on is at risk."""
+    paths, _ = _ablated_and_measured(roots)
+    write_prereg(paths, "p-b", baseline="baseline", candidate="b")
+    write_judgement(paths, "p-b", "PASS")
+    replace_predictions(roots, "a", "valA", ts=AFTER)
+    rebuild_fused(roots, "ens", "valA", ts=AFTER)
+    inputs = inputs_for(roots)
+    assert held_claims(inputs) == []
+    items = judge_items(inputs)
+    assert [i.subject for i in items] == ["ens-admit-a", "ens-admit-b"]
+    assert all(i.command.startswith("vcp eval ingest --run <member-run> ") for i in items)
+
+
+def test_a_member_put_back_is_held_while_it_would_cost_a_claim_on_that_member(roots):
+    """Member a's corrected file is what p-a passed on: putting a's first file back, which is
+    what brings the fused file back, would make that PASS stale."""
+    paths, _ = _ablated_and_measured(roots)
+    replace_predictions(roots, "a", "valA", ts=AFTER)
+    rebuild_fused(roots, "ens", "valA", ts=AFTER)
+    write_prereg(paths, "p-a", baseline="baseline", candidate="a", ts="2026-11-06T00:00:00.000Z")
+    for subset in ("valA", "valB"):
+        write_reading(paths, "a", subset, ts="2026-11-07T00:00:00.000Z")
+    write_judgement(paths, "p-a", "PASS", ts="2026-11-08T00:00:00.000Z")
+    inputs = inputs_for(roots)
+    assert judge_items(inputs) == []
+    held = held_claims(inputs)
+    assert [h.subject for h in held] == ["ens-admit-a", "ens-admit-b"]
+    for h in held:
+        assert "p-a" in h.why and "member" in h.why
 
 
 def test_a_fused_candidate_with_an_unreadable_record_is_not_staged(roots):

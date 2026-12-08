@@ -84,5 +84,5 @@ def test_cache_reuse_and_recompute(images, monkeypatch):
     with pytest.raises(AssertionError):
         dh.compute_hashes(root, ["a.png"], cache, recompute=True)
     monkeypatch.undo()
-    with pytest.raises(ValidationFailed, match="image not found"):
+    with pytest.raises(ValidationFailed, match="^not_found: image not found"):
         dh.compute_hashes(root, ["missing.png"], cache)

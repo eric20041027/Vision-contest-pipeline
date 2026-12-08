@@ -34,7 +34,7 @@ def load_yaml_model(path: Path, model_cls: type[_ModelT]) -> _ModelT:
     try:
         with path.open("r", encoding="utf-8") as f:
             data = yaml.safe_load(f)
-    except yaml.YAMLError as e:
+    except (yaml.YAMLError, UnicodeDecodeError) as e:
         raise ValidationFailed(f"invalid YAML: {e}", location=str(path)) from e
     if not isinstance(data, dict):
         raise ValidationFailed("expected a YAML mapping at top level", location=str(path))

@@ -51,6 +51,37 @@ def test_new_bytes_under_a_name_become_its_current_row():
     assert [r.manifest_sha256[0] for r in current(refs)] == ["b"]
 
 
+def test_the_current_row_is_the_latest_attached_not_the_last_listed():
+    older = _ref(sha="a").model_copy(update={"attached_at": "2026-09-26T00:00:00.000Z"})
+    newer = _ref(sha="b").model_copy(update={"attached_at": "2026-09-27T00:00:00.000Z"})
+    assert current([newer, older]) == [newer]
+    assert current([older, newer]) == [newer]
+
+
+def test_an_unreadable_stamp_falls_back_to_the_later_position():
+    odd = _ref(sha="a").model_copy(update={"attached_at": "not a stamp"})
+    fine = _ref(sha="b")
+    assert current([fine, odd]) == [odd]
+    assert current([odd, fine]) == [fine]
+
+
+def _at(sha, day):
+    return _ref(sha=sha).model_copy(update={"attached_at": f"2026-09-{day}T00:00:00.000Z"})
+
+
+def test_add_ref_compares_with_the_current_row_not_the_last_listed():
+    a, b, c = _at("a", 10), _at("b", 11), _at("c", 12)
+    again = _at("a", 13)
+    refs = add_ref([b, c, a], again)  # list order b, c, a; time order a < b < c
+    assert refs == [b, c, a, again]
+    assert current(refs) == [again]
+
+
+def test_add_ref_adds_nothing_for_the_current_row():
+    a, b, c = _at("a", 10), _at("b", 11), _at("c", 12)
+    assert add_ref([b, c, a], _at("c", 14)) == [b, c, a]
+
+
 def test_a_name_cannot_change_its_role_or_kind():
     refs = add_ref([], _ref())
     with pytest.raises(ValidationFailed, match="evidence_conflict") as ei:

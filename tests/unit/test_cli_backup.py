@@ -151,6 +151,22 @@ def test_pull_failure_keeps_the_commands_identifying_fields(world):
     assert doc["fields"]["dest"] == str(vault)
 
 
+def test_a_leftover_rclone_config_alone_does_not_warn(world, monkeypatch):
+    r = _run("manifest", "--dataset", "beach-test", "--conclusion", "submission:S1", "--id", "m1")
+    assert r.exit_code == 0, r.output
+    vault = world.tmp / "vault"
+    common = ["--dataset", "beach-test", "--manifest", "m1", "--dest", str(vault)]
+    assert _run("push", *common, "--tier", "3").exit_code == 0
+    assert _run("verify", *common).exit_code == 0
+    monkeypatch.setattr("vcp.backup.status.rclone_conf_state", lambda runner=None: "present")
+    r = _run("status", "--dataset", "beach-test")
+    v = _verdict(r.output)
+    assert r.exit_code == 0 and "status=OK" in v and "rclone_conf=present" in v
+    assert "info: an rclone config file" in r.output
+    doc = _json(_run("status", "--dataset", "beach-test", "--json"))
+    assert doc["status"] == "OK" and doc["result"]["rclone_conf"] == "present"
+
+
 def test_pull_and_status_cli(world, monkeypatch):
     monkeypatch.setattr(destmod.shutil, "which", lambda name, *a, **k: None)  # no rclone here
     r = _run("status", "--dataset", "beach-test")

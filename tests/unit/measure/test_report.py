@@ -165,7 +165,9 @@ def test_report_keeps_only_the_newest_judgement_per_claim_and_filters_it(roots, 
             configs_root=roots.configs,
         )
     )
-    second = _judge(roots, "p1", resamples=30)
+    # the same bootstrap as the first judgement: the same readings may not be re-judged with
+    # another one (already_judged:), and the flip here comes from sigma_p alone.
+    second = _judge(roots, "p1", resamples=20)
     assert second.verdict == "PASS"
     lvl = last_vs_last(paths)
     assert len(lvl) == 2  # one row per subset for the one claim, not two judgements' worth

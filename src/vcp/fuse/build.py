@@ -48,6 +48,7 @@ from vcp.measure.predictions import (
     read_predictions,
     write_predictions,
 )
+from vcp.measure.prereg import claims_resting_on
 from vcp.measure.runs import (
     FUSE_FRAMEWORK,
     append_history,
@@ -97,6 +98,8 @@ class BuildResult(BaseModel):
     built: int
     cached: int
     created_run: bool
+    # subset -> the claims that had a reading on the output this build replaced
+    replaced_claims: dict[str, list[str]] = Field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -118,7 +121,9 @@ def record_path(data_root: Path, run_id: str) -> Path:
 def load_record(data_root: Path, run_id: str) -> FuseRecord:
     path = record_path(data_root, run_id)
     if not path.is_file():
-        raise ValidationFailed(f"fusion record not found: {path}", fields={"run": run_id})
+        raise ValidationFailed(
+            f"not_found: fusion record not found: {path}", fields={"run": run_id}
+        )
     try:
         record = FuseRecord.model_validate(json.loads(path.read_text(encoding="utf-8")))
     except (json.JSONDecodeError, ValidationError) as e:
@@ -352,6 +357,22 @@ def _write(
     return card, record, outcomes
 
 
+def _replaced_claims(
+    paths: DatasetPaths, run_id: str, card: RunCard, pending: list[tuple[str, _Fused]]
+) -> dict[str, list[str]]:
+    """Per subset about to be overwritten with other bytes: the claims that have a reading of
+    this run on the bytes going away. Asked before the first write, like every other check."""
+    out: dict[str, list[str]] = {}
+    for subset, f in pending:
+        prev = card.predictions.get(subset)
+        if prev is None or prev.sha256 == f.sha256:
+            continue
+        found = claims_resting_on(paths, run_id, subset, prev.sha256)
+        if found:
+            out[subset] = found
+    return out
+
+
 def build_run(spec: BuildSpec) -> BuildResult:
     paths = DatasetPaths.resolve(
         spec.dataset, data_root=spec.data_root, configs_root=spec.configs_root
@@ -437,6 +458,7 @@ def build_run(spec: BuildSpec) -> BuildResult:
                 fields={"run": run_id, "subset": subset},
             )
         pending.append((subset, f))
+    replaced_claims = _replaced_claims(paths, run_id, card, pending)
     if pending:
         card, record, written = _write(paths.data_root, run_id, fuser, card, record, pending)
         outcomes.update(written)
@@ -448,4 +470,5 @@ def build_run(spec: BuildSpec) -> BuildResult:
         built=len(pending),
         cached=len(subsets) - len(pending),
         created_run=existing is None,
+        replaced_claims=replaced_claims,
     )

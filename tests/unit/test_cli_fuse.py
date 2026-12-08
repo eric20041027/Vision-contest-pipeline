@@ -231,3 +231,52 @@ def test_fuse_ablate_cli(roots, tmp_path):
         app, ["fuse", "ablate", "--dataset", "tiny", "--recipe", "r1", "--preregister"]
     )
     assert r.exit_code == 1 and "--metric" in _last_verdict(r.output)
+
+
+def test_replacing_measured_predictions_a_claim_names_warns_in_all_three_commands(roots, tmp_path):
+    """`eval ingest --replace`, `fuse build --replace` and `fuse ablate --replace` say at once
+    which claims lose the predictions they were measured on (status WARN, the claim ids in
+    `prediction_replaced=`): that is when the old file can still be put back."""
+    ds, plan, paths = det_with_runs(roots, tmp_path)
+    assert _recipe().exit_code == 0
+    ablate = ["fuse", "ablate", "--dataset", "tiny", "--recipe", "r1"]
+    r = runner.invoke(app, [*ablate, "--preregister", "--metric", "coco_map"])
+    assert r.exit_code == 0, r.output
+    claim = ["eval", "preregister", "--dataset", "tiny", "--id", "p-noisy", "--claim", "x"]
+    claim += ["--component", "c", "--class", "model", "--baseline-run", "perfect"]
+    claim += ["--candidate-run", "noisy", "--metric", "coco_map", "--subsets", "valA,valB"]
+    assert runner.invoke(app, claim).exit_code == 0
+    for run in ("noisy", "fuse-r1", "fuse-r1-minus-perfect", "fuse-r1-minus-noisy"):
+        r = runner.invoke(app, ["eval", "measure", "--run", run, "--metrics", "coco_map"])
+        assert r.exit_code == 0, r.output
+    src = tmp_path / "noisy2-valA.jsonl"
+    write_predictions(src, noisy_predictions(ds.subset("valA", plan), ds.card, seed=99, flip=0.6))
+    ingest_args = ["eval", "ingest", "--run", "noisy", "--dataset", "tiny", "--plan", "fixed-v1"]
+    ingest_args += ["--subset", "valA", "--format", "jsonl", "--src", str(src), "--replace"]
+    r = runner.invoke(app, [*ingest_args, "--json"])
+    assert r.exit_code == 0, r.output
+    payload = json.loads(next(line for line in r.stdout.splitlines() if line.startswith("{")))
+    assert payload["status"] == "WARN" and payload["fields"]["prediction_replaced"] == "p-noisy"
+    assert payload["result"]["replaced_claims"] == ["p-noisy"]
+    assert "prediction_replaced=p-noisy" in r.stderr.strip().splitlines()[-1]
+    r = runner.invoke(app, ingest_args)  # the same bytes again: nothing measured goes away
+    v = _last_verdict(r.output)
+    assert r.exit_code == 0 and "status=OK" in v and "prediction_replaced" not in v
+
+    build = ["fuse", "build", "--dataset", "tiny", "--recipe", "r1", "--replace"]
+    r = runner.invoke(app, build)
+    assert r.exit_code == 0, r.output
+    v = _last_verdict(r.output)
+    assert "status=WARN" in v and "prediction_replaced=r1-admit-noisy,r1-admit-perfect" in v
+    assert "prediction_replaced: fuse-r1/valA" in r.output and "vcp next --dataset tiny" in r.output
+    v = _last_verdict(runner.invoke(app, build).output)
+    assert "status=OK" in v and "prediction_replaced" not in v  # cached now
+
+    r = runner.invoke(app, [*ablate, "--replace", "--json"])  # the variant without `perfect`
+    assert r.exit_code == 0, r.output
+    payload = json.loads(next(line for line in r.stdout.splitlines() if line.startswith("{")))
+    assert payload["status"] == "WARN"
+    assert payload["fields"]["prediction_replaced"] == "r1-admit-perfect"
+    assert payload["result"]["replaced_claims"] == {
+        "fuse-r1-minus-perfect/valA": ["r1-admit-perfect"]
+    }

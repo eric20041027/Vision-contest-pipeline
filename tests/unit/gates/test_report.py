@@ -78,6 +78,26 @@ def test_gate_states(roots):
     assert _states(report) == ["ok", "ok", "pending", "not_yet", "not_yet", "not_yet", "not_yet"]
 
 
+def test_admission_is_ok_only_once_a_claim_has_passed(roots):
+    """A gate with nothing to do is `ok` when its prerequisite holds; for admission that is a
+    PASS, not merely a claim -- after a FAIL or an INVALID nothing was admitted."""
+    paths = write_dataset(roots)
+    _anchored_baseline(roots, paths)
+    write_run(roots, "candidate")
+    write_reading(paths, "candidate", "valA")
+    write_reading(paths, "candidate", "valB")
+    write_prereg(paths, "p1", baseline="baseline", candidate="candidate")
+    for verdict in ("FAIL", "INVALID"):
+        write_judgement(paths, "p1", verdict)
+        report = build_report(inputs_for(roots))
+        assert not [i for i in report.items if i.gate == 4]
+        assert _states(report)[2:4] == ["pending", "not_yet"], verdict
+    write_judgement(paths, "p1", "PASS")
+    report = build_report(inputs_for(roots))
+    assert [i.step for i in report.items if i.gate == 4] == ["stage"]  # submit init
+    assert _states(report)[3] == "pending"
+
+
 def test_nothing_pending_means_every_gate_is_ok(roots):
     paths = write_dataset(roots)
     _anchored_baseline(roots, paths)

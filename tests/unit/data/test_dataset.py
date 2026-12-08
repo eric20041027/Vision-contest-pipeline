@@ -143,9 +143,9 @@ def test_load_card_reads_only_the_card(roots):
     paths.samples_jsonl.unlink()  # a card-only load must not need the samples file
     card = Dataset.load_card("tiny", data_root=roots.data, configs_root=roots.configs)
     assert card.name == "tiny" and card.samples_hash == ds.card.samples_hash
-    with pytest.raises(ValidationFailed, match="dataset card not found"):
+    with pytest.raises(ValidationFailed, match="^not_found: dataset card not found"):
         Dataset.load_card("nope", data_root=roots.data, configs_root=roots.configs)
-    with pytest.raises(ValidationFailed, match="samples file not found"):
+    with pytest.raises(ValidationFailed, match="^not_found: samples file not found"):
         Dataset.load("tiny", data_root=roots.data, configs_root=roots.configs)
 
 

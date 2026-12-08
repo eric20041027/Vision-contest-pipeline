@@ -50,7 +50,7 @@ def _kw(pair):
 
 def _seed(pair, profile):
     seed_eval_runs(pair)
-    seed_judgements(pair)
+    seed_judgements(pair, bad_claim=False)
     init_profile(profile, **_kw(pair))
     seed_test_runs(pair)
     for sid, eval_run, test_run, kind in (

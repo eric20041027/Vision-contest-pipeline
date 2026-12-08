@@ -219,7 +219,11 @@ def load_source_audit(
     try:
         audit = SourceAudit.model_validate_json((d / AUDIT_FILE).read_text(encoding="utf-8"))
     except ValueError as e:
-        raise ValidationFailed(f"bad source audit: {e}", location=str(d / AUDIT_FILE)) from e
+        raise IntegrityError(
+            f"mismatch: bad source audit: {e}",
+            location=str(d / AUDIT_FILE),
+            fields={"audit": artifact_id},
+        ) from e
     if audit.dataset != card.name or audit.samples_hash != card.samples_hash:
         raise IntegrityError(
             f"mismatch: source audit {artifact_id!r} describes {audit.dataset}/"
@@ -241,8 +245,10 @@ def load_source_audit(
             try:
                 row = IndexRow.model_validate_json(line)
             except ValueError as e:
-                raise ValidationFailed(
-                    f"bad index row: {e}", location=f"{d / INDEX_FILE}:{lineno}"
+                raise IntegrityError(
+                    f"mismatch: bad index row: {e}",
+                    location=f"{d / INDEX_FILE}:{lineno}",
+                    fields={"audit": artifact_id},
                 ) from e
             if row.sample_id in index:
                 raise IntegrityError(

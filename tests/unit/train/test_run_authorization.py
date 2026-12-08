@@ -19,7 +19,7 @@ from vcp.artifact.authorization import AuthorizeSpec, authorize
 from vcp.cli import app
 from vcp.code import rules
 from vcp.code.snapshot import SnapshotOutcome
-from vcp.core.errors import ValidationFailed, VcpError
+from vcp.core.errors import IntegrityError, ValidationFailed, VcpError
 from vcp.core.hashing import sha256_file
 from vcp.data.split import SplitPlan
 from vcp.measure.runs import load_run, run_dir
@@ -190,6 +190,32 @@ def test_any_bound_train_claim_that_changes_is_unauthorized(roots, repo, change)
         train_run(_spec(roots, repo, "R2", authorization="a1", **kw))
     assert ei.value.fields == {"authorization": "a1", "differs": want[change]}
     assert not run_dir(roots.data, "R2").exists() and _snapshots(roots) == before
+
+
+def _rewrite_evidence_before_its_copy(monkeypatch, notes: Path) -> None:
+    real = run_module.attach_cli_evidence
+
+    def attach_after_rewrite(*args, **kwargs):
+        notes.write_bytes(b"lr 0.03\n")  # after the claim was checked, before the copy
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(run_module, "attach_cli_evidence", attach_after_rewrite)
+
+
+def test_evidence_that_changes_between_its_claim_and_its_copy_is_drift(roots, plain, monkeypatch):
+    _rewrite_evidence_before_its_copy(monkeypatch, plain.notes)
+    with pytest.raises(IntegrityError, match="^drift: --evidence cfg changed") as seen:
+        train_run(_spec(roots, plain, "R2", authorization="a1"))
+    assert seen.value.fields["evidence_name"] == "cfg"
+    events = [e["event"] for e in read_events(roots.data, "R2")]
+    assert "finished" not in events  # the child was never started
+
+
+def test_evidence_changing_before_its_copy_without_an_authorization_is_not_drift(
+    roots, plain, monkeypatch
+):
+    _rewrite_evidence_before_its_copy(monkeypatch, plain.notes)
+    assert train_run(_spec(roots, plain, "R2")).attempt.status == "finished"
 
 
 def test_a_superseded_authorization_stops_the_run(roots, plain):

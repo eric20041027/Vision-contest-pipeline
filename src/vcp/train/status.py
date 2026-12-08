@@ -9,9 +9,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path, PurePath, PurePosixPath
 
-from vcp.code.grade import CodeInfo, code_info
+from vcp.code.grade import SNAPSHOT_KIND, CodeInfo, code_info
 from vcp.core.paths import is_junction, resolve_stored_path, store_path
 from vcp.data.evidence import IntactMemo, broken_refs
+from vcp.data.evidence_ref import EvidenceRef, current
 from vcp.measure.runs import run_dir
 from vcp.train.checkpoints import drift as _drift
 from vcp.train.checkpoints import missing as _missing
@@ -231,6 +232,20 @@ def tmp_files(data_root: Path, record: TrainRecord) -> TmpScan:
     )
 
 
+def _broken_names(data_root: Path, refs: list[EvidenceRef], intact: IntactMemo) -> list[str]:
+    """Names of the current rows that are not intact, then of the superseded ``code_snapshot``
+    rows that are not: the code grade still counts those (an earlier attempt's snapshot), so a
+    grade that drops must not leave ``drift=`` at 0."""
+    broken = broken_refs(data_root, refs, intact=intact)
+    kept = {id(r) for r in current(refs)}
+    old = [
+        r.name
+        for r in refs
+        if id(r) not in kept and r.kind == SNAPSHOT_KIND and not intact(data_root, r)
+    ]
+    return list(dict.fromkeys([*broken, *old]))
+
+
 def status(data_root: Path, run_id: str, *, verify: bool = False) -> StatusResult:
     record = load_record(data_root, run_id)
     # Backed-ness is keyed by bytes (sha256), not path: a --resume that changes a checkpoint's
@@ -255,7 +270,7 @@ def status(data_root: Path, run_id: str, *, verify: bool = False) -> StatusResul
         missing=_missing(record, data_root),
         drift=(
             _drift(record, data_root)
-            + [f"evidence:{n}" for n in broken_refs(data_root, record.evidence, intact=intact)]
+            + [f"evidence:{n}" for n in _broken_names(data_root, record.evidence, intact)]
             if verify
             else []
         ),

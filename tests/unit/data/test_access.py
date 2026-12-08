@@ -121,6 +121,13 @@ def test_unauthorized_subsets_fail_closed_and_are_counted(roots):
     assert set(r.accessed) == set()  # ids() alone is not a read
 
 
+def test_a_missing_samples_file_is_not_found(roots):
+    _, _, paths = _seed(roots)
+    paths.samples_jsonl.unlink()
+    with pytest.raises(ValidationFailed, match="^not_found: samples file not found"):
+        _open(roots)
+
+
 def test_reads_after_close_are_refused(roots):
     ds, plan, paths = _seed(roots)
     access = _open(roots, subsets={"train", "valA"})
@@ -173,6 +180,14 @@ def test_roles_matching_no_subset_is_refused(roots):
     ds, plan, paths = _seed(roots)
     with pytest.raises(ValidationFailed, match="^roles: no subset"):
         _open(roots, roles={"nope"})
+
+
+def test_an_empty_subsets_is_refused(roots):
+    _seed(roots)
+    for empty in (set(), []):
+        with pytest.raises(ValidationFailed, match="^subsets: ") as seen:
+            _open(roots, subsets=empty)
+        assert seen.value.fields == {"plan": "fixed-v1"}
 
 
 def test_more_than_one_sealed_subset_is_refused(roots):

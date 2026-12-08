@@ -13,7 +13,7 @@ from typer.testing import CliRunner
 
 from backup_fixtures import FOLDS, FakeRemote, register_folds, write_old_manifest
 from helpers import make_label_set
-from submit_fixtures import EVAL, TEST
+from submit_fixtures import EVAL, TEST, staged_row
 from vcp.backup import dest as destmod
 from vcp.backup import evidence
 from vcp.backup.completeness import checkable, manifest_gaps
@@ -31,6 +31,7 @@ from vcp.core.time import stamp
 from vcp.data.evidence import RunScope, label_ref
 from vcp.data.split import load_plan
 from vcp.measure.runs import load_run, run_dir, save_run
+from vcp.submit.ledger import SubmissionLedger
 from vcp.train.checkpoints import register
 from vcp.train.records import load_record, save_record, train_dir, train_yaml
 
@@ -343,6 +344,15 @@ def test_all_steps_over_every_conclusion_that_names_a_run_it_cannot_read(world):
     assert [key for key in listed if key.startswith("data/runs/good/")] == []
     assert f"configs/datasets/{EVAL}/prereg/p-good.yaml" not in listed
     assert "data/runs/bad/run.yaml" in listed
+
+
+def test_one_bad_submission_id_skips_only_itself(world):
+    ledger = SubmissionLedger(_paths(world, TEST).submissions_log)
+    ledger.append(staged_row("bad id"))
+    res = build_manifest(TEST, "all", manifest_id="bad-sid", **_kw(world))
+    assert [s for s in res.skipped if "bad id" in s] and len(res.skipped) == 1
+    listed = {f.key for f in res.manifest.files}
+    assert any(key.endswith("/S1/stage.json") for key in listed)
 
 
 # --- spec §4 in detail: stamps that do not parse, evidence attached after the manifest, a run

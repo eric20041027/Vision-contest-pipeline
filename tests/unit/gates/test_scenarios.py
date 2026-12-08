@@ -227,13 +227,45 @@ def test_a_pass_on_the_plan_before_a_new_split_neither_loops_nor_counts(roots):
     assert "--baseline-run base2 " in report.next.command
 
 
-def test_a_pass_whose_predictions_were_replaced_is_judged_again_not_staged(roots):
+def test_a_pass_whose_predictions_were_replaced_is_neither_judged_again_nor_staged(roots):
+    """`eval judge` would turn the PASS into an INVALID (prediction_replaced); the one command
+    that keeps it puts the judged file back."""
     paths = _contest(roots)
     _passed(roots, paths)
     write_profile(roots, TEST, eval_dataset="demo")
     replace_predictions(roots, "candidate", "valB")
     _, report = _next(roots, test=TEST)
     assert report.next.step == "judge"
-    assert report.next.command == "vcp eval measure --run candidate --metrics accuracy"
-    assert report.next.then == "vcp eval judge --dataset demo --prereg p1"
+    assert report.next.command == (
+        "vcp eval ingest --run candidate --dataset demo --plan fixed-v1 --subset valB "
+        "--format <format> --src <predictions> --replace"
+    )
+    assert report.next.then is None
+    for item in report.items:
+        assert "eval judge" not in f"{item.command} {item.then}"
+        assert "eval measure --run candidate" not in f"{item.command} {item.then}"
     assert not [i for i in report.items if i.step == "stage"]
+    assert {g.gate: g.state for g in report.gates}[4] == "pending"
+
+
+def test_after_a_fail_admission_is_not_ok_and_the_next_claim_comes_first(roots):
+    """Nothing is left to do at gate 4 after a FAIL, but nothing was admitted either: `ok`
+    there read as "passed"."""
+    paths = _contest(roots)
+    write_run(roots, "candidate")
+    write_prereg(paths, "p1", baseline="baseline", candidate="candidate")
+    write_reading(paths, "candidate", "valA", ts=LATER)
+    write_reading(paths, "candidate", "valB", ts=LATER)
+    write_judgement(paths, "p1", "FAIL")
+    _, report = _next(roots)
+    states = {g.name: g.state for g in report.gates}
+    assert states["claim"] == "pending"
+    assert states["admission"] == "not_yet"
+    assert report.next.step == "claim"
+    write_prereg(paths, "p2", baseline="baseline", candidate="second")
+    write_run(roots, "second")
+    write_reading(paths, "second", "valA", ts=LATER)
+    write_reading(paths, "second", "valB", ts=LATER)
+    write_judgement(paths, "p2", "PASS")
+    states = {g.name: g.state for g in build_report(inputs_for(roots)).gates}
+    assert states["admission"] == "pending"  # a PASS to stage (submit init comes first)

@@ -45,7 +45,7 @@ def _manifest(ctx: ConvertContext) -> tuple[dict[str, str], dict[int, int]]:
         )
     path = ctx.export_dir / "manifest.json"
     if not path.is_file():
-        raise ValidationFailed(f"manifest.json not found in export dir {ctx.export_dir}")
+        raise ValidationFailed(f"not_found: manifest.json not found in export dir {ctx.export_dir}")
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:

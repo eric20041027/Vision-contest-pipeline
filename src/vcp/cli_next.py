@@ -34,13 +34,15 @@ def _human(report: Report) -> list[str]:
         lines.append(f"gate {g.gate} {g.name:<{GATE_WIDTH}}  {g.state}")
     first = report.next
     if first is None:
-        lines.append("next: nothing; every gate is ok")
+        nothing = "nothing to run; a person decides what is held" if report.held else None
+        lines.append(f"next: {nothing or 'nothing; every gate is ok'}")
     else:
         lines.append(f"next: {first.command}")
         lines.append(f"      why: {first.why}")
         if first.then is not None:
             lines.append(f"      then: {first.then}")
     lines.extend(f"also: {item.command}" for item in report.also)
+    lines.extend(f"held: {h.subject}: {h.why}" for h in report.held)
     return lines
 
 
@@ -54,6 +56,8 @@ def _fields(report: Report) -> dict[str, FieldValue]:
     fields["gate"] = first.gate if first is not None else "done"
     fields["step"] = first.step if first is not None else "done"
     fields["pending"] = len(report.items)
+    if report.held:
+        fields["held"] = len(report.held)
     if report.unreadable_runs:
         fields["unreadable_runs"] = report.unreadable_runs
     if report.unreadable_profiles:
@@ -88,8 +92,9 @@ def next_cmd(
             "next": _item_json(report.next) if report.next is not None else None,
             "also": [_item_json(i) for i in report.also],
             "pending": len(report.items),
+            "held": [{"subject": h.subject, "why": h.why} for h in report.held],
         }
-        warn = report.unreadable_runs or report.unreadable_profiles
+        warn = report.unreadable_runs or report.unreadable_profiles or report.held
         return ("WARN" if warn else "OK"), _fields(report), payload, _human(report)
 
     context: dict[str, FieldValue] = {"dataset": dataset}

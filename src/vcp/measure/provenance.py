@@ -109,6 +109,12 @@ def attach_receipts(card: RunCard, artifact_ids: list[str], *, data_root: Path) 
                 f"not {card.run_id!r}",
                 fields={"receipt": artifact_id, "run": card.run_id},
             )
+        if receipt.purpose in ("measure", "submit"):
+            raise IntegrityError(
+                f"mismatch: receipt {artifact_id!r} has purpose {receipt.purpose!r}; the "
+                f"measurement and submission commands write those themselves",
+                fields={"receipt": artifact_id, "run": card.run_id},
+            )
         refs.append(
             AccessRef(
                 artifact_id=artifact_id,

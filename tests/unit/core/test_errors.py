@@ -14,9 +14,11 @@ from vcp.core.errors import (
 def test_statuses():
     assert ValidationFailed("x").status == "FAIL"
     assert IntegrityError("x").status == "FAIL"
-    for cls in (RegistryError, PlanMismatchError, SealedSubsetError, InvariantError):
+    for cls in (RegistryError, PlanMismatchError, InvariantError):
         assert cls("x").status == "ABORT"
         assert issubclass(cls, VcpError)
+    assert SealedSubsetError("x").status == "FAIL"
+    assert issubclass(SealedSubsetError, VcpError)
     assert VcpError("x").status == "ABORT"
 
 

@@ -18,7 +18,7 @@ from pathlib import Path
 from vcp.core.errors import ValidationFailed
 from vcp.core.lock import Holder, file_lock, lock_path
 from vcp.core.paths import DatasetPaths
-from vcp.submit.ledger import SubmissionLedger
+from vcp.submit.ledger import SubmissionLedger, ends_whole
 from vcp.submit.schema import PlatformProfile
 
 LEDGER_NAME = "submissions.jsonl"
@@ -39,6 +39,15 @@ def shared_ledgers(data_root: Path) -> list[Path]:
     return sorted(p for p in root.glob(f"*/{LEDGER_NAME}") if p.is_file())
 
 
+def check_shared_not_directory(shared: Path) -> None:
+    """``invalid:`` when the shared ledger's path is a directory (``locate`` and ``adopt``)."""
+    if shared.is_dir():
+        raise ValidationFailed(
+            f"invalid: the shared ledger path {shared} is a directory",
+            fields={"ledger": "shared"},
+        )
+
+
 def locate(paths: DatasetPaths, profile: PlatformProfile) -> Path:
     """The ledger ``profile`` names. A ``shared`` ledger that is not a file yet is
     ``not_adopted:``, whatever this checkout's configs ledger holds (spec §4.1): a checkout
@@ -48,6 +57,7 @@ def locate(paths: DatasetPaths, profile: PlatformProfile) -> Path:
     if profile.ledger == "configs":
         return paths.submissions_log
     shared = shared_ledger(paths)
+    check_shared_not_directory(shared)
     if not shared.is_file():
         raise ValidationFailed(
             f"not_adopted: submit.yaml says ledger: shared, but the shared ledger {shared} does "
@@ -81,6 +91,14 @@ def transaction(
     inside interleaves with another writer's rows."""
     ledger = locate(paths, profile)
     with ledger_lock(paths, ledger, command=command):
+        if not ends_whole(ledger):
+            lines = ledger.read_bytes().count(b"\n") + 1
+            raise ValidationFailed(
+                "bad ledger row: last line has no newline; a crashed writer or a hand edit left "
+                "it unfinished, and appending would glue two rows into one line. Look at that "
+                "row, then add the newline yourself (or remove the row); nothing was changed",
+                location=f"{ledger.name}:{lines}",
+            )
         yield SubmissionLedger(ledger)
 
 

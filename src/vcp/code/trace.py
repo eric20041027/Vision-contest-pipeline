@@ -46,7 +46,7 @@ from vcp.code.snapshot import load_index, snapshot_json_path
 from vcp.core.build import build_string
 from vcp.core.errors import ValidationFailed
 from vcp.core.hashing import sha256_file
-from vcp.core.paths import is_renamed, key_within, read_env, resolve_stored_path
+from vcp.core.paths import is_renamed, key_within, plain_path, read_env, resolve_stored_path
 from vcp.core.time import stamp
 from vcp.data.evidence import artifact_ref
 from vcp.data.evidence_ref import CODE_TRACE_ROLE, current
@@ -94,8 +94,6 @@ MAX_SEQ_TRIES = 100  # trace ids tried, from the attempt's next seq, before givi
 # The standard library's extension modules live in `<prefix>/DLLs` on Windows. Tests patch this
 # name, never `os.name` (a POSIX `Path` cannot be made while `os.name` says "nt").
 _WINDOWS = os.name == "nt"
-_EXTENDED = "\\\\?\\"  # the prefix of a Windows extended-length path
-_UNC = "UNC\\"
 ENV_CODE_TRACE = "VCP_CODE_TRACE"
 _ARMED = False  # one atexit per process
 
@@ -142,10 +140,7 @@ def _plain(path: str) -> str:
     """Windows' extended-length spelling (``\\\\?\\C:\\...``, ``\\\\?\\UNC\\host\\...``) as the
     plain path it names: ``Path.resolve`` gives a file reached through a junction (uv's Python
     directories are junctions) in that form and the directory holding it in the plain one."""
-    if not _WINDOWS or not path.startswith(_EXTENDED):
-        return path
-    rest = path[len(_EXTENDED) :]
-    return "\\\\" + rest[len(_UNC) :] if rest.upper().startswith(_UNC) else rest
+    return plain_path(path)
 
 
 def _resolved(file: str | Path) -> Path:

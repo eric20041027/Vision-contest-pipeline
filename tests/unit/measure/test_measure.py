@@ -257,7 +257,7 @@ def test_unknown_run_and_unknown_metric_fail_distinctly(roots, tmp_path):
     """A typo in --run is the user's data problem (FAIL); a typo in --metrics asks for something
     the registry does not have (ABORT)."""
     det_with_runs(roots, tmp_path, n=30)
-    with pytest.raises(ValidationFailed, match="run not found"):
+    with pytest.raises(ValidationFailed, match="^not_found: run not found"):
         measure_run(_spec(roots, "ghost"))
     with pytest.raises(RegistryError, match="unknown metric"):
         measure_run(_spec(roots, "perfect", metrics=["nope"]))

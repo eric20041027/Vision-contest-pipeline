@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 
 from vcp.core.errors import ValidationFailed
 from vcp.core.paths import validate_name
+from vcp.core.time import parse_stamp
 
 EvidenceKind = Literal["evidence", "label_set", "code_snapshot", "code_trace", "authorization"]
 Binding = Literal["cli", "session", "manual"]
@@ -66,8 +67,8 @@ def add_ref(refs: list[EvidenceRef], ref: EvidenceRef) -> list[EvidenceRef]:
     name with another manifest is a new row that becomes current, and the same name under
     another role or kind is ``evidence_conflict:``."""
     check_name(refs, ref.name, ref.role, ref.kind)
-    same = [r for r in refs if r.name == ref.name]
-    if same and same[-1].manifest_sha256 == ref.manifest_sha256:
+    held = [r for r in current(refs) if r.name == ref.name]
+    if held and held[0].manifest_sha256 == ref.manifest_sha256:
         return list(refs)
     return [*refs, ref]
 
@@ -80,11 +81,21 @@ def add_refs(refs: list[EvidenceRef], new: list[EvidenceRef]) -> list[EvidenceRe
 
 
 def current(refs: list[EvidenceRef]) -> list[EvidenceRef]:
-    """The newest row of every name, names in the order they were first attached."""
+    """The row of every name with the latest ``attached_at`` (a tie, or a stamp that does not
+    parse, goes to the later list position), names in the order they were first listed."""
     newest: dict[str, EvidenceRef] = {}
     for r in refs:
-        newest[r.name] = r
+        held = newest.get(r.name)
+        newest[r.name] = r if held is None or not _is_earlier(r, held) else held
     return list(newest.values())
+
+
+def _is_earlier(row: EvidenceRef, other: EvidenceRef) -> bool:
+    """``row`` was attached strictly before ``other``; False when either stamp cannot be read."""
+    try:
+        return parse_stamp(row.attached_at) < parse_stamp(other.attached_at)
+    except ValueError:
+        return False
 
 
 def merge_refs(first: list[EvidenceRef], second: list[EvidenceRef]) -> list[EvidenceRef]:

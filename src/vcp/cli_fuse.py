@@ -14,10 +14,11 @@ from vcp.cli_common import (
     JsonOpt,
     parse_csv,
     parse_opts,
+    replaced_report,
     run_command,
 )
 from vcp.core.errors import ValidationFailed
-from vcp.core.log import FieldValue
+from vcp.core.log import FieldValue, Status
 from vcp.core.paths import DatasetPaths
 from vcp.core.time import stamp
 from vcp.data.dataset import Dataset
@@ -145,18 +146,24 @@ def build_cmd(
             "built": res.built,
             "cached": res.cached,
         }
+        replaced_fields, replaced_lines = replaced_report(
+            dataset, {f"{res.run.run_id}/{s}": found for s, found in res.replaced_claims.items()}
+        )
+        fields.update(replaced_fields)
         payload = {
             "run_id": res.run.run_id,
             "recipe_id": recipe_id,
             "trained_on": res.run.trained_on,
             "subsets": {s: o.model_dump(mode="json") for s, o in res.subsets.items()},
+            "replaced_claims": res.replaced_claims,
         }
         human = [
             f"{s}: {'cached' if o.cached else 'built'} {o.samples} rows ({o.empty} empty) "
             f"sha {o.sha256[:12]}"
             for s, o in res.subsets.items()
         ]
-        return "OK", fields, payload, human
+        status: Status = "WARN" if replaced_fields else "OK"
+        return status, fields, payload, [*human, *replaced_lines]
 
     run_command(
         "fuse.build",
@@ -227,8 +234,11 @@ def ablate_cmd(
             "cached": res.cached,
             "preregs": len(res.preregs),
         }
+        replaced_fields, replaced_lines = replaced_report(dataset, res.replaced_claims)
+        fields.update(replaced_fields)
         human = [f"variant {v}" for v in res.variants] + [f"claim {p}" for p in res.preregs]
-        return "OK", fields, res.model_dump(mode="json"), human
+        status: Status = "WARN" if replaced_fields else "OK"
+        return status, fields, res.model_dump(mode="json"), [*human, *replaced_lines]
 
     run_command(
         "fuse.ablate", json_mode, data_root, fn, context={"dataset": dataset, "recipe": recipe_id}

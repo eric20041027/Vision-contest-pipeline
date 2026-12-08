@@ -48,6 +48,14 @@ def test_yaml_malformed_reports_path(tmp_path):
     assert str(p) in str(ei.value)
 
 
+def test_yaml_that_is_not_utf8_is_a_located_failure(tmp_path):
+    path = tmp_path / "bad.yaml"
+    path.write_bytes(b"name: " + bytes([0xFF, 0xFE, 10]))
+    with pytest.raises(ValidationFailed, match="invalid YAML") as seen:
+        load_yaml_model(path, M)
+    assert str(path) in str(seen.value)
+
+
 def test_dump_yaml_text_is_what_dump_yaml_model_writes(tmp_path):
     m = M(name="中文", n=3, tags=["a"])
     path = tmp_path / "m.yaml"

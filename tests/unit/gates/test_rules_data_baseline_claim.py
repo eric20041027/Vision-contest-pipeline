@@ -175,6 +175,18 @@ def test_an_unmeasured_unclaimed_run_needs_a_claim_first(roots):
         assert part in item.command
 
 
+def test_a_plan_with_one_eval_subset_gets_min_bases_1_in_the_suggested_claim(roots):
+    """The default of 2 asks for more bases than such a claim names, which is refused."""
+    paths = write_dataset(roots)
+    _anchored_baseline(roots, paths)
+    write_run(roots, "candidate", created_at="2026-11-02T00:00:00.000Z")
+    inputs = inputs_for(roots)
+    assert "--min-bases" not in claim_items(inputs)[0].command
+    kept = [s for s in inputs.plan.subsets if s.name != "valB"]
+    (item,) = claim_items(replace(inputs, plan=inputs.plan.model_copy(update={"subsets": kept})))
+    assert item.command.endswith("--subsets valA --min-bases 1")
+
+
 def test_with_no_claim_and_no_new_run_the_next_claim_is_asked_for(roots):
     paths = write_dataset(roots)
     _anchored_baseline(roots, paths)

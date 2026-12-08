@@ -46,7 +46,9 @@ def has_record(data_root: Path, run_id: str) -> bool:
 def load_record(data_root: Path, run_id: str) -> TrainRecord:
     path = train_yaml(data_root, run_id)
     if not path.is_file():
-        raise ValidationFailed(f"training record not found: {path}", fields={"run": run_id})
+        raise ValidationFailed(
+            f"not_found: training record not found: {path}", fields={"run": run_id}
+        )
     record = load_yaml_model(path, TrainRecord)
     if record.run_id != run_id:
         raise ValidationFailed(

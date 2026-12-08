@@ -4,6 +4,11 @@ candidate = the full recipe, baseline = the recipe without the member (spec 6.3;
 
 All-or-nothing: every check runs before the first file is written, including "the candidate has
 not been measured yet" -- an admission claim written after the answer is known is not a claim.
+One check cannot always run that early: whether the full recipe's bytes were already measured as
+another claim's candidate (the same recipe under a new id) is known only once its run is built.
+A run that exists and will not be rebuilt is asked before anything is written; one this command
+builds (or rebuilds, with ``--replace``) is asked after the builds, so the variants and runs stay
+and no claim is written.
 """
 
 from __future__ import annotations
@@ -12,7 +17,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from vcp.core.errors import ValidationFailed
+from vcp.core.errors import ValidationFailed, VcpError
 from vcp.core.paths import DatasetPaths
 from vcp.core.time import stamp
 from vcp.data.dataset import Dataset
@@ -29,10 +34,16 @@ from vcp.fuse.fusers import get_fuser, require_payload, resolve_params
 from vcp.fuse.members import check_members, check_plan, union_trained_on
 from vcp.fuse.recipes import load_recipe, recipe_path, recipe_sha, same_recipe, save_recipe
 from vcp.fuse.schema import Member, Recipe
+from vcp.measure.judge import PREDICTION_REPLACED, replaced_field
 from vcp.measure.ledger import READINGS_LEDGER, ReadingsLedger
 from vcp.measure.metrics import effective_params as metric_params
 from vcp.measure.metrics import get_metric, params_key
-from vcp.measure.prereg import create_prereg, measured_subsets, prereg_path
+from vcp.measure.prereg import (
+    create_prereg,
+    measured_subsets,
+    prereg_path,
+    refuse_measured_elsewhere,
+)
 from vcp.measure.runs import run_dir
 from vcp.measure.schema import PreRegistration, RunCard
 
@@ -69,6 +80,8 @@ class AblateResult(BaseModel):
     preregs: list[str]
     built: int
     cached: int
+    # "<run>/<subset>" -> the claims that had a reading on an output a build here replaced
+    replaced_claims: dict[str, list[str]] = Field(default_factory=dict)
 
 
 def variant_id(recipe_id: str, member_run: str) -> str:
@@ -176,6 +189,11 @@ def _check_claims(
         raise ValidationFailed(f"--bases has duplicate subsets {dupes}")
     for b in spec.bases:
         plan.subset(b)  # PlanMismatchError for a subset the plan does not have
+    if spec.min_bases > len(spec.bases):
+        raise ValidationFailed(
+            f"--min-bases {spec.min_bases} is larger than the number of bases {spec.bases}: no "
+            "claim could pass; lower --min-bases or name more bases"
+        )
     if spec.build:
         missing = [b for b in spec.bases if b not in subsets]
         if missing:
@@ -198,8 +216,41 @@ def _check_claims(
                 "recipe is measured",
                 fields={"run": pr.candidate_run},
             )
+        if not (spec.build and spec.replace):
+            # With --replace the build below may give the run other bytes than it holds now;
+            # `create_prereg` asks again once they are the bytes the claim will be about.
+            refuse_measured_elsewhere(readings, pr, params_key(params), paths)
         claims.append(pr)
     return claims, readings
+
+
+def _build_runs(
+    spec: AblateSpec, recipe_ids: list[str], subsets: list[str], replaced: dict[str, list[str]]
+) -> tuple[list[str], int, int]:
+    """Build each recipe in turn: (run ids, built, cached).
+
+    ``replaced`` is filled as the builds go (``"<run>/<subset>"`` -> the claims that had a
+    reading on the output a build replaced), not returned at the end: what an earlier build
+    took away must still be known when a later step fails."""
+    runs: list[str] = []
+    built = cached = 0
+    for rid in recipe_ids:
+        res = build_run(
+            BuildSpec(
+                dataset=spec.dataset,
+                recipe_id=rid,
+                subsets=subsets,
+                replace=spec.replace,
+                data_root=spec.data_root,
+                configs_root=spec.configs_root,
+            )
+        )
+        runs.append(res.run.run_id)
+        built += res.built
+        cached += res.cached
+        for subset, found in res.replaced_claims.items():
+            replaced[f"{res.run.run_id}/{subset}"] = found
+    return runs, built, cached
 
 
 def ablate_recipe(spec: AblateSpec) -> AblateResult:
@@ -241,24 +292,20 @@ def ablate_recipe(spec: AblateSpec) -> AblateResult:
         if not exists:
             save_recipe(paths, content)
     runs: list[str] = []
+    replaced: dict[str, list[str]] = {}
     built = cached = 0
-    if spec.build:
-        for rid in [recipe.recipe_id, *(c.recipe_id for c, _ in variants)]:
-            res = build_run(
-                BuildSpec(
-                    dataset=spec.dataset,
-                    recipe_id=rid,
-                    subsets=subsets,
-                    replace=spec.replace,
-                    data_root=spec.data_root,
-                    configs_root=spec.configs_root,
-                )
-            )
-            runs.append(res.run.run_id)
-            built += res.built
-            cached += res.cached
-    for pr in claims:
-        create_prereg(paths, pr, readings)  # type: ignore[arg-type]
+    try:
+        if spec.build:
+            recipe_ids = [recipe.recipe_id, *(c.recipe_id for c, _ in variants)]
+            runs, built, cached = _build_runs(spec, recipe_ids, subsets, replaced)
+        for pr in claims:
+            create_prereg(paths, pr, readings)  # type: ignore[arg-type]
+    except VcpError as e:
+        # A build that ran may have replaced predictions a claim was measured on. A failure
+        # after it prints no lines, so the VERDICT of the failure carries the claims.
+        if replaced:
+            e.fields.setdefault(PREDICTION_REPLACED, replaced_field(replaced))
+        raise
     return AblateResult(
         recipe_id=recipe.recipe_id,
         variants=[c.recipe_id for c, _ in variants],
@@ -266,4 +313,5 @@ def ablate_recipe(spec: AblateSpec) -> AblateResult:
         preregs=[p.prereg_id for p in claims],
         built=built,
         cached=cached,
+        replaced_claims=replaced,
     )

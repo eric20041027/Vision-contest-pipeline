@@ -155,10 +155,10 @@ ruff 的 `target-version` 降到 `py311`，讓 lint 關卡以後擋住同類語�
 2026-11-20 掃過全部 24 份後記、兩份交接文件與稽核文件，仍然開放、會動到上述契約的項目約 38 件，比 Wave 1c 後記點名的 4 件多很多。分三類處理，逐項清單在附錄 A：
 
 - **做**（19 件）：現有行為違反已寫下的規格或字彙規則，或寫入的內容不具決定性。修正都很小。
-- **要使用者決定**（13 件）：把現在接受的輸入改成拒絕，或改變 status 的語意。這類改動 1.0 之後再做就是 MAJOR，所以是現在做或留到 2.0。
+- **要使用者決定**（13 件）：把現在接受的輸入改成拒絕，或改變 status 的語意。2026-11-24 已經複核並決定，結果見附錄 A.2。
 - **留到 1.0 之後**（19 組）：純新增（新欄位、新事件、新選項），或已經有自己的版本機制（`rules` 升版）。寫明留到之後即可。
 
-**1.0 承諾的範圍**要寫進 CHANGELOG 的 1.0.0 條目：既有欄位的意思、既有的 VERDICT 欄位、既有的 `reason=` 字、exit code 類別不變。MINOR 版本可以新增欄位、事件、指令與 `reason=` 字；舊版讀到新版寫的紀錄仍然可能 FAIL，這點跟 0.x 一樣。
+**1.0 承諾的範圍**要寫進 CHANGELOG 的 1.0.0 條目：既有欄位的意思、既有的 VERDICT 欄位、既有的 `reason=` 字、exit code 類別不變。MINOR 版本可以新增欄位、事件、指令與 `reason=` 字；舊版讀到新版寫的紀錄仍然可能 FAIL，這點跟 0.x 一樣。MINOR 版本也可以新增擋捷徑的拒絕：1.0 接受的輸入，到 1.x 可能被拒絕，但一律用新的 `reason=` 字，不改既有字的意思（使用者 2026-11-24 決定）。
 
 ## 5. 工作流與順序
 
@@ -231,8 +231,8 @@ W1 到 W5 互不依賴，都從 `main` 開分支。每個工作流開工時才�
 8. 訓練 venv 裡名字是 `vcp` 的套件，依版本是否低於 1.0 判斷是不是本專案的舊版。
 9. 版本字串只多收 `rcN`。
 10. CI 矩陣是七組，不是 4 × 2 的全組合。
-11. 契約項的三分法，以及附錄 A 每一項的建議處置。
-12. 4.9 節那段「1.0 承諾的範圍」的寫法。
+11. 契約項的三分法，以及附錄 A 每一項的建議處置。（A.2 已由使用者 2026-11-24 決定；A.1、A.3 仍待 W2 複核。）
+12. 4.9 節那段「1.0 承諾的範圍」的寫法。（使用者 2026-11-24 決定：MINOR 版本可以新增擋捷徑的拒絕。）
 13. 4.6 節的 trusted publishing。
 
 ## 附錄 A：契約項清單與建議處置
@@ -241,45 +241,49 @@ W1 到 W5 互不依賴，都從 `main` 開分支。每個工作流開工時才�
 
 ### A.1 做
 
-| # | 來源 | 內容 | 契約面 |
-|---|---|---|---|
-| 1 | wave1c:172 | 沒有授權時快照寫不成會 ABORT，規格說只 WARN | exit |
-| 2 | wave1c:173 | `--evidence` 檔在算雜湊與複製之間被改，應報 `drift:` | reason= |
-| 3 | wave1c:155 | `env.<n>.json` 的 distribution 列順序不固定 | 寫入內容 |
-| 4 | wave1c:174 | `partial` 的提示寫錯，WARN 少一行原因 | 訊息 |
-| 5 | wave1c:175 | `\\?\` 前綴只有 trace 處理，應由 `path_key` 處理 | 寫入內容 |
-| 6 | wave1c:165 | 匯出的 index 裡 `kept` 被改只得到 WARN；讀不動的路徑是原始的 ABORT | exit、reason= |
-| 7 | wave1c:152 | `check_snapshot` 不比對 `identity_sha256` | exit |
-| 8 | wave1c:156 | `untracked_code=0` 其實是「不知道」 | VERDICT 值 |
-| 9 | wave1c:162 | 融合成員的等級應是 `commit`；`--verify` 會掉 `code=` | VERDICT 值 |
-| 10 | wave1c:161 | 內容相同的兩個 root 撞鍵，誤報 `code_outside:` | reason= |
-| 11 | wave1c:181 | probe 的 `import torch` 仍然會看 cwd | 寫入內容 |
-| 12 | plan9:39 | 「samples file not found」沒有 `not_found:` 前綴 | reason= |
-| 13 | plan10:27 | `bad source audit:`、`bad index row:` 沒有 `mismatch:` 前綴 | reason= |
-| 14 | run-evidence:63 | 空的 `meta.<key>` 被報成 `duplicate_id:` | reason= |
-| 15 | round3:54 | `load_yaml_model` 遇到 UnicodeDecodeError 是 ABORT，應 FAIL | exit |
-| 16 | round3:53 | `stage_json` 的檢查在逐 id 的 `_try` 外面 | exit |
-| 17 | 0170:74 | symlink 迴圈讓整個 `gc scan` ABORT | exit |
-| 18 | HANDOVER:134 | `backed=` 把只在本機的上傳也算進去 | VERDICT 值 |
-| 19 | run-evidence:61 | `current()` 用清單順序，不是 `attached_at` | 語意 |
+| # | 來源 | 內容 | 契約面 | 結果 |
+|---|---|---|---|---|
+| 1 | wave1c:172 | 沒有授權時快照寫不成會 ABORT，規格說只 WARN | exit | 已修（Task 3） |
+| 2 | wave1c:173 | `--evidence` 檔在算雜湊與複製之間被改，應報 `drift:` | reason= | 已修（Task 6） |
+| 3 | wave1c:155 | `env.<n>.json` 的 distribution 列順序不固定 | 寫入內容 | 已修（Task 4） |
+| 4 | wave1c:174 | `partial` 的提示寫錯，WARN 少一行原因 | 訊息 | 已修（Task 4） |
+| 5 | wave1c:175 | `\\?\` 前綴只有 trace 處理，應由 `path_key` 處理 | 寫入內容 | 已修（Task 3） |
+| 6 | wave1c:165 | 匯出的 index 裡 `kept` 被改只得到 WARN；讀不動的路徑是原始的 ABORT | exit、reason= | 後半已修（Task 3）；前半不修：`kept` 刻意不算進快照身分，寫成已知限制 |
+| 7 | wave1c:152 | `check_snapshot` 不比對 `identity_sha256` | exit | 已修（Task 3） |
+| 8 | wave1c:156 | `untracked_code=0` 其實是「不知道」 | VERDICT 值 | 已修（Task 4） |
+| 9 | wave1c:162 | 融合成員的等級應是 `commit`；`--verify` 會掉 `code=` | VERDICT 值 | 已修（Task 5） |
+| 10 | wave1c:161 | 內容相同的兩個 root 撞鍵，誤報 `code_outside:` | reason= | 已修（Task 3） |
+| 11 | wave1c:181 | probe 的 `import torch` 仍然會看 cwd | 寫入內容 | 已修（Task 4） |
+| 12 | plan9:39 | 「samples file not found」沒有 `not_found:` 前綴 | reason= | 已修（Task 1） |
+| 13 | plan10:27 | `bad source audit:`、`bad index row:` 沒有 `mismatch:` 前綴 | reason= | 已修（Task 1） |
+| 14 | run-evidence:63 | 空的 `meta.<key>` 被報成 `duplicate_id:` | reason= | 已修（Task 1） |
+| 15 | round3:54 | `load_yaml_model` 遇到 UnicodeDecodeError 是 ABORT，應 FAIL | exit | 已修（Task 1） |
+| 16 | round3:53 | `stage_json` 的檢查在逐 id 的 `_try` 外面 | exit | 已修（Task 7） |
+| 17 | 0170:74 | symlink 迴圈讓整個 `gc scan` ABORT | exit | 已修（Task 7） |
+| 18 | HANDOVER:134 | `backed=` 把只在本機的上傳也算進去 | VERDICT 值 | 留到 1.0 之後：修法是新增 `local_only=` 欄位，純新增 |
+| 19 | run-evidence:61 | `current()` 用清單順序，不是 `attached_at` | 語意 | 已修（Task 5） |
 
 ### A.2 要使用者決定（現在做，或留到 2.0）
 
-| # | 來源 | 內容 |
-|---|---|---|
-| 1 | plan9:38 | 存取器檢查 `label_source == "gold"`（新的 FAIL） |
-| 2 | plan9:39 | `subsets=set()` 應該被拒絕 |
-| 3 | plan9:40 | `attach_receipts` 拒絕用途是 measure 或 submit 的收據 |
-| 4 | plan9:37、41、42 | judge、sigma、anchor 走存取器並驗 `unseal_event_sha256`；baseline 讀過 sealed 要 WARN |
-| 5 | run-evidence:62 | ingest 的名稱檢查也涵蓋 `train.yaml` |
-| 6 | shared-ledger:83 | 台帳最後一列沒有換行時應 FAIL，不接著寫 |
-| 7 | shared-ledger:82、85、86、87、90 | 落單者的 WARN、10 分鐘綁定窗、`backup pull --overwrite` 上鎖、adopt `--from` 的檢查、`invalid:` 取代兩個字 |
-| 8 | 048:77 | `outcome_for_ref` 平手時取最後一列 |
-| 9 | 048:72 | `board_rule=last` 時現行的一發可能是 errored |
-| 10 | HANDOVER:132 | 驗平台 `ref` 的格式 |
-| 11 | 稽核 VCP-016、VCP-019 | `foreign` 與 `rclone_conf` 不該讓 status 變成 WARN |
-| 12 | 稽核 VCP-010 | `validate` 預設解析 views |
-| 13 | 稽核 VCP-021 | 遠端 key 的佈局（部分已由 VCP-039 涵蓋） |
+2026-11-24 對照程式碼複核，由使用者決定。第 14、15 項是 W7 查核時新發現的。理由與位置記在 followups 的 W2 一節。
+
+| # | 來源 | 內容 | 決定 |
+|---|---|---|---|
+| 1 | plan9:38 | 存取器檢查 `label_source == "gold"`（新的 FAIL） | 1.0 之後；要讀 plan 的 `eval_gold_only` |
+| 2 | plan9:39 | `subsets=set()` 應該被拒絕 | rc1 前做 |
+| 3 | plan9:40 | `attach_receipts` 拒絕用途是 measure 或 submit 的收據 | rc1 前做 |
+| 4 | plan9:37、42 | judge、sigma、anchor 走存取器並驗 `unseal_event_sha256`；baseline 讀過 sealed 要 WARN | baseline 的 WARN 在 rc1 前做；其餘 1.0 之後（anchor 不讀資料集） |
+| 5 | run-evidence:62 | ingest 的名稱檢查也涵蓋 `train.yaml` | rc1 前做 |
+| 6 | shared-ledger:83 | 台帳最後一列沒有換行時應 FAIL，不接著寫 | rc1 前做 |
+| 7 | shared-ledger:82、85、86、87、90 | 落單者的 WARN、10 分鐘綁定窗、`backup pull --overwrite` 上鎖、adopt `--from` 的檢查、`invalid:` 取代兩個字 | adopt 的檢查與 `invalid:` 在 rc1 前做；其餘 1.0 之後 |
+| 8 | 048:77 | `outcome_for_ref` 平手時取最後一列 | 1.0 之後 |
+| 9 | 048:72 | `board_rule=last` 時現行的一發可能是 errored | 2.0，缺平台事實 |
+| 10 | HANDOVER:132 | 驗平台 `ref` 的格式 | rc1 前做，只檢查寫入端的通用規則 |
+| 11 | 稽核 VCP-016、VCP-019 | `foreign` 與 `rclone_conf` 不該讓 status 變成 WARN | `rclone_conf` 在 rc1 前做；`foreign` 已修好 |
+| 12 | 稽核 VCP-010 | `validate` 預設解析 views | 2.0；之後加選用旗標 |
+| 13 | 稽核 VCP-021 | 遠端 key 的佈局（部分已由 VCP-039 涵蓋） | 不做，撞名已不成立 |
+| 14 | W7 查核 | 規則拒絕落在 ABORT（封存子集、名字打錯等） | 封存子集改 FAIL，rc1 前做；其餘維持 ABORT；已做（Task 2），`SealedSubsetError` 現在是 FAIL（exit 1） |
+| 15 | W7 查核 | 擋不住的四條路：換 run id 重新 ingest、`ingest --replace` 後重判、`judge --seed` 換種子、`stage --kind baseline` | 四條都在 rc1 前擋；已做（Task 10、Task 11）：換 run id、`--replace` 後重判、換 seed、`--kind baseline` 都擋；有融合紀錄的融合 run 不適用換 run id 重新 ingest 的規則 |
 
 ### A.3 留到 1.0 之後
 
@@ -303,4 +307,15 @@ W1 到 W5 互不依賴，都從 `main` 開分支。每個工作流開工時才�
 | 16 | 稽核 VCP-013、014、020 | `watch` / `reconcile` 事件、`offsite_verified` 欄位 | 新增 |
 | 17 | 稽核 VCP-015、032、033 | 執行狀態與領域判決分開、VERDICT JSON schema 版本化、manifest 的 logical roots | 改既有語意，之後要做就是 2.0；CHANGELOG 寫明現況即契約 |
 | 18 | 稽核 VCP-023 到 025、028 到 031 | 原本就標「不在這一版」 | 寫明留到 1.0 之後 |
-| 19 | plan5:115、dirty-tree:47、52、plan10:26、run-evidence:58、64、skeleton:35、0160:86 | 清查時判斷不了是否動到契約 | W2 複核後歸類 |
+| 19 | plan5:115、dirty-tree:47、52、plan10:26、run-evidence:58、64、skeleton:35、0160:86 | 清查時判斷不了是否動到契約 | W2 複核後各自歸類，見下表後的清單 |
+
+第 19 項八則筆記的歸類（W2 複核）：
+
+- `plan5:115`（`train run` 的預檢與啟動共用已解析的可執行檔）：1.0 之後，行為修正，`command not found:` 不變。
+- `dirty-tree:47`（預檢到快照之間變髒時給獨立的 WARN）：1.0 之後，新增的 WARN。
+- `dirty-tree:52`（`not_found:` 取第一個 `fatal:` 行）：1.0 之後，只改訊息文字。
+- `plan10:26`（兩個 `validate` 併發時輸家看到的訊息會誤導）：1.0 之後，只改措辭，`exists:` / `partial:` 與 FAIL 不變。
+- `run-evidence:58`（證據產物 id 可能撞號）：1.0 之後，拒絕與 `spec_mismatch:` 不變，只是把檢查提早。
+- `run-evidence:64`（空白的 `meta.<key>`）：就是 A.1 第 14 項，已在 Task 1 修好。
+- `skeleton:35`（`load_plan` 不重驗不變量）：1.0 之後，要加的話是帶新字的新拒絕。
+- `0160:86`（自動讀回平台的勾選）：1.0 之後，純新增，而且卡在 Kaggle CLI 沒有對應的旗標。

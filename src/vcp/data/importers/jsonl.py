@@ -36,7 +36,7 @@ class JsonlImporter:
         image_root = str(root)
         samples_file = spec.src / spec.options.get("samples", "samples.jsonl")
         if not samples_file.is_file():
-            raise ValidationFailed(f"samples file not found: {samples_file}")
+            raise ValidationFailed(f"not_found: samples file not found: {samples_file}")
         samples = list(read_samples_jsonl(samples_file))
         return finalize_import(
             spec=spec,

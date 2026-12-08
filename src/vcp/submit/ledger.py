@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import unicodedata
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -81,6 +82,34 @@ def complete_length(path: Path) -> int:
     if not path.is_file():
         return 0
     return path.read_bytes().rfind(b"\n") + 1
+
+
+def ends_whole(path: Path) -> bool:
+    """False only when the file's last byte is not a newline: a row cut off or never finished.
+    An absent or empty ledger is whole."""
+    if not path.is_file():
+        return True
+    with path.open("rb") as f:
+        f.seek(0, 2)
+        size = f.tell()
+        if size == 0:
+            return True
+        f.seek(size - 1)
+        return f.read(1) == b"\n"
+
+
+def check_platform_ref(ref: str) -> str | None:
+    """None when ``ref`` can be matched against a platform's list later; else a sentence saying
+    what is wrong with it. Empty, surrounding whitespace and control characters never match;
+    whitespace inside is fine. (Lives here, not in ``actions``, so ``platforms`` can import it
+    without a cycle.)"""
+    if not ref:
+        return "is empty"
+    if ref != ref.strip():
+        return "has leading or trailing whitespace"
+    if any(unicodedata.category(c) == "Cc" for c in ref):
+        return "contains a control character"
+    return None
 
 
 def _complete_rows(path: Path) -> list[LedgerRow]:

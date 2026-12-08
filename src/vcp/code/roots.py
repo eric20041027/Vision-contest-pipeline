@@ -110,6 +110,7 @@ def installed_distributions():
                     "direct_url": direct_url(dist),
                 }
             )
+    rows.sort(key=lambda r: re.sub(r"[-_.]+", "-", r["name"]).lower())
     return rows
 """
 _DISTRIBUTIONS_CODE = compile(_DISTRIBUTIONS_SRC, "<vcp-distributions>", "exec")

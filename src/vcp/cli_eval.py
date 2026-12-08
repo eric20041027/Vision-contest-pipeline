@@ -17,6 +17,7 @@ from vcp.cli_common import (
     JsonOpt,
     parse_csv,
     parse_opts,
+    replaced_report,
     run_command,
 )
 from vcp.core.errors import ValidationFailed
@@ -62,7 +63,7 @@ def _read_only_paths(
     """
     paths = DatasetPaths.resolve(dataset, data_root=data_root, configs_root=configs_root)
     if not paths.card_yaml.is_file():
-        raise ValidationFailed(f"dataset card not found: {paths.card_yaml}")
+        raise ValidationFailed(f"not_found: dataset card not found: {paths.card_yaml}")
     return paths
 
 
@@ -173,7 +174,11 @@ def ingest_cmd(
         )
         res = ingest(spec)
         nothing_predicted = res.predicted == 0
-        status: Status = "WARN" if res.unknown or nothing_predicted else "OK"
+        replaced_fields, replaced_lines = replaced_report(
+            dataset, {f"{run}/{subset}": res.replaced_claims} if res.replaced_claims else {}
+        )
+        warn = res.unknown or nothing_predicted or res.replaced_claims
+        status: Status = "WARN" if warn else "OK"
         fields: dict[str, FieldValue] = {
             "run": run,
             "subset": subset,
@@ -195,13 +200,16 @@ def ingest_cmd(
         }
         if res.unknown:
             fields["unknown"] = len(res.unknown)
+        fields.update(replaced_fields)
         human = [
-            f"ingested {res.predicted} predictions for {subset!r} into run {run!r} ({res.path})"
+            f"ingested {res.predicted} predictions for {subset!r} into run {run!r} ({res.path})",
+            *replaced_lines,
         ]
         payload = {
             "run": res.run.model_dump(mode="json"),
             "path": str(res.path),
             "unknown": res.unknown,
+            "replaced_claims": res.replaced_claims,
         }
         return status, fields, payload, human
 

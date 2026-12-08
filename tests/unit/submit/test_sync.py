@@ -62,7 +62,7 @@ def _kw(pair):
 @pytest.fixture
 def staged(pair):
     seed_eval_runs(pair)
-    seed_judgements(pair)
+    seed_judgements(pair, bad_claim=False)
     init_profile(_profile(), **_kw(pair))
     seed_test_runs(pair)
     for sid, kind in (
@@ -403,7 +403,7 @@ def test_a_foreign_row_the_ledger_later_learns_is_ours_stops_counting(pair):
     foreign; the upload is recorded afterwards; the next sync ties the ref to S1 with a scored
     row, and from then on the submission is one arrival."""
     seed_eval_runs(pair)
-    seed_judgements(pair)
+    seed_judgements(pair, bad_claim=False)
     init_profile(_profile(quota=Quota(per_day=5, day_tz="UTC")), **_kw(pair))
     seed_test_runs(pair)
     stage(
@@ -460,7 +460,7 @@ def test_sync_refuses_a_non_finite_score(staged):
 def _only_s1(pair, **over):
     """S1 staged on a Kaggle profile with room for five uploads a day; nothing uploaded."""
     seed_eval_runs(pair)
-    seed_judgements(pair)
+    seed_judgements(pair, bad_claim=False)
     profile = _profile(quota=Quota(per_day=5, day_tz="UTC"), **over)
     init_profile(profile, **_kw(pair))
     if profile.ledger == "shared":  # only adopt creates the shared ledger (spec 2026-09-28 §4.1)
@@ -542,7 +542,7 @@ def test_a_ref_written_as_foreign_before_its_id_was_staged_is_one_arrival_once_b
     """The entry was listed before S1 was in the ledger, so sync wrote it as foreign. Once S1 is
     staged and the entry names it, the binding and the foreign row are one arrival."""
     seed_eval_runs(pair)
-    seed_judgements(pair)
+    seed_judgements(pair, bad_claim=False)
     init_profile(_profile(quota=Quota(per_day=5, day_tz="UTC")), **_kw(pair))
     seed_test_runs(pair)
     early = {

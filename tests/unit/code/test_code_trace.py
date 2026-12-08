@@ -14,6 +14,7 @@ import pytest
 from vcp.code import generated, trace
 from vcp.code.generated import generated_locations, register_generated
 from vcp.code.trace import TracedRoot, classify_file, classify_modules, site_dirs, stdlib_dirs
+from vcp.core import paths
 from vcp.core.errors import ValidationFailed
 from vcp.core.hashing import sha256_file
 from vcp.core.legacy import ENV_RENAMED
@@ -215,11 +216,11 @@ def test_windows_dlls_are_stdlib(tmp_path, monkeypatch):
 def test_an_extended_length_windows_path_is_the_plain_path(monkeypatch):
     """``Path.resolve`` on Windows spells a file reached through a junction ``\\\\?\\C:\\...``
     and its directory ``C:\\...``; both must be one place."""
-    monkeypatch.setattr(trace, "_WINDOWS", True)
+    monkeypatch.setattr(paths, "_WINDOWS", True)
     assert trace._plain("\\\\?\\C:\\py\\Lib\\abc.py") == "C:\\py\\Lib\\abc.py"
     assert trace._plain("\\\\?\\UNC\\host\\share\\m.py") == "\\\\host\\share\\m.py"
     assert trace._plain("C:\\py\\Lib\\abc.py") == "C:\\py\\Lib\\abc.py"
-    monkeypatch.setattr(trace, "_WINDOWS", False)
+    monkeypatch.setattr(paths, "_WINDOWS", False)
     assert trace._plain("\\\\?\\C:\\x.py") == "\\\\?\\C:\\x.py"  # a POSIX name is only a name
 
 

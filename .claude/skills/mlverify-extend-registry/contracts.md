@@ -41,7 +41,7 @@
 
 ## 任務類型 `src/mlverify/data/tasks.py`
 
-- 契約：`TaskSpec(name, label_field, validate(sample, card), stratify_key(sample, card))`；`register_task`。`label_field ∈ {"cls","targets","boxes","masks"}` 決定哪個 `Labels` 欄位必填；`validate` 用 `_fail(sample, msg)` 拋 `ValidationFailed`；`stratify_key` 回傳分層鍵（字串或向量）。
+- 契約：`TaskSpec(name, label_field, validate(sample, card), stratify_key(sample, card), pred_payload)`；`register_task`。`pred_payload` 是 `Prediction` 裡帶這個任務預測的欄位名（`boxes`、`masks`、`scores`、`targets`）。`label_field ∈ {"cls","targets","boxes","masks"}` 決定哪個 `Labels` 欄位必填；`validate` 用 `_fail(sample, msg)` 拋 `ValidationFailed`；`stratify_key` 回傳分層鍵（字串或向量）。
 - 新任務要同時決定：哪些匯入器能產生它、`coords` 是否適用、匯出器是否支援。
 
 ## 每次擴充的檢查清單

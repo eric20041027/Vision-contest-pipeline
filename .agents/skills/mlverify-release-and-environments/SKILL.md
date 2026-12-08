@@ -6,15 +6,15 @@ description: Use when bumping or tagging a mlverify version, deciding PATCH vs M
 # 發版、環境與 git 慣例
 
 ## 版本規則（CHANGELOG 表頭是權威）
-- 版本依 SemVer 排序、依 PEP 440 書寫（候選版寫 `1.0.0rc1`），目前停在 `0.x`。**MINOR**：寫進產物／台帳的內容或語意改了，或 CLI 契約改了（命令、選項、VERDICT 欄位、exit code、`reason=` 字彙、登記項）。**PATCH**：其餘（bug、訊息、效能、測試、文件、內部重構）。`1.0.0` 留給稽核 Wave 1（1a、1b、1c）全部落地之後，包括 1c（程式碼快照與產物授權，VCP-004／006；實作隨 0.18.0，門檻見 `docs/superpowers/specs/2026-10-31-vcp-wave1c-code-snapshot-and-authorization-design.md` §13）。稽核 §11 的 Wave 1 清單裡，第 4 項（單一大陣列的選取列存取器）與第 5 項（合成插件端到端、比賽原型遷移）排在 1.0 之後。
+- 版本依 SemVer 排序、依 PEP 440 書寫（候選版寫 `1.0.0rc1`）。1.0 起契約是對外的承諾（`CHANGELOG.md` 表頭）：**MAJOR**：改掉既有欄位、VERDICT 欄位、`reason=` 字的意思，改 exit code 類別、產物的佈局與 manifest、紀錄與台帳的形狀，或移除命令、選項、欄位；公開 Python API（`docs/reference/python-api.md`）的名稱、參數、欄位被移除或改名、新增必填的參數或欄位、選用變必填、改預設值、Protocol 多一個成員或 Protocol 方法多一個框架會傳的參數也是。**MINOR**：新增欄位、事件、命令、選項、`reason=` 字、登記項、公開的 Python 名稱、使用者呼叫的函式多一個有預設值的參數、選用欄位，或新增擋捷徑的拒絕（一律帶新的 `reason=` 字）。**PATCH**：其餘（bug、訊息、效能、測試、文件、內部重構）。候選版先發，rc 期間的修正發下一個 rc。1.0 之前（`0.x`）MINOR 就是契約改變。`tests/unit/test_public_api.py` 失敗表示公開 API 變了：先判 MAJOR 或 MINOR 寫進 CHANGELOG，再 `uv run python tests/unit/test_public_api.py --write` 重寫清單。
 - 「登記項改變」只指 `src/mlverify` 內建登記表；`projects/<contest>/` 以 `--plugin` 登記的指標、轉換器、融合器等不動框架，**不需要發版**，也不算 MINOR。
 - `src/mlverify/__init__.py` 的 `__version__` 是唯一來源；產物寫 build string `X.Y.Z[rcN][+g<commit>[.dirty]]`。發版前的產物帶 `+g<sha>` 是合法的，不必為了「好看」發版；為比賽開跑前發一個 PATCH 讓產物寫乾淨版號是可以的。
 
 ## 發版四步（一個 commit 一個 tag）
 1. 改 `__version__`；**同步改 `tests/unit/test_package.py` 的 `EXPECTED_CANDIDATE_VERSION` 與 Claude Code plugin 的 `.claude/.claude-plugin/plugin.json` `version`**（別的專案靠它收到新版 skill）。
-2. `CHANGELOG.md` 最上方加 `## [x.y.z] - YYYY-MM-DD`，寫 MINOR/PATCH 的理由與 Added / Changed / Fixed。
+2. `CHANGELOG.md` 最上方加 `## [x.y.z] - YYYY-MM-DD`，寫 MAJOR/MINOR/PATCH 的理由與 Added / Changed / Fixed。
 3. `uv sync --frozen --reinstall-package mlverify`（editable metadata 不會自動更新）→ `uv run pytest --cov=mlverify`（`test_package` 擋三者不一致）→ `uv run ruff check . && uv run ruff format --check .`。
-4. commit `chore(release): vx.y.z` → PR → CI 綠 → merge → 在**合併 commit** 上 `git tag -a vx.y.z -m "mlverify x.y.z"` → `git push origin vx.y.z` → `gh release create vx.y.z --verify-tag --title "mlverify x.y.z" --notes-file <CHANGELOG 該版段落>`（repo 首頁的 Releases 欄才會跟上）。main 有 branch protection（三個 required checks、strict），所以走 PR。推 `v*` tag 會觸發 `Publish`，建置並檢查 wheel 與 sdist。改名前，`Publish` 會依設計在發行名檢查時失敗，什麼都不會上傳。改名後，檢查通過才會在 GitHub 的 `pypi` environment 等人核准，核准後才上傳到 PyPI。
+4. commit `chore(release): vx.y.z` → PR → CI 綠 → merge → 在**合併 commit** 上 `git tag -a vx.y.z -m "mlverify x.y.z"` → `git push origin vx.y.z` → `gh release create vx.y.z --verify-tag --title "mlverify x.y.z" --notes-file <CHANGELOG 該版段落>`（repo 首頁的 Releases 欄才會跟上）。main 有 branch protection（三個 required checks、strict），所以走 PR。推 `v*` tag 會觸發 `Publish`，建置並檢查 wheel 與 sdist。發行名與 tag 的檢查通過後，`Publish` 在 GitHub 的 `pypi` environment 等人核准，核准後才上傳到 PyPI。
 
 **PyPI 的一次性設定（改名後推第一個 `v*` tag 前，使用者自己做）**
 
@@ -26,7 +26,7 @@ description: Use when bumping or tagging a mlverify version, deciding PATCH vs M
 - **比賽工作區的 venv**（核心 + 訓練，各自 Python 3.12.14）以 editable 指向那個 worktree：`uv pip install --python <venv>/Scripts/python.exe --no-deps -e "<worktree>[dicom]"`；`--no-deps` 只換 mlverify 一個套件，torch 等不動。訓練與量測一律從該 worktree 或工作區的 `mlverify.exe` 啟動。
 - 升版：新 worktree at 新 tag → `uv sync` → 重跑上面兩行 `uv pip install` → 改工作區 `ENVIRONMENT.md` / `AGENTS.md` 的 `$framework` 路徑並 commit。舊 worktree 留著，直到沒有 run 依賴它。
 - 量測 venv 凍結後禁 install；訓練 venv 只在建環境時裝套件，之後 `uv pip freeze` 進 `requirements-*.txt`。
-- **訓練 venv 的 mlverify 要跟核心同一個 MINOR**（0.18.0 起）：`train run --venv` 的探針看到 venv 裡的 mlverify `MAJOR.MINOR` 跟 wrapper 不同 → FAIL `mlverify_mismatch:`（`child_mlverify=`），一個檔都不寫（舊的 `Session` 讀不動新的 `train.yaml`，會到第一次登記 checkpoint 才當掉）。**升級順序**：讀同一個 data root 的每個 checkout 與每個訓練 venv（editable 的 mlverify）先升到 0.18，再跑第一個 0.18 的 `train run`；0.17 以前的 mlverify 讀到新紀錄（`evidence` 的新 kind、`stage.json` 的 `code`、寫了 `require_code` 的 `submit.yaml`、備份清單的新 role）會 FAIL。升完在每個 checkout 跑一次 `mlverify provenance rebuild`（run entity 多了 `code_grade`，`sync` 會拒絕）。
+- **訓練 venv 的 mlverify 要跟核心同一個 MINOR**（0.18.0 起）：`train run --venv` 的探針看到 venv 裡的 mlverify `MAJOR.MINOR` 跟 wrapper 不同，或裝的還是改名前的 0.x 版（不論版本號），→ FAIL `mlverify_mismatch:`（`child_mlverify=`），一個檔都不寫（舊的 `Session` 讀不動新的 `train.yaml`，會到第一次登記 checkpoint 才當掉）。**升級順序**：讀同一個 data root 的每個 checkout 與每個訓練 venv（editable 的 mlverify）先升到 0.18，再跑第一個 0.18 的 `train run`；0.17 以前的 mlverify 讀到新紀錄（`evidence` 的新 kind、`stage.json` 的 `code`、寫了 `require_code` 的 `submit.yaml`、備份清單的新 role）會 FAIL。升完在每個 checkout 跑一次 `mlverify provenance rebuild`（run entity 多了 `code_grade`，`sync` 會拒絕）。
 - **editable 的 mlverify 是程式碼 root**：`train run` 把整個 checkout（追蹤的檔，含 `docs/benchmarks` 底下約 120 MB 的 JSON）當一個 root 雜湊，每個 attempt 開跑與結束比對各一次，快照 id 隨文件改動而變。釘在 tag 的 detached worktree 不會動，所以 id 穩定、同內容只存一份；在會改動的 main checkout 上 editable 就會一直產生新快照。Windows 上 data root 路徑太長，這個 root 會因為 `MAX_PATH` 預檢（`LongPathsEnabled=1` 也一樣）變成 `unwritable`、run 降到 `declared`（`code_snapshot=partial`）：用短的 data root。
 - **provenance 索引跟著 checkout 走**（0.13.0 起）：每個 worktree 有自己的 SQLite 索引 `<data_root>/indexes/provenance-<configs root id>.sqlite3`，在那個 worktree 跑過一次 `mlverify provenance rebuild` 才有；搬移或改名 worktree 之後也要 rebuild 一次。用 PostgreSQL 時一個 worktree 一個 service／database：兩個 worktree 共用一個 database 會 `root_mismatch:`，`rebuild` 則取代別人的 generation 並 WARN `replaced_root=`。
 

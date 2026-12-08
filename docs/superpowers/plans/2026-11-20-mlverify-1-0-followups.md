@@ -858,3 +858,121 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 - **FAIL 之後 `next` 顯示 `admission ok`：已修**（W2 的 `next` 修正；0.80 的 FAIL 版本現在是 `gate 4 admission not_yet`）。
 
 - **這台機器上裝的 plugin 是舊的**：`vcp@vision-contest-pipeline` 0.9.1（查核時看到的）。這個分支合併之後要 `claude plugin uninstall vcp@vision-contest-pipeline`、`claude plugin marketplace remove vision-contest-pipeline`，再照 README 裝 `mlverify@mlverify`。這是使用者自己的環境，沒有替你做。
+
+## W9 `1.0.0rc1` 與 `1.0.0` 的發版
+
+計畫：`docs/superpowers/plans/2026-11-27-mlverify-1-0-w9-release.md`。分支 `chore/release-1.0.0rc1`，疊在 `docs/agent-first-readme`（W7）上。本地只做到「發版 commit 準備好」；push、打 tag、上傳都在 12/7 之後，每一步要使用者同意。
+
+### 做了什麼（2026-11-27）
+
+- `chore(release): v1.0.0rc1`：`__version__`、`plugin.json` 的 `version`、`test_package.py` 的 `EXPECTED_CANDIDATE_VERSION` 都是 `1.0.0rc1`。
+- `CHANGELOG.md`：表頭的「版本規則」改成 1.x 的規則（承諾的契約、MAJOR、MINOR、PATCH、候選版，0.x 的規則留一條說明）；新增 `## [1.0.0rc1] - 未發版` 條目：承諾的契約、從 0.18 升上來的十步、Added / Changed（W1 到 W7 的契約變更，W2「給 W9 的變更清單」全部收進去）、讀舊紀錄、留到 1.0 之後與還開著的捷徑。
+- 同一套規則寫進 `CLAUDE.md` / `AGENTS.md` 的「版本」一節與 release skill；`HANDOVER.md` 的版本表與現況、`CODEX_PROMPT.md` 的 1.0 一條；兩份 README 改指「1.0.0rc1 條目」。
+
+### 驗證
+
+都在 Windows 上：
+
+- 四個版本的全套測試（`72d89b7`，兩個版本同時跑）：3.11、3.12、3.13、3.14 各 4333 passed、114 skipped、0 failed。查核之後的修正只改文件。
+- `uv build` 出 `mlverify-1.0.0rc1-py3-none-any.whl` 與 `mlverify-1.0.0rc1.tar.gz`；`scripts/check_dist.py --smoke 3.11 --smoke 3.12` 與 `twine check --strict` 通過；`claude plugin validate` 對 repo 根與 `.claude` 都通過（plugin 版本 `1.0.0rc1`）。
+- `mlverify version` 印 `1.0.0rc1+g<commit>`；`test_package.py`、`test_skills_plugin.py` 確認 `__version__`、安裝 metadata、CHANGELOG 最新條目、plugin 版本一致。
+- 改名腳本的 `--check` exit 0（新條目在 CHANGELOG 第一個 `## [` 之後，是歷史）；`CLAUDE.md` 與 `AGENTS.md` 相同、兩個 skills 目錄相同。
+
+### 查核
+
+一個獨立代理（Opus）對照程式碼與真的 CLI 查 CHANGELOG 的表頭與條目，並用 v0.18.0 的程式寫出一個資料根目錄、再用 1.0.0rc1 讀。9 項不對或漏了，全部採納：
+
+1. **升級少一步**：照 0.18 的提示換檔、重量、重判得到的 PASS，下一次 `eval judge` 會記 INVALID `prediction_replaced`（實測）。補成升級第 8 步。
+2. **plugin 的步驟裝不起來**：移除舊 marketplace 之後沒有 marketplace 提供 `mlverify@mlverify`。補上 `marketplace add`。
+3. **命令名寫錯**：版本鍵的改名在 `artifact show` 的 VERDICT 與 `artifact create/show/lineage --json` 的 manifest，不是 `artifact status --json`。
+4. **`dist-vcp` 的互換說過頭**：只在消耗授權時成立，`authorize --free` / `--set` 不互換（W4 的後記早就要求寫進升級說明）。補成升級第 9 步。
+5. **`history.jsonl` 那一句擺錯**：0.18 只寫不讀，1.0 的 `eval judge` 才開始嚴格讀它，所以是新的拒絕，不是行為改變。移過去並寫全。
+6. **漏列的契約變更**：`next` 的 `reason=` 字（`ambiguous_test:`、`ambiguous_plan:`、`unknown_metric:`）與欄位（`unreadable_runs=`、`unreadable_profiles=`）；`code verify --dir` 兩個匯出目錄都在時 `invalid:`；開封存子集台帳的 `caller` 改成新名字；嚴格快照路徑的寫入拒絕改成 ABORT `code_unavailable:`（`cause=unwritable`，查核者讀程式得出，我對過 `snapshot.py` 與 W2 的 `4eda8ac`）；新字 `renamed:` 沒列。都補上。
+7. **`already_measured:` 的 `run=` 說太寬**：只有「同一份預測在別的 run id」那一種帶。改窄。
+8. **版本規則在不同文件不一致**：`CLAUDE.md` / `AGENTS.md` 與 release skill 的 MAJOR 少了「產物的佈局與 manifest、紀錄與台帳的形狀」；`CODEX_PROMPT.md` 仍說契約項與條目「未做」；`HANDOVER.md` 指向的 W9 一節當時還沒寫（本節就是）。都改了。
+9. **「留到 1.0 之後」不完整**：漏了附錄 A.3 第 17 項（VCP-015、032、033，2.0，spec 要求寫明「現況即契約」）；「附錄 A.3」沒說是哪份文件；`--resolve-views` 是 1.x 的 MINOR，只有「改預設」是 2.0。都改了。
+
+查核者確認屬實的：v0.18.0 寫出的資料根目錄（quickstart、融合、程式碼匯出、圖、備份 push / verify）用 1.0.0rc1 讀，`eval status/report`、`train status --verify`（與 0.18 相同）、`code verify --id/--dir`（`.vcp-code`）、`artifact status/show/verify`、`next`、`backup status/verify`、`data validate`、`gc scan` 都讀得動；新的備份清單兩種命令紀錄都收、圖的覆寫認舊字樣；0.18 建的 SQLite 索引在 1.0.0rc1 的 `status`、`verify-index`、`sync` 都過；訓練 venv 的規則、環境變數、usage VERDICT、`SealedSubsetError` 是 FAIL、`already_judged:`、σ_p 可以換 seed 重估（還開著）、`local_only=` 等還沒做——都照條目說的。沒查的：真的 PostgreSQL、Linux / macOS、PyPI 安裝、真的跑 plugin 命令、需要測試資料集的捷徑。
+
+**查核者的越界**：它在設好防護之前跑了一次 0.18 的 `vcp version`（沒給 `--data-root`），可能在 `C:/vcp-data/logs/vcp-2026-11-27.jsonl` 附加了一行命令紀錄（它要確認時讀取被擋）。命令紀錄是只增的檔，這一行不影響任何結論；我沒有去動那個檔，留給使用者決定。
+
+### 執行期的裁決
+
+計畫的 5 條照做。另外：
+
+6. **交接文件只改版本那幾行**：`HANDOVER.md` 與 `CODEX_PROMPT.md` 其餘內容仍是 0.18 時的現況（程式碼地圖、待辦），全面改寫是 1.0.0 之後的文件工作。
+7. **條目裡「訊息措辭與人看的輸出不在承諾內」**：0.x 的 PATCH 規則本來就把訊息措辭當成可以改的，這裡寫明。Python API（`Session`、`MaterializedReader`、`ArtifactWriter`、各登記表的 `register_*`）在不在承諾內，spec 沒說，條目也沒寫：問了使用者，2026-11-27 決定算進來（見下一節）。
+
+### Python API 算進承諾（2026-11-27，使用者決定）
+
+- 清單：`docs/reference/python-api.md`，每個承諾的名稱連同參數（名稱、種類、是否必填、預設值）、欄位與 Protocol 成員。`tests/unit/test_public_api.py` 從程式碼產生同一份清單、跟文件比對；公開 API 一變就失敗，訊息說先判 MAJOR 或 MINOR、再 `--write` 重寫。故意把 `Session.note` 的參數改名、把容器預設值換掉、把 dataclass 改成 `kw_only`，測試都抓得到（試過）。3.11 到 3.14 產生的清單相同（不記型別標註，標註的字串在各版本長得不一樣）。
+- CHANGELOG 表頭的「版本規則」、條目的「1.0 承諾的契約」與 Added、`CLAUDE.md` / `AGENTS.md`、release skill、兩份 README 都寫進去。
+- 查核（Opus，唯讀、在 scratch 裡動手證明）找到 7 類問題，都改了：原本承諾十二個登記表，但只有六個到得了（`--plugin` 只出現在 `data diff`、`eval`、`fuse`、`submit stage` / `verify`、`next`）；Protocol 上的類別預設值到不了插件（`register_metric` 沒有 `higher_is_better` 就拒絕），清單卻寫成有預設值；`SigmaContext` 的欄位型別與命令參考的 `ArtifactWriter` 範例用的 `DatasetPaths` 沒列；容器預設值寫成 `...`、dataclass 變成只能用關鍵字給時測試看不出來；有條件的參數與回呼的呼叫方式沒寫；規則漏了「新增必填參數」與「Protocol 方法多一個框架會傳的參數」，「改呼叫的效果」跟 MINOR 的新增欄位互相矛盾。contracts.md 的任務契約漏了必填的 `pred_payload`，一併補上。複審（同一個查核者）：五項改對；「`eval` 都收 `--plugin`」誇大（`status`、`report` 不收）、`CLAUDE.md` / `AGENTS.md` 與 release skill 的 MAJOR / MINOR 漏了「新增必填欄位」「Protocol 方法多一個框架會傳的參數」與「使用者呼叫的」這個限定，都改了；分類函式只對改過的樣本呼叫、回傳空的 iterable 也交給內建判斷，寫進頁面。
+
+裁決：
+
+8. **承諾的範圍**：訓練腳本用的（`Session`、`MaterializedReader`、`Record` 與它們傳回的型別）、產物用的（`ArtifactWriter`、`reuse`、`ArtifactSpec` 等、`snapshot_inputs`、`authorization_input`、`DatasetPaths`）、`--plugin` 到得了的六個登記表（轉換器、指標、σ_p 方法、融合器、writer、impact policy）的 `register_*`、`get_*`、Protocol 與它們收發的型別（`Dataset`、樣本與 card、`SplitPlan`、`SigmaSpec`、預測）、`mlverify.core.errors`、`mlverify.core.time`、`__version__`。`projects/` 用到的 `mlverify.cli_common`、`load_plan`、`export_subset` 這類算內部：那是 repo 自己的比賽程式碼，跟著 repo 改。
+9. **不列的**：任務、匯入器、匯出器、解碼器、稽核檢查、平台的登記表（用到它們的命令不收 `--plugin`，插件到不了；要開放就在之後的 MINOR 給那些命令加 `--plugin`、把 Protocol 列進清單）；切分策略（沒有登記函式）；`register_generated`（生成程式碼的登記表；命令參考與 train-submit-backup skill 提到它，但它不是十二軸之一，留到 rc 期間決定）；各登記表的 dict 本身；型別標註；docstring。
+10. **透過類別方法取得的物件**（`Session.current()`、`DatasetAccess.open()`、`ArtifactWriter.create()`）：`__init__` 標成 internal、不承諾參數。一般類別在實例上設的屬性（`reader.ids`、`dataset.card`…）看不到，測試用一張表列出承諾的那幾個，並檢查類別的原始碼真的有設。
+11. **改預設值算 MAJOR**：預設值改了，同樣的呼叫做的事就不同。容器與常數的預設值照實寫進清單（`frozenset` 依字面排序，免得隨 hash 順序變），其他物件寫成 `...`，那種改了測試看不出來、要人判。
+12. **Protocol 的屬性一律必填**：插件不繼承 Protocol，類別上的值到不了它；清單上的 Protocol 屬性不寫預設值。所以 Protocol 多任何一個成員都是 MAJOR，「Protocol 的選用成員」這個 MINOR 類別拿掉了。
+13. **清單看不出來的寫在頁面上**：σ_p 估計函式與 impact 分類函式被怎麼呼叫、`MaterializedReader` 的 `plan_id` 與 `subset` 要一起給、`subsets` 與 `roles` 恰好給一個。改它們算 MAJOR，測試抓不到。
+
+### 12/7 之後的發版步驟
+
+每一個對外動作（push、開 PR、改 repo 設定、打 tag、上傳、建 Release、貼文）都要使用者當下明確同意，或由使用者自己做。
+
+1. **依序 push 與開 PR**（一條分支一個 PR）：`docs/mlverify-1-0-plan` → `feat/python-floor`（W1）→ `feat/next-command`（W3）→ `feat/legacy-name-reading`（W4）→ `build/pypi-release`（W5）→ `fix/pre-1.0-contract`（W2）。每個 PR 等 CI 綠再合併。W1 改了 CI job 的名稱（`Tests (<os>, py<版本>)`，七個），W5 多了 `Package (<os>)`：第一個 PR 跑起來之前，`main` 的必要檢查要在 repo 設定裡換成新名稱，否則 PR 會一直等不到舊名稱的檢查（repo 設定，使用者做或同意）。
+2. **W6**：照 W6 一節「12/7 之後怎麼重跑」，把「腳本的輸出」commit 拿掉、其餘 rebase 到最新的 main、重跑腳本、commit、PR。
+3. **W7**：rebase 到新的 W6 上（見 W7 一節），PR。
+4. **PyPI 與 GitHub 的一次性設定**（使用者自己做，在第一個 `v*` tag 之前）：PyPI 的 pending publisher（project `mlverify`、owner `eric20041027`、屆時的 repo 名、workflow `publish.yml`、environment `pypi`）；GitHub 的 `pypi` environment（必要的核准者、只允許 `v*` tag）。
+5. **W9 的發版 commit**：rebase 到 main；CHANGELOG 條目標題填上發版日（`## [1.0.0rc1] - YYYY-MM-DD`）；README 的測試數 badge 換成 CI 上的數字；PR、合併。
+6. **打 tag 與上傳**：在合併 commit 上 `git tag -a v1.0.0rc1 -m "mlverify 1.0.0rc1"`、`git push origin v1.0.0rc1`。`Publish` 建置並檢查之後，在 `pypi` environment 核准（使用者），才上傳。
+7. **上傳之後**：在乾淨環境照 README 的三行指令跑一次（`pip install mlverify` 在只有 rc 時會裝到 rc）；看一次 PyPI 頁面上的 SVG 有沒有顯示（W5 待辦）；`gh release create v1.0.0rc1 --verify-tag --prerelease --title "mlverify 1.0.0rc1" --notes-file <條目>`。
+8. **GitHub 頁面**（使用者）：上傳新的 `.github/social-preview.png`，About 與 topics 照新定位。W10 的外掛清單投稿在 rc1 上傳之後。
+9. **這台機器**（使用者自己的環境）：`C:/vcp-data` 要搬成 `C:/mlverify-data` 或設 `MLVERIFY_DATA_ROOT`（其他 RSNA worktree 仍用舊版，共用同一個目錄時用環境變數）；訓練 venv 重裝 `mlverify`；Claude Code plugin 換成 `mlverify@mlverify`（W7 一節）。
+10. **repo 要不要改名**：使用者決定；改了之後要手改的清單在 W7 一節。
+11. **`1.0.0`**（rc 期間結束、2027-01-10 前）：`__version__`、`plugin.json`、`EXPECTED_CANDIDATE_VERSION` 改成 `1.0.0`；CHANGELOG 加 `## [1.0.0]` 條目（指向 rc1 的條目，加 rc 期間的修正）；README 的 `pip install "mlverify==…"`、quickstart 下載網址的 tag、「Status and roadmap」、「1.0.0rc1 條目」的說法；HANDOVER 的現況；同樣的 tag 與上傳步驟，GitHub Release 不加 `--prerelease`。發版當天的 Hacker News / Reddit 貼文屬於 W10。
+
+### 開放待辦
+
+- 公開 Python API 的清單在 rc 期間若要增減（例如 notebook 用的 API、`register_generated`），在 1.0.0 之前決定；1.0.0 之後拿掉清單上的名稱就是 MAJOR。
+- CHANGELOG 條目的日期要在發版 commit 填（裁決 1）。
+- 建置相依沒有釘版本（裁決 4，W5 的待辦）。
+- 測試數 badge 現在是 Windows 3.12 的 4333；發版 commit 換成 CI 的數字。
+- `HANDOVER.md` 與 `CODEX_PROMPT.md` 只改了版本那幾行（裁決 6）。
+- 從前面的工作流帶過來、1.0 之前要決定的：`--plugin` 無法從目前資料夾匯入（W7）；訓練腳本讀舊的 `VCP_SEED` 拿到空值（W6 開放待辦第 1 項，現在寫在升級說明裡）。
+
+## W10 曝光的文案
+
+spec 第 5 節：草稿不進 repo。草稿放在開發機桌面的 `mlverify-launch/` 資料夾，共六份：總覽與檢查表、外掛清單、Kaggle 長文、Show HN 大綱、Reddit 兩篇、回留言用的事實。這一節只記會影響發版步驟的事。
+
+### 做了什麼（2026-11-28）
+
+- 各平台的規則從平台自己的頁面讀（2026-11-28），Reddit 與 Kaggle 讀不到原文，只有第三方資料。
+- 一個 Opus 查核者對著 README、`cli.md`、程式碼與兩份賽後報告查過全部草稿：7 個錯誤、12 個誇大、14 個寫作痕跡、21 個註記，都改了。
+
+### 改變計畫的規則
+
+1. **HN 不收生成的文字。** `newsguidelines.html`："Please don't put generated text in HN posts." 留言也是："Don't post generated text or AI-edited text." 所以 Show HN 只給大綱與查過的數字，內文與回覆由使用者自己寫。
+2. **Show HN 只貼一次，在 1.0。** `showhn.html` 說版本更新不算 Show HN，rc1 貼了，1.0 就不算新的。
+3. **awesome-claude-code 的投稿要由人做**，只能用網頁上的 issue 表單，不能用 `gh` CLI 或 PR。資格是 repo 滿 14 天且持續開發，或 100 顆星；這個 repo 符合。
+4. **Anthropic 官方目錄**要付費方案，從 claude.ai/directory/manage 送出，不收 PR；README 至少 40 個英文單字，並說明 plugin 執行、送出、抓取的所有東西；Plugin path 填 `.claude`。
+
+### 裁決
+
+1. 外掛清單的順序：Anthropic 目錄（rc1 當天就送，因為要人工審查）→ claudemarketplaces.com → awesome-claude-code；VoltAgent/awesome-agent-skills 等 2027-02 以後（它不收剛做好的 skill）；ccplugins/awesome-claude-code-plugins 與 travisvn/awesome-claude-skills 已經停更，跳過。
+2. Reddit 主推 r/ClaudeAI，加 r/MachineLearning（`[P]`）或 r/Python（Showcase）擇一放到隔天；同一段文字不重貼到別的版。
+3. 2027-01-10 是星期日。建議 1.0.0 排在 1/5 或 1/6，當天貼 Show HN（「平日比較好」是坊間經驗，HN 沒寫）。
+
+### W10 找到、已改進 repo 的（2026-11-28，同一天）
+
+- 兩份 README 第 154 行原本寫「the largest drop among the top 16 teams」，與事實不符：我們是 public 第 18、private 第 20。賽後報告指的是「最後一次 public 快照與最終榜能對上的 16 個前段隊伍」，現在照這個意思寫。同一句的「final ensemble」改成「final recipe」，因為 rescorer 是融合後的後處理，不是成員；中文版的「最終融合」也改成「最終配方」。
+- `.claude-plugin/marketplace.json` 的 description 拿掉 "leakage-proof"（違反「只擋看得到的捷徑」的用語規則，外掛索引網站會直接讀它），改成「when it runs an image-recognition contest with MLverify」。
+- 新增 `.claude/README.md`，寫明 plugin 只有 skill 與 manifest，沒有 hook、MCP、命令或 agent；skill 會叫 agent 執行 `mlverify`、`kaggle`、`uv` / `pip`、`git`、`gh`（後兩個只在發版 skill）；`mlverify` 只在 `submit upload` / `sync`（Kaggle CLI）、`backup push` / `verify --dest` / `pull`、`train upload`、`train run --upload`（rclone）與 `provenance --backend postgresql` 時送出或抓取資料，不讀它們的憑證。它不在 sdist 裡（sdist 只放 `src`、`README.md`、`LICENSE`、`CHANGELOG.md`），也不在 skill 的 Codex 鏡射比對範圍內。
+
+### 開放待辦
+
+- `mlverify` 在 PyPI 上還沒有人註冊（2026-11-28 是 404），pending publisher 不保留名字。任何貼文之前 rc1 必須已經上傳。
+- Anthropic 目錄 Validate 時，看它讀的是 `.claude/README.md` 還是 repo 根的 README，以及 plugin 資料夾裡是否也要一份 LICENSE（`plugin.json` 寫了 `"license": "MIT"`，LICENSE 檔只在 repo 根）。
+- 兩份 README 的測試徽章（目前 4333）在發版時改成那次 CI 實際通過的數字。

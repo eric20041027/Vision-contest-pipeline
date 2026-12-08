@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "mlverify",
-  "description": "The MLverify skills as a Claude Code plugin: the rules a coding agent follows in a leakage-proof image-recognition contest, for use in any project.",
+  "description": "The MLverify skills as a Claude Code plugin: the rules a coding agent follows when it runs an image-recognition contest with MLverify, for use in any project.",
   "owner": {
     "name": "eric20041027",
     "url": "https://github.com/eric20041027"

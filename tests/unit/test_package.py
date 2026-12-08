@@ -8,7 +8,7 @@ from mlverify.core.build import RELEASE_PATTERN, RELEASE_VERSION
 
 ROOT = Path(__file__).resolve().parents[2]
 CHANGELOG_HEAD = re.compile(rf"^## \[({RELEASE_PATTERN})\]", re.M)
-EXPECTED_CANDIDATE_VERSION = "0.18.0"
+EXPECTED_CANDIDATE_VERSION = "1.0.0rc1"
 
 
 def test_version_is_semver_and_single_sourced() -> None:

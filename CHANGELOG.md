@@ -1,23 +1,229 @@
 # Changelog
 
-mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本依 [SemVer](https://semver.org/lang/zh-TW/) 排序、依 PEP 440 書寫（SemVer 的 `1.0.0-rc.1` 寫成 `1.0.0rc1`），停在 `0.x` 直到稽核的 Wave 1 全部落地（見「版本規則」）。
+mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本依 [SemVer](https://semver.org/lang/zh-TW/) 排序、依 PEP 440 書寫（SemVer 的 `1.0.0-rc.1` 寫成 `1.0.0rc1`）。1.0 起，「版本規則」寫的契約是對外的承諾。
 
 ## 版本規則
 
-- **MINOR（`0.N.0`）**：任何會改變**寫進產物或台帳的內容**（run.yaml、train.yaml、fuse.json、stage.json、各 `*.jsonl` 台帳、backup manifest 的欄位或語意），或改變 **CLI 契約**（命令與選項、VERDICT 欄位、exit code、`reason=` 字彙、登記表項目）的變更。讀舊產物的人靠這個數字判斷「欄位的意思有沒有變」。
-- **PATCH（`0.N.P`）**：不改寫入位元組、不改契約的修正——bug、訊息措辭、效能、測試、文件、內部重構。
-- **`1.0.0`**：留給 2026-09-11 稽核的 Wave 1（1a、1b、1c）全部落地之後，包括 1c（程式碼快照與產物授權，VCP-004／006）——屆時產物契約才是可以對外承諾的契約。稽核 §11 的 Wave 1 清單裡，第 4 項（單一大陣列的選取列存取器）與第 5 項（合成插件端到端、比賽原型遷移）排在 1.0 之後。
+- **1.0 承諾的契約**：既有欄位的意思、既有的 VERDICT 欄位、既有的 `reason=` 字、exit code 的類別（0 = OK 或 WARN、1 = FAIL、2 = ABORT）、產物的佈局與 manifest、紀錄與台帳的形狀，以及 `docs/reference/python-api.md` 列出的公開 Python API（訓練腳本的 `Session` 與存取器、`ArtifactWriter`、`--plugin` 用的六個 `register_*` 與 Protocol：名稱、參數、欄位）。訊息措辭（`reason=` 字後面的說明）與人看的輸出不在承諾內；清單以外的 Python 模組與名稱都算內部。
+- **MAJOR（`X.0.0`）**：改掉承諾裡的任何一項，或移除命令、選項、欄位。對 Python API，是移除或改名清單上的名稱、參數、欄位，新增必填的參數或欄位，選用的變成必填，改預設值，或 Protocol 多一個成員、Protocol 方法多一個框架會傳的參數（全文在 `docs/reference/python-api.md`）。
+- **MINOR（`1.N.0`）**：新增欄位、事件、命令、選項、`reason=` 字、登記表項目、公開的 Python 名稱、使用者呼叫的函式多一個有預設值的參數、選用欄位，或新增擋捷徑的拒絕（1.x 接受的輸入之後可能拒絕，但一律用新的 `reason=` 字，不借用、不改既有字的意思）。讀舊產物的人靠這個數字判斷「有沒有新東西」；舊版讀到新版寫的紀錄仍然可能 FAIL。
+- **PATCH（`1.N.P`）**：不改寫入位元組、不改契約的修正——bug、訊息措辭、效能、測試、文件、內部重構。
+- **候選版（`X.Y.ZrcN`）**：正式版之前先發；rc 期間的修正發下一個 rc，正式版與最後一個 rc 的程式相同，只改版本號與條目。
+- **1.0 之前（`0.N.P`）**：MINOR 就是契約改變（寫進產物或台帳的內容或語意、命令與選項、VERDICT 欄位、exit code、`reason=` 字彙、登記表項目），PATCH 是其餘修正；1.0.0 留到 2026-09-11 稽核的 Wave 1（1a、1b、1c）全部落地之後，1c 隨 0.18.0 發出。
 - **產物記的 `mlverify_version` 是 build string**。`<version>` 是 `X.Y.Z` 或 `X.Y.ZrcN`（`N` 從 1 起、不帶前導零；不收 `a`、`b`、`dev`、`post`）。版本依 `1.0.0rc1 < 1.0.0rc2 < 1.0.0` 排序，由 `mlverify.core.build.release_key` 比較。已發版的 wheel 或 git 未追蹤的副本只寫 `<version>`，從 checkout 執行寫 `<version>+g<40 位小寫 hex commit>`。若該 checkout 的 repo 有未提交變更，再加 `.dirty`（刻意過度回報，因為 commit 已不能完整描述跑過的程式碼）。`mlverify version` 印同一字串，`mlverify.core.build.parse_build_string` 解析它。
 - **2026-10 的歷史改寫**：GitHub 上的歷史在 0.12.0 之後改寫過一次，拿掉了 307 個 `Co-Authored-By` trailer；481 個 commit 的檔案樹、作者與時間都沒變，但 hash 全部改了。改寫前寫下的 build string（`<version>+g<舊 hash>`），以及本檔與其他文件引用的舊 hash，用 `docs/reference/commit-map-2026-10.tsv`（舊 hash、新 hash、日期、標題）對到新 hash；表只含 main 的歷史，從沒進 main 的分支 commit 不在裡面。`mlverify version` 與產物格式都不變。
 - **發版步驟**（一個 commit 一個 tag）：
   1. 改 `src/mlverify/__init__.py` 的 `__version__`——它是唯一來源，`pyproject.toml` 以 `[tool.hatch.version]` 動態讀它，`uv.lock` 不記版本字面值。同一個 commit 把 Claude Code plugin 的 `.claude/.claude-plugin/plugin.json` 的 `version` 改成同一個號碼（`tests/unit/test_skills_plugin.py` 會擋住不一致），別的專案才會收到新版 skill。
   2. 在本檔最上方加一條 `## [x.y.z] - YYYY-MM-DD`，列 Added / Changed / Fixed / Removed 與影響的層。
   3. `uv sync --reinstall-package mlverify`（editable 安裝的 metadata 不會因 `__init__.py` 改動自動重建），再 `uv run pytest --cov=mlverify`（`tests/unit/test_package.py` 會擋住 `__version__`、安裝 metadata 與本檔最新條目三者不一致）與 `uv run ruff check . && uv run ruff format --check .`。
-  4. commit（`chore(release): vx.y.z`）、開 PR、CI 綠了合併（`main` 有 branch protection 而且是 strict，不能直接推）、在**合併 commit** 上 `git tag -a vx.y.z <合併 commit> -m "mlverify x.y.z"`、`git push origin vx.y.z`，再以本檔該版的段落建 GitHub Release：`gh release create vx.y.z --verify-tag --title "mlverify x.y.z" --notes-file <該版段落>`（repo 首頁的 Releases 欄才會跟上；0.15.1 以前的 tag 在 2026-10-24 一次補齊）。推 `v*` tag 會觸發 `Publish`，建置並檢查 wheel 與 sdist。改名前，`Publish` 會依設計在發行名檢查時失敗，什麼都不會上傳。改名後，檢查通過才會在 GitHub 的 `pypi` environment 等人核准，核准後才上傳到 PyPI。
+  4. commit（`chore(release): vx.y.z`）、開 PR、CI 綠了合併（`main` 有 branch protection 而且是 strict，不能直接推）、在**合併 commit** 上 `git tag -a vx.y.z <合併 commit> -m "mlverify x.y.z"`、`git push origin vx.y.z`，再以本檔該版的段落建 GitHub Release：`gh release create vx.y.z --verify-tag --title "mlverify x.y.z" --notes-file <該版段落>`（repo 首頁的 Releases 欄才會跟上；0.15.1 以前的 tag 在 2026-10-24 一次補齊）。推 `v*` tag 會觸發 `Publish`，建置並檢查 wheel 與 sdist。發行名與 tag 的檢查通過後，`Publish` 在 GitHub 的 `pypi` environment 等人核准，核准後才上傳到 PyPI。
 - **PyPI 的一次性設定（改名後推第一個 `v*` tag 前，使用者自己做）**
 
   在 PyPI 建 pending publisher，project 填 `mlverify`，owner、repo 填屆時的 GitHub 擁有者與 repo 名，workflow 填 `publish.yml`，environment 填 `pypi`。在 GitHub 先建 `pypi` environment、設必要的核准者，並把部署限制在符合 `v*` 的 tag。若等到 job 第一次引用它，GitHub 會直接建立一個沒有保護規則的 environment。
 - 產物不可改寫（專案鐵則）：舊版本寫下的版本欄位（1.0 之前是 `vcp_version`）永遠留著，本檔是它們的解析路徑。
+
+## [1.0.0rc1] - 未發版
+
+1.0.0 的候選版。專案改名為 MLverify：指令、import、PyPI 發行名、環境變數、Claude Code plugin 與十個 skill
+一律是 `mlverify`。另外收掉 1.0 凍結前的契約項，加上 `mlverify next`、Python 3.11 支援與 PyPI 發行。設計見
+`docs/superpowers/specs/2026-11-20-mlverify-1-0-design.md`，每個工作流的裁決與開放待辦見
+`docs/superpowers/plans/2026-11-20-mlverify-1-0-followups.md`。從這一版到 1.0.0 之間只修 rc 期間回報的問題；
+修正發 `1.0.0rc2`，1.0.0 與最後一個 rc 的程式相同。
+
+### 1.0 承諾的契約
+
+從 1.0.0 起（本候選版就是要讓人試這份承諾）：
+
+- **不變**：既有欄位的意思、既有的 VERDICT 欄位、既有的 `reason=` 字、exit code 的類別（0 = OK 或 WARN、
+  1 = FAIL、2 = ABORT）、產物的佈局與 manifest、紀錄與台帳的形狀。要改其中任何一項就是 MAJOR。
+- **MINOR 可以新增**：欄位、事件、命令、選項、`reason=` 字、登記表項目。MINOR 也可以新增擋捷徑的拒絕：
+  1.x 接受的輸入，之後的 1.x 可能拒絕，但一律用新的 `reason=` 字，不借用、不改既有字的意思。
+- **公開的 Python API**：`docs/reference/python-api.md` 列出的名稱、參數、欄位與 Protocol 成員——訓練腳本用的
+  `Session`、`MaterializedReader`、`Record`，產物用的 `ArtifactWriter`、`reuse` 與 `DatasetPaths`，`--plugin` 到得了
+  的六個登記表（轉換器、指標、σ_p 方法、融合器、writer、impact policy）的 `register_*`、Protocol 與收發的型別，
+  `mlverify.core.errors` 的例外與 `mlverify.core.time`。移除或改名、新增必填的參數或欄位、選用的變成必填、改預設值、
+  Protocol 多一個成員或 Protocol 方法多一個框架會傳的參數是 MAJOR；新增名稱、使用者呼叫的函式多一個有預設值的
+  參數、選用欄位是 MINOR。任務、匯入器、匯出器、解碼器、稽核檢查、平台的登記表在 1.x 只給內建項目用（用到它們的
+  命令不收 `--plugin`），不在承諾內；清單以外的模組與名稱也都算內部，包括 `projects/` 裡用到的
+  `mlverify.cli_common`、`load_plan`、`export_subset`。
+- 舊版讀到新版寫的紀錄，仍然可能 FAIL（跟 0.x 一樣）。
+- 訊息措辭（`reason=` 字後面的說明）、人看的輸出、型別標註的寫法與 docstring 不在承諾內。
+
+### 從 0.18 升上來
+
+改名不搬動任何紀錄：0.18 以前寫下的紀錄照原樣讀（見「讀舊紀錄」）。要自己做的：
+
+1. **指令與套件**：`vcp` → `mlverify`、`import vcp` → `import mlverify`、`python -m mlverify`；訓練腳本裡的
+   `from vcp.train import …` 要改。
+2. **資料根目錄**：預設從 `C:/vcp-data`、`~/vcp-data` 變成 `C:/mlverify-data`、`~/mlverify-data`。只剩舊目錄時
+   命令 FAIL `renamed:`；三條路：搬目錄、設 `MLVERIFY_DATA_ROOT`、給 `--data-root`。目錄裡的舊紀錄不用改。
+3. **環境變數**：`VCP_DATA_ROOT`、`VCP_CONFIGS_ROOT`、`VCP_RUN_ID`、`VCP_ATTEMPT`、`VCP_CODE_TRACE` 改成
+   `MLVERIFY_*`；只設了舊名字時，會讀到它的命令 FAIL `renamed:`（有 `--data-root` / `--configs-root` 時不讀）。
+   `train run` 只把 `MLVERIFY_*` 交給訓練命令（`MLVERIFY_RUN_ID`、`MLVERIFY_DATA_ROOT`、`MLVERIFY_CONFIGS_ROOT`、
+   `MLVERIFY_ATTEMPT`、`MLVERIFY_SEED`），訓練腳本自己讀 `VCP_SEED` 或其他 `VCP_*` 的要改讀新名字：沒有命令
+   能替你檢查，讀舊名字只會拿到空值。
+4. **訓練 venv**：裡面的 editable 重裝成 `mlverify`。名字還是 `vcp` 的 0.x 版本，不論版本號一律 FAIL
+   `mlverify_mismatch:`（以前是只比 MINOR 的 `vcp_mismatch:`）；名字是 `vcp`、版本 1.0 以上的是 PyPI 上別人的
+   套件，忽略。
+5. **PostgreSQL 索引**：schema 從 `vcp_provenance` 變成 `mlverify_provenance`。舊 database 得到 `mismatch:`；換一個
+   乾淨的 database 再 `provenance rebuild`（索引是衍生資料，不遷移）。SQLite 索引不受影響。
+6. **Claude Code plugin**：移除 `vcp@vision-contest-pipeline`（`claude plugin uninstall`、
+   `claude plugin marketplace remove vision-contest-pipeline`），再加回新的 marketplace
+   （`claude plugin marketplace add eric20041027/Vision-contest-pipeline`，或本機 checkout 的路徑），然後
+   `claude plugin install mlverify@mlverify`；skill 從 `/vcp:vcp-…` 變成 `/mlverify:mlverify-…`。從本機 checkout 裝的 plugin 是一份複本，`git pull` 之後要
+   `claude plugin update mlverify@mlverify` 並重開。
+7. **打過舊比賽的程式碼**（例如 `projects/rsna-knee/`）仍然 import `vcp`，要再跑就用那場比賽釘住的 tag。
+8. **0.18 的判決**：照 0.18 的提示換檔、重量、重判得到的 PASS 讀起來仍是 PASS，但下一次 `eval judge` 會記
+   INVALID `prediction_replaced`，那個 run 從此算失敗的候選。要保住就把判決當時的檔放回去、不要重判。
+   有同位元組讀數的融合候選也一樣（見 Changed 的「新增的拒絕」）。
+9. **授權的 root 名稱**：消耗 0.18 的授權時，`dist-vcp` 與 `dist-mlverify` 視為同一個 root；但
+   `artifact authorize --free` / `--set` 不做這個互換，對 0.18 的 basis 要寫舊名字（`…dist-vcp`）。
+10. **這個 repo 的開發環境**：測試用的環境變數改成 `MLVERIFY_TEST_PG_*`、`MLVERIFY_REALDATA_ROOT`、
+   `MLVERIFY_REALDATA_CONFIGS`；只設舊名字時，PostgreSQL 與真實資料的測試會 skip。
+
+### Added
+
+- **`mlverify next --dataset D [--test T] [--plan P] [--plugin M]`**：唯讀，讀一場比賽的紀錄，回報七道關卡
+  （稽核、baseline、主張、判決與准入、stage 與上傳、決選、備份）各自的狀態，印出下一個合法的命令（`next:`）與
+  其餘待辦（`also:`，最多 5 行）。不改紀錄、不上鎖、不呼叫平台或 rclone、不開 provenance 索引，只寫命令紀錄。
+  VERDICT 帶 `dataset=`、`plan=`、`test=`、`gate=`（1 到 7 或 `done`）、`step=`、`pending=`、`held=`；找不到資料集
+  是 FAIL；找到多個測試資料集時要 `--test`。量過的預測檔在主張之後被換掉時，待辦是把檔放回去，不是重量或重判；
+  沒有安全命令的主張列在 `held:`（`held=N`、狀態 WARN、JSON 的 `held`）。第 4 關是 `ok` 表示有候選是
+  `submit stage` 現在會准入的。讀不動的 run 卡與提交設定記在 `unreadable_runs=`、`unreadable_profiles=`
+  （WARN）；新的 `reason=` 字 `ambiguous_test:`、`ambiguous_plan:`、`unknown_metric:`（FAIL）。
+- **PyPI 發行**：發行名 `mlverify`；`pip install mlverify`、`uv tool install mlverify`。版本可以是 `X.Y.ZrcN`
+  （`N` 從 1 起、不帶前導零），build string 收 `X.Y.ZrcN[+g<commit>[.dirty]]`，順序由
+  `mlverify.core.build.release_key` 比較（`1.0.0rc1 < 1.0.0rc2 < 1.0.0`）。`scripts/check_dist.py` 檢查 wheel 與
+  sdist 的內容與 PyPI 上的 README，並在乾淨環境裝起來跑 `--help` 與 `version`；CI 多 `package` job；
+  `.github/workflows/publish.yml` 在推 `v*` tag 時建置、在 GitHub 的 `pypi` environment 等人核准、以 trusted
+  publishing 上傳（repo 不放 token）。PyPI 上的 README 圖片與連結換成絕對網址。
+- **Python 3.11**：`requires-python = ">=3.11"`，不設上限；CI 測 ubuntu 的 3.11 到 3.14 與 windows 的 3.11、3.12、
+  3.14。
+- **命令列被拒絕時的 VERDICT**：選項或命令打錯、少了必要的選項、值的型別不對時，用法與錯誤照舊印到 stderr、
+  exit 照舊是 2，之後多一行 `VERDICT cmd=usage status=ABORT reason="usage: <錯誤訊息>"`（`--` 之前的參數有
+  `--json` 時到 stderr）。`--help` 與沒給子命令時的說明不印。console script 的 entry point 從 `cli:app` 變成
+  `cli:main`。
+- 新的 `reason=` 字與值：`renamed:`（只設了舊的環境變數，或只剩舊的預設資料根目錄）、`subsets:`（開存取器時 `subsets` 是空的）、`already_judged:`（同一批讀數換 `--seed`
+  或 `--resamples` 重判）、`failed_candidate:`（`submit stage --kind baseline` 的 run 是沒有任何 PASS 的候選）、
+  `unjudged_candidate:`（是量過主張的子集、卻從沒判過的候選）；判決的 INVALID 原因 `prediction_replaced`、
+  `measured_as_another_run`；`submit final` 的 `why=failed_candidate`、`why=unjudged_candidate`。
+- 新的 VERDICT 欄位：`eval ingest --replace`、`fuse build --replace`、`fuse ablate --replace` 換掉量過、而且有
+  主張點名的預測檔（位元組不同）時，狀態 WARN、帶 `prediction_replaced=<主張 id，逗號分隔>` 與每個
+  `<run>/<subset>` 一行說明；`--json` 的 result 多 `replaced_claims`。`fuse ablate` 在 build 之後才失敗時，失敗的
+  VERDICT 也帶這個欄位。`already_measured:`（同一份預測在別的 run id 底下量過的那一種）的 VERDICT 多
+  `run=<候選>`。
+- 警告行的鍵 `code_snapshot_reason=<label>:<reason>`（不是 VERDICT 欄位）。
+- `scripts/rename_to_mlverify.py`：把 repo 從舊名字改成新名字的腳本（可重跑、第二次沒有差異；`--check` 唯讀）。
+- `docs/reference/python-api.md`：公開 Python API 的清單（每個名稱的參數、欄位與 Protocol 成員）與它的版本規則；
+  `tests/unit/test_public_api.py` 比對程式碼與清單，公開 API 一變就失敗。
+
+### Changed
+
+改名（寫入端一律是新名字；讀取端新舊都認，見「讀舊紀錄」）：
+
+- 紀錄的版本欄位 `mlverify_version`；融合 run 的 `source.framework: mlverify.fuse`；程式碼匯出目錄
+  `.mlverify-code/`；命令紀錄 `logs/mlverify-<日期>.jsonl` 與每列的 `logger: mlverify`；Mermaid 圖第一行的字樣；
+  提交台帳 `source: mlverify`；root 標籤 `dist-mlverify` 與證據名 `code.dist-mlverify`。
+
+改名（沒有舊名字的讀取）：
+
+- `reason=` 的字 `vcp_mismatch:` → `mlverify_mismatch:`；VERDICT 欄位 `child_vcp=` → `child_mlverify=`；
+  `disk_evidence=vcp` → `disk_evidence=mlverify`；直接丟基底例外時的 `reason=VcpError: …` →
+  `reason=MLverifyError: …`；`artifact show` 的 VERDICT 欄位 `vcp_version=` → `mlverify_version=`，
+  `artifact create` / `show` / `lineage --json` 的 manifest 版本鍵一律是 `mlverify_version`（存的是
+  `vcp_version` 也一樣）；開封存子集台帳的 `caller` 寫成 `mlverify eval measure` 等新名字；console 與 stderr 的
+  前綴 `[vcp]` → `[mlverify]`；PostgreSQL 的 schema、版本標記與 writer lock key。
+- 不變：程式碼快照身分的前綴 `vcp-code/1`，所以同一份程式碼的快照 id 不變；票號 `VCP-nnn`。
+
+exit code：
+
+- 開封存子集沒給理由（`SealedSubsetError`）從 ABORT（exit 2）改成 FAIL（exit 1）；理由文字仍以
+  `SealedSubsetError:` 開頭。
+- 不是 UTF-8 的 YAML 從 ABORT 改成 FAIL `invalid YAML`。
+- `code verify --dir` 讀不動的檔從原始例外改成 ABORT `code_unavailable:`（`cause=unreadable`）。
+- 沒有授權時快照寫不成，從 ABORT 改成降級：`code_snapshot=partial`（還有別的 root 有快照）或 `none`。
+- `backup status`：`rclone_conf=present` 不再讓狀態變成 WARN，多一行 `info:`。
+
+既有失敗的例外類別或前綴：
+
+- source audit 的 `audit.json` 與索引列讀不動：從 `ValidationFailed`、無前綴，改成 `IntegrityError` 加
+  `mismatch: bad source audit …` / `mismatch: bad index row …`（帶 `audit=`）。
+- 31 個「找不到」的訊息加上 `not_found:`（`samples file`、`dataset card`、`run`、`recipe`、`fusion record`、
+  `training record`、`prediction file`、`materialize cache`、匯入與匯出用到的檔與目錄、`weights file`、
+  `config file` 等；全表在後記的 W2 一節）。刻意沒加的：`plan not found`（ABORT 類）與 `command not found:`。
+- 共用台帳路徑是目錄：`locate` 的 `not_adopted:` 與 `adopt` 的 `exists:` 都改成 `invalid:`。
+- 台帳最後一列沒有換行：寫入命令 FAIL `bad ledger row`（唯讀命令仍略過那一列）。
+- `code verify --id` 的 `manifest.json` 與 index 的 `identity_sha256` 不符：FAIL `mismatch:`。
+- `code verify --dir` 的目錄同時有 `.vcp-code/` 與 `.mlverify-code/`：FAIL `invalid:`（不猜信哪一個）。
+- 嚴格的快照路徑（`code snapshot`、`train run --authorization`）上，寫入端拒絕（`exists:` /
+  `not_found:`）或鎖檔的 OSError 改成 ABORT `code_unavailable:`（`cause=unwritable`）；以前 `exists:` 是 FAIL。
+
+VERDICT 的值：
+
+- `code=`：快照或 trace 讀不動時，git 乾淨、或未提交的差異有存成 patch，等級是 `commit`（以前是 `declared`）。
+- `submit stage` / `submit final`：baseline 讀過封存子集時多一行 `observed_sealed:` 警告（狀態 WARN）。
+- `submit final` 一個都排不出來時，`no_sealed_readings:` 的訊息列出因為 `failed_candidate` /
+  `unjudged_candidate` 不排名的 baseline；只剩這類 baseline 時不再附上開封存子集的提示。
+- `backup manifest`：一個不合法的 submission id 只略過它自己，列在 `skipped=`。
+- `untracked_code=`：有任何 git root 沒掃成時省略（以前印 0）。
+- `train status --verify` 的 `drift` 也列出被取代、不再完好的 `code_snapshot` ref（`evidence:<名稱>`）。
+- `stale_judgement:` 的訊息結尾換了說法（字不變）。
+
+新增的拒絕（用既有的字）：
+
+- `eval preregister` 的 `already_measured:` 也涵蓋同一份預測已在別的 run id 底下量過；判決的
+  `measured_as_another_run` 同理。候選是有融合紀錄的融合 run 時，別的 run 的讀數只在它回答過一份主張時才算
+  （那個 run 是登記過的主張的候選，主張的指標、參數與子集涵蓋那筆讀數）：`fuse ablate` 的變體只當過基準，所以
+  移除失敗成員後的配方照常能主張，同一個配方換個 id 在同一格上再主張則不行。`fuse ablate --preregister` 也會給
+  這個拒絕。0.18 判成 PASS 的候選如果有這樣的讀數，重判會變成 INVALID。
+- 主張寫下之後，主張子集上量過的預測檔不能換成別的內容：判決是 INVALID `prediction_replaced`。
+- `eval preregister` 與 `fuse ablate --preregister`：`--min-bases` 比主張點名的子集數多 → FAIL、不寫檔。
+- 讀主張的命令（`eval ingest --replace`、`fuse build --replace`、`submit stage --kind baseline`、有 baseline 走到
+  檢查的 `submit final`、有同位元組讀數的融合候選的 `eval preregister` / `eval judge`）讀這個 configs root 裡所有
+  登記過的主張：yaml 不見 → `not_found:`，被改過 → `mismatch:`，解析不了 → `invalid YAML`，讀數或預登記台帳有壞
+  掉的一列 → `bad ledger row`。
+- `eval ingest --receipt` 的收據用途是 `measure` 或 `submit` → `mismatch:`。
+- `eval ingest --evidence` / `--labels` / `--code` 的名稱撞到 `train.yaml` 的 evidence → `evidence_conflict:`。
+- `train run --authorization` 時 `--evidence` 的檔在授權比對與複製之間變了 → `drift:`（`evidence_name=`）。
+- `submit record --platform-ref` 是空字串、前後有空白或含控制字元 → `invalid:`；平台列表的 `ref` 不過同一個檢查
+  → `platform_response:`（`key=ref`）。
+- `submit ledger adopt --from` 的台帳裡有不是這個 dataset stage 過的 `staged` id → `invalid:`（`id=`）。
+- `gc scan` 的 data root、configs root 或 `--root` 有符號連結迴圈 → `not_found:`；被引用的路徑有迴圈時，指到它
+  的單元退回、列進 `skipped=`（WARN）。
+- `eval judge` 嚴格讀 `judgements.jsonl` 與 run 的 `history.jsonl`（讀不動的一列、不是物件的一列、格式不對的
+  `replace` 列、非 UTF-8 位元組都是 `bad ledger row`）；INVALID 四種原因依
+  `contaminated`、`measured_before_prereg`、`measured_as_another_run`、`prediction_replaced` 的順序，只記第一種。
+
+寫下或推導出的資料：
+
+- 同一個名稱有多列 evidence 時，目前那一列由最新的 `attached_at` 決定（以前依清單順序）；`add_ref` 跟目前那一列
+  比對。0.17 / 0.18 寫的紀錄行為不變，例外是清單順序與 `attached_at` 順序不一致的舊紀錄。
+- `env.<n>.json` 的 `distributions` 依正規化名稱排序；探測環境不再從工作目錄 import `torch`。
+- `path_key` 去掉 Windows 的 `\\?\` 前綴：解析後路徑帶這個前綴的 root，鎖檔名與 provenance 索引檔名會變一次。
+- `data labels` 的空白 `meta.<key>` 不再撞成 `duplicate_id:`。
+- 兩個內容逐位元相同的程式碼 root 不再誤報 `code_outside:`。
+- 無法解析資料根目錄時（例如 `renamed:`），stderr 不再先印一整段 traceback；VERDICT 照樣印出原因。
+
+### 讀舊紀錄
+
+0.17.0 與 0.18.0 寫的紀錄改名後照樣讀，一個位元組都不改寫：版本欄位 `vcp_version` 與 `mlverify_version` 都收
+（恰好一個）；`source.framework: vcp.fuse` 照樣是融合 run；`.vcp-code/` 匯出目錄、`logs/vcp-*.jsonl` 命令紀錄
+（備份清單兩種都收）、舊的 Mermaid 圖字樣（覆寫判斷兩種都認）；消耗授權時，`dist-vcp` 與 `dist-mlverify` 視為同一個
+root（名字完全相同的優先；`authorize --free` / `--set` 不做互換，見「從 0.18 升上來」第 9 步）。新舊名字的對照表在 `src/mlverify/core/legacy.py`。
+
+### 留到 1.0 之後
+
+- 純新增、之後的 MINOR：`train status` 的 `local_only=`（`backed=` 仍把只在本機的副本算進去）；1.0 設計文件
+  附錄 A.3 的新欄位、事件與選項；`validate` 選用的 `--resolve-views`；存取器檢查 `eval_gold_only`；judge 與 sigma 改走存取器；驗證 `unseal_event_sha256`；
+  共用台帳的幾項（落單者的 WARN、綁定窗、`backup pull --overwrite` 上鎖、平手時取哪一列）；給 notebook 用的
+  Python API；單一大陣列的選取列存取器；合成 plugin 的端到端流程。
+- 2.0：表格與文字資料、K-fold 與時序切分（要改 `Sample` 與 dataset card 的 schema）；`validate` 預設就解析
+  views；`board_rule=last` 遇到 errored 的處理；執行狀態與領域判決分開、VERDICT JSON 的 schema 版本、manifest 的
+  logical roots（稽核 VCP-015、VCP-032、VCP-033）——這三項改的是既有語意，1.x 的現況就是契約。
+- 已知還開著的捷徑（只留紀錄，沒有拒絕）：把同一份預測與權重換個 run id 重新 ingest、再當 baseline stage；主張
+  寫了、候選量之前先當 baseline stage；指標參數換個寫法（例如 `max_dets=0100` 與 `100`）會被當成另一格；預測檔改
+  一個位元組就繞過所有 sha 比對；σ_p 可以換 seed 重估、`judge` 取最新一筆；融合配方先在沒人主張的暫時 run 上量。
+  完整清單在後記 W2 一節的開放待辦。
 
 ## [0.18.0] - 2026-11-09
 

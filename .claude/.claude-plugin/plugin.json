@@ -1,6 +1,6 @@
 {
   "name": "mlverify",
-  "version": "0.18.0",
+  "version": "1.0.0rc1",
   "description": "Skills that teach a coding agent the rules of an image-recognition contest run with MLverify: orientation, the contest lifecycle, data, measurement and fusion admission, training / submission / backup, provenance and its graph, releases and environments, registry extensions.",
   "author": {
     "name": "eric20041027",

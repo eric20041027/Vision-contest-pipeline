@@ -34,9 +34,11 @@ def assign_scores(uploads: list[LedgerRow], scores: list[LedgerRow]) -> list[Led
     whose ``at`` is nearest in time to the score's ``at`` (smallest absolute difference; a tie
     goes to the upload with the later ``at``). A manual score (no ``at``) belongs to the newest
     upload (by ``ts``) with ``upload.ts <= score.ts`` (none -> the score is dropped). Per
-    upload, the newest assigned score (by ``ts``) wins; an upload nothing was assigned to gets
-    None. ``scores`` may hold ``errored`` rows too, placed by the same rule: the result is then
-    each upload's outcome (spec 2026-10-09 §4.2).
+    upload, the newest assigned score (by ``ts``) wins, and of two with the same ``ts`` the one
+    given later -- ``scores`` comes in ledger order, which breaks the tie as it does for
+    ``latest_score``. An upload nothing was assigned to gets None. ``scores`` may hold
+    ``errored`` rows too, placed by the same rule: the result is then each upload's outcome
+    (spec 2026-10-09 §4.2).
 
     Each score is placed independently -- scores never compete to "claim" an upload the way an
     earlier version of this function had them do. Claiming let a corrected score (a later ``ts``
@@ -60,7 +62,8 @@ def assign_scores(uploads: list[LedgerRow], scores: list[LedgerRow]) -> list[Led
             if not eligible:
                 continue
             winner = max(eligible, key=lambda idx: (uploads[idx].ts, idx))
-        if assigned[winner] is None or s.ts > assigned[winner].ts:
+        # ``>=``: stamps are milliseconds, and two syncs can write within one.
+        if assigned[winner] is None or s.ts >= assigned[winner].ts:
             assigned[winner] = s
     return assigned
 

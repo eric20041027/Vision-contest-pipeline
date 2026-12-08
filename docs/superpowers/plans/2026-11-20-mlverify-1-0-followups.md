@@ -1211,6 +1211,20 @@ spec 第 5 節：草稿不進 repo。草稿放在開發機桌面的 `mlverify-la
 
 測試數跟 `34b017d` 一樣是 4451：少一個守 `AWAITING_SPLIT` 的測試，多一個 `test_the_disk_words_say_who_stopped`。`c536b83` 只改兩個測試的名字，全套沒有在它上面重跑。Linux、macOS 與 PostgreSQL 仍然沒跑。
 
+### 接到 main 上（2026-12-08）
+
+上一節的分支推成 #83 之後，本分支的 21 個 commit 接到它的 head 上；#83 合併後再換到 main 的合併 commit 上，兩棵樹相同。沒有衝突，每個 commit 的改動與原本相同（`git range-diff`）。本節引用的 hash（`c97b333` 到 `68ced22`、`1c27058`、`ac28a85`）屬於沒有 push 的本機分支，在 GitHub 上找不到，要找對應的 commit 用標題。接上去之後重新驗的（下面兩個修正寫進來之前的那棵樹）：
+
+- Linux 全套（WSL，Ubuntu 26.04、系統的 Python 3.14.4）：4450 passed、124 skipped、0 failed，覆蓋率 96.41%。這條分支第一次在 Linux 上跑；比 #83 的 4352 多 98 個，跟 Windows 上多的數目一樣。
+- Windows 3.12：這條分支改到的 52 個測試檔，加 `test_public_api.py`、`test_package.py`、`test_rename_to_mlverify.py`，1350 passed。Windows 的全套沒有重跑：上面 `ac19e03` 的四次是搬動前跑的，搬動沒有改任何一個 commit 的內容；由 CI 的三個 Windows job 驗。
+- `ruff`、改名腳本的 `--check`、`uv build`、`scripts/check_dist.py`（3.11 到 3.14 四個版本的 smoke）、`twine check --strict`、`examples/quickstart.py`、`claude plugin validate` 對 plugin 與 marketplace。
+- 沒有重做：審查。macOS 仍然沒有人跑過（CI 沒有 macOS 的 job）。PostgreSQL 的整合測試本機沒跑，CI 的 `postgres` job 在 PR 改到 `src/mlverify/` 時會跑。
+
+搬動時找到、各用一個 commit 改掉的：
+
+- 兩份 README 說「取自實際輸出」的 `data.split` 那一行少了 `dataset=demo`。這條分支讓它成功時也印 `dataset=`（main 上的輸出是 `cmd=split status=OK plan=…`，沒有這個欄位），README 那一行當時只改了 `cmd=`。對過 quickstart 的實際輸出，README 引的另外五行相符（其中兩行用 `…` 省略了路徑與 id）。改完之後重跑讀 README 的三個測試檔（83 passed）。
+- 前面三處寫「最後一節『rc1 前補的兩項』」。這一節加進來之後它不再是最後一節，改成只說節名。
+
 ### 開放待辦
 
 **推送與打 tag 之前要先解決的**

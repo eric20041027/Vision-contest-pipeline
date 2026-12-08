@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import re
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import pytest
 
@@ -23,6 +23,7 @@ from graph_fixtures import (
 from legacy_names import other_name
 from vcp.core.errors import ValidationFailed
 from vcp.core.legacy import GRAPH_MARKERS
+from vcp.provenance import render_mermaid
 from vcp.provenance.graph import ProvenanceGraph
 from vcp.provenance.render import build_view, node_id
 from vcp.provenance.render_mermaid import (
@@ -274,12 +275,52 @@ def test_the_data_root_is_recognised_by_identity_when_spelling_differs(tmp_path,
         prepare_output(data / "artifacts" / "graph.html", data)
 
 
+def _mistyped(tmp_path: Path) -> Path:
+    """An absolute path behind an extended-length prefix that lost one of its two leading
+    backslashes: the typo ``prepare_output`` refuses."""
+    return Path(chr(92) + "?" + chr(92) + str(tmp_path / "graph.html"))
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="drive-relative paths exist only on Windows")
 def test_a_path_that_resolves_drive_relative_is_refused(tmp_path):
-    mistyped = Path(chr(92) + "?" + chr(92) + str(tmp_path / "graph.html"))  # \?\C:... typo
-
     with pytest.raises(ValidationFailed, match="out_not_absolute"):
+        prepare_output(_mistyped(tmp_path), tmp_path / "data")
+
+
+# What ``Path.resolve`` makes of the mistyped prefix, by the Python that runs it (gh-102475).
+MISTYPED_RESOLVES_TO = {
+    "drive-relative, before 3.14.8": "{drive}{tail}",
+    "absolute and impossible, from 3.14.8": "{drive}/?/{drive}/{tail}",
+}
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="drive-relative paths exist only on Windows")
+@pytest.mark.parametrize("form", sorted(MISTYPED_RESOLVES_TO))
+def test_a_mistyped_prefix_is_refused_whatever_python_resolves_it_to(tmp_path, monkeypatch, form):
+    """The refusal must not depend on the Python: the test above only sees the running one's."""
+    mistyped = _mistyped(tmp_path)
+    tail = str(tmp_path / "graph.html")[len(tmp_path.anchor) :]
+    answer = Path(MISTYPED_RESOLVES_TO[form].format(drive=tmp_path.drive, tail=tail))
+    resolve = Path.resolve
+    monkeypatch.setattr(
+        Path, "resolve", lambda self, strict=False: answer if self == mistyped else resolve(self)
+    )
+
+    with pytest.raises(ValidationFailed, match="out_not_absolute") as refused:
         prepare_output(mistyped, tmp_path / "data")
+    assert str(answer) in str(refused.value)
+
+
+def test_a_drive_behind_the_anchor_is_seen_in_windows_paths_only():
+    inside = render_mermaid._drive_inside
+    assert inside(PureWindowsPath("C:/?/C:/Users/me/graph.html"))
+    assert inside(PureWindowsPath("C:/work/reports/D:/graph.html"))
+    assert not inside(PureWindowsPath("C:/Users/me/graph.html"))
+    assert not inside(PureWindowsPath("//?/C:/Users/me/graph.html"))  # the prefix spelled right
+    assert not inside(PureWindowsPath("//host/share/graph.html"))
+    assert not inside(PureWindowsPath("C:graph.html"))  # drive-relative: resolve makes it absolute
+    assert not inside(PureWindowsPath("reports/graph.html"))
+    assert not inside(PurePosixPath("/tmp/a:b/graph.html"))  # a colon is an ordinary character
 
 
 def test_percent_signs_cannot_open_a_mermaid_directive():

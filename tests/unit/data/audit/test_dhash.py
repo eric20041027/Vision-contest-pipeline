@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from vcp.core.errors import ValidationFailed
-from vcp.data.audit import dhash as dh
+from mlverify.core.errors import ValidationFailed
+from mlverify.data.audit import dhash as dh
 
 
 def _gradient(w=32, h=32, transpose=False) -> np.ndarray:

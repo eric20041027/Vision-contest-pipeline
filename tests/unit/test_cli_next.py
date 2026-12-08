@@ -1,4 +1,4 @@
-"""`vcp next`: the command, its output, and the two guarantees that matter (it writes nothing,
+"""`mlverify next`: the command, its output, and the two guarantees that matter (it writes nothing,
 and every command it suggests exists)."""
 
 from __future__ import annotations
@@ -34,13 +34,13 @@ from gates.builders import (
 from typer.testing import CliRunner
 
 from helpers import cls_samples, make_card
-from vcp.cli import app
-from vcp.data.dataset import Dataset
-from vcp.gates import build_report, load_inputs
-from vcp.gates.model import STEP_GATE
-from vcp.measure.anchors import anchor_key, set_anchor
-from vcp.measure.metrics import params_key
-from vcp.measure.schema import Anchor
+from mlverify.cli import app
+from mlverify.data.dataset import Dataset
+from mlverify.gates import build_report, load_inputs
+from mlverify.gates.model import STEP_GATE
+from mlverify.measure.anchors import anchor_key, set_anchor
+from mlverify.measure.metrics import params_key
+from mlverify.measure.schema import Anchor
 
 runner = CliRunner()
 TEST = "demo-test"
@@ -125,10 +125,10 @@ def test_next_on_a_fresh_dataset_points_at_the_audit(roots):
     r = _next(roots, "--dataset", "demo")
     assert r.exit_code == 0, r.output
     assert "gate=1 step=audit pending=2" in _verdict(r.output)
-    assert "next: vcp data audit --name demo" in r.stdout
+    assert "next: mlverify data audit --name demo" in r.stdout
     assert "gate 1 data" in r.stdout
     assert "      why: " in r.stdout
-    assert "also: vcp data split --name demo --plan-id <plan-id>" in r.stdout
+    assert "also: mlverify data split --name demo --plan-id <plan-id>" in r.stdout
     assert r.stdout.splitlines()[0] == "dataset demo | plan none | test none"
 
 
@@ -191,7 +191,7 @@ def test_a_held_claim_is_shown_and_makes_next_warn(roots):
     v = _verdict(r.output)
     assert "status=WARN" in v
     assert "gate=4 step=judge pending=2 held=1" in v  # p2's judgement, then submit init
-    assert "next: vcp eval judge --dataset demo --prereg p2" in r.stdout
+    assert "next: mlverify eval judge --dataset demo --prereg p2" in r.stdout
     held = [line for line in r.stdout.splitlines() if line.startswith("held: ")]
     assert len(held) == 1 and held[0].startswith("held: p1: ")
     assert all(line.isascii() for line in r.stdout.splitlines())

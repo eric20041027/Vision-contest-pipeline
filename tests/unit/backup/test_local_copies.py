@@ -10,23 +10,23 @@ import pytest
 from typer.testing import CliRunner
 
 from backup_fixtures import FakeRemote
+from mlverify.backup.dest import covers
+from mlverify.backup.evidence import build_manifest
+from mlverify.backup.ledger import BackupLedger
+from mlverify.backup.pull import pull
+from mlverify.backup.push import push
+from mlverify.backup.schema import BackupRow, RemoteCopy
+from mlverify.backup.status import status
+from mlverify.backup.verify import verify
+from mlverify.cli import app
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.core.paths import DatasetPaths
+from mlverify.core.time import stamp
+from mlverify.train.records import load_record, save_record
+from mlverify.train.schema import UploadRecord
+from mlverify.train.status import upload_run
+from mlverify.train.upload import merge_uploads
 from submit_fixtures import EVAL, TEST
-from vcp.backup.dest import covers
-from vcp.backup.evidence import build_manifest
-from vcp.backup.ledger import BackupLedger
-from vcp.backup.pull import pull
-from vcp.backup.push import push
-from vcp.backup.schema import BackupRow, RemoteCopy
-from vcp.backup.status import status
-from vcp.backup.verify import verify
-from vcp.cli import app
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.core.paths import DatasetPaths
-from vcp.core.time import stamp
-from vcp.train.records import load_record, save_record
-from vcp.train.schema import UploadRecord
-from vcp.train.status import upload_run
-from vcp.train.upload import merge_uploads
 
 BEST = "data/work/good/weights/best.pt"
 REMOTE_BEST = f"fake:vault/{BEST}"
@@ -197,7 +197,7 @@ def test_rows_written_before_013_do_not_vouch_for_a_local_copy(world):
 
 
 def _passing_rows_012(world, dataset, manifest):
-    """A passing tier-3 push and verify at fake:vault, the way vcp 0.12 wrote them: neither
+    """A passing tier-3 push and verify at fake:vault, the way mlverify 0.12 wrote them: neither
     carries ``local_copies``."""
     n = len(manifest.files)
     ledger = _ledger(world, dataset)

@@ -16,27 +16,27 @@ from helpers import (
     perfect_predictions,
     write_images,
 )
-from vcp.code.grade import code_info
-from vcp.code.scan import scan_root
-from vcp.code.snapshot import code_ref, write_snapshot
-from vcp.core.config import dump_yaml_model
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import DatasetPaths
-from vcp.core.time import stamp
-from vcp.data.dataset import Dataset
-from vcp.data.evidence_ref import add_refs
-from vcp.data.source_audit import write_source_audit
-from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
-from vcp.measure.ingest import IngestSpec, ingest
-from vcp.measure.judge import JudgeSpec, judge_prereg
-from vcp.measure.ledger import READINGS_LEDGER, ReadingsLedger, append_row
-from vcp.measure.measure import MeasureSpec, measure_run
-from vcp.measure.predictions import write_predictions
-from vcp.measure.prereg import PreregLogEntry, create_prereg, prereg_path
-from vcp.measure.runs import load_run, save_run
-from vcp.measure.schema import Prediction, PreRegistration
-from vcp.submit.ledger import SubmissionLedger
-from vcp.submit.schema import Gate, LedgerRow, PlatformProfile
+from mlverify.code.grade import code_info
+from mlverify.code.scan import scan_root
+from mlverify.code.snapshot import code_ref, write_snapshot
+from mlverify.core.config import dump_yaml_model
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import DatasetPaths
+from mlverify.core.time import stamp
+from mlverify.data.dataset import Dataset
+from mlverify.data.evidence_ref import add_refs
+from mlverify.data.source_audit import write_source_audit
+from mlverify.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
+from mlverify.measure.ingest import IngestSpec, ingest
+from mlverify.measure.judge import JudgeSpec, judge_prereg
+from mlverify.measure.ledger import READINGS_LEDGER, ReadingsLedger, append_row
+from mlverify.measure.measure import MeasureSpec, measure_run
+from mlverify.measure.predictions import write_predictions
+from mlverify.measure.prereg import PreregLogEntry, create_prereg, prereg_path
+from mlverify.measure.runs import load_run, save_run
+from mlverify.measure.schema import Prediction, PreRegistration
+from mlverify.submit.ledger import SubmissionLedger
+from mlverify.submit.schema import Gate, LedgerRow, PlatformProfile
 
 EVAL = "beach"
 TEST = "beach-test"
@@ -277,8 +277,9 @@ def log_claim(pair, pid: str, candidate: str, baseline: str) -> None:
     )
 
 
-# Ledger rows without the ceremony: the least each event must carry (vcp.submit.schema._REQUIRED),
-# so a test says only what it is about. ``ts`` is the moment the row is built.
+# Ledger rows without the ceremony: the least each event must carry
+# (mlverify.submit.schema._REQUIRED), so a test says only what it is about. ``ts`` is the moment the
+# row is built.
 PROFILE_SHA = "p" * 64
 
 
@@ -311,7 +312,7 @@ def scored_row(
     sid: str, *, at: str | None = None, ref: str | None = None, public: float = 0.5
 ) -> LedgerRow:
     """A score the platform gave (what ``sync`` writes); ``at`` and ``ref`` are left out unless
-    given, as a ``vcp submit score`` row would leave them."""
+    given, as a ``mlverify submit score`` row would leave them."""
     return LedgerRow(
         event="scored",
         ts=stamp(),

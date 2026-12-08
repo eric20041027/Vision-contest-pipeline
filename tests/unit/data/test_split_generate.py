@@ -10,10 +10,10 @@ from helpers import (
     multilabel_samples,
     regression_samples,
 )
-from vcp.core.errors import InvariantError, RegistryError, ValidationFailed
-from vcp.data.dataset import Dataset
-from vcp.data.schema import Labels
-from vcp.data.split import (
+from mlverify.core.errors import InvariantError, RegistryError, ValidationFailed
+from mlverify.data.dataset import Dataset
+from mlverify.data.schema import Labels
+from mlverify.data.split import (
     DEFAULT_SUBSETS,
     STRATEGIES,
     assert_plan_invariants,

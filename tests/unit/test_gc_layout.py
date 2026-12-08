@@ -1,12 +1,12 @@
-"""``vcp.gc.layout``: which class a file belongs to and how far up a directory item may merge
+"""``mlverify.gc.layout``: which class a file belongs to and how far up a directory item may merge
 (0.17.0 spec 5.4 and 5.5). Pure path-segment matching: nothing here touches a file system."""
 
 from __future__ import annotations
 
 import pytest
 
-import vcp.gc.layout as layout
-from vcp.gc.layout import CLASSES, classify, unit_of
+import mlverify.gc.layout as layout
+from mlverify.gc.layout import CLASSES, classify, unit_of
 
 
 @pytest.mark.parametrize(
@@ -37,7 +37,7 @@ from vcp.gc.layout import CLASSES, classify, unit_of
         ("artifacts/k/foreign/a.bin", "data", {}, "unreferenced"),
         ("measure/d/readings.jsonl", "data", {}, "record"),
         ("submit/t/S1/stage.json", "data", {}, "record"),
-        ("logs/vcp-2026-11-01.jsonl", "data", {}, "record"),
+        ("logs/mlverify-2026-11-01.jsonl", "data", {}, "record"),
         ("configs/datasets/d/prereg.log.jsonl", "option", {"in_configs": True}, "record"),
         ("junk.bin", "data", {}, "unreferenced"),
         ("bundle/model.zip", "option", {}, "unreferenced"),
@@ -68,7 +68,7 @@ def test_the_class_of_a_file_is_the_first_rule_that_holds(rel, where, flags, cls
         ("artifacts/k/i1/a.bin", "data", "artifacts/k/i1"),
         ("artifacts/k/supersession.jsonl", "data", "artifacts/k/supersession.jsonl"),
         ("indexes/provenance-0123.sqlite3", "data", "indexes"),
-        ("logs/vcp-2026-11-01.jsonl", "data", "logs"),
+        ("logs/mlverify-2026-11-01.jsonl", "data", "logs"),
         ("work/w/best.pt", "data", "work"),
         ("junk.bin", "data", "junk.bin"),
         ("bundle/a/b.zip", "option", "bundle"),
@@ -218,7 +218,7 @@ def test_a_git_directory_is_protected_whatever_its_case(either_fs, rel, where):
         ("Artifacts/k/Supersession.jsonl", {}, "record", "Artifacts/k/Supersession.jsonl"),
         ("Measure/d/readings.jsonl", {}, "record", "Measure/d"),
         ("SUBMIT/t/S1/stage.json", {}, "record", "SUBMIT/t/S1"),
-        ("Logs/vcp-2026-11-01.jsonl", {}, "record", "Logs"),
+        ("Logs/mlverify-2026-11-01.jsonl", {}, "record", "Logs"),
     ],
 )
 def test_the_layout_matches_names_in_any_case_on_a_case_insensitive_file_system(
@@ -240,7 +240,7 @@ def test_the_layout_matches_names_in_any_case_on_a_case_insensitive_file_system(
         ("Runs/r1/Inputs/preds.csv", {}, "Runs"),
         ("Runs/r1/big.bin", {"skipped_run": True}, "Runs"),
         ("Measure/d/readings.jsonl", {}, "Measure"),
-        ("Logs/vcp-2026-11-01.jsonl", {}, "Logs"),
+        ("Logs/mlverify-2026-11-01.jsonl", {}, "Logs"),
     ],
 )
 def test_the_layout_is_exact_on_a_case_sensitive_file_system(monkeypatch, rel, flags, unit):

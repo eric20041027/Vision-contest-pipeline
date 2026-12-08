@@ -4,11 +4,11 @@ import pytest
 
 from helpers import det_samples, make_card
 from legacy_names import other_name
-from vcp.core.errors import IntegrityError, PlanMismatchError, ValidationFailed
-from vcp.core.legacy import FUSE_FRAMEWORKS
-from vcp.data.dataset import Dataset
-from vcp.measure.predictions import write_predictions
-from vcp.measure.runs import (
+from mlverify.core.errors import IntegrityError, PlanMismatchError, ValidationFailed
+from mlverify.core.legacy import FUSE_FRAMEWORKS
+from mlverify.data.dataset import Dataset
+from mlverify.measure.predictions import write_predictions
+from mlverify.measure.runs import (
     FUSE_FRAMEWORK,
     append_history,
     assert_run_matches,
@@ -19,7 +19,7 @@ from vcp.measure.runs import (
     save_run,
     verify_prediction,
 )
-from vcp.measure.schema import Prediction, PredictionFile, RunCard, RunSource
+from mlverify.measure.schema import Prediction, PredictionFile, RunCard, RunSource
 
 
 def _card(**kw):
@@ -136,7 +136,7 @@ def test_assert_run_matches_dataset_name_and_hash(roots):
     ],
 )
 def test_is_fused_takes_both_names(framework, expected):
-    from vcp.measure.runs import is_fused
+    from mlverify.measure.runs import is_fused
 
     assert is_fused(_card(source=RunSource(framework=framework))) is expected
 
@@ -145,10 +145,10 @@ def test_no_reader_compares_the_fuse_framework_directly():
     import ast
     from pathlib import Path
 
-    import vcp
+    import mlverify
 
     offenders = []
-    for path in Path(vcp.__file__).parent.rglob("*.py"):
+    for path in Path(mlverify.__file__).parent.rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if not isinstance(node, ast.Compare):

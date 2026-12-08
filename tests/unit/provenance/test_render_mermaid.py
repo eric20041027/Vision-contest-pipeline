@@ -21,12 +21,12 @@ from graph_fixtures import (
     status,
 )
 from legacy_names import other_name
-from vcp.core.errors import ValidationFailed
-from vcp.core.legacy import GRAPH_MARKERS
-from vcp.provenance import render_mermaid
-from vcp.provenance.graph import ProvenanceGraph
-from vcp.provenance.render import build_view, node_id
-from vcp.provenance.render_mermaid import (
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.legacy import GRAPH_MARKERS
+from mlverify.provenance import render_mermaid
+from mlverify.provenance.graph import ProvenanceGraph
+from mlverify.provenance.render import build_view, node_id
+from mlverify.provenance.render_mermaid import (
     MARKER,
     MERMAID_SRI,
     MERMAID_VERSION,
@@ -36,7 +36,7 @@ from vcp.provenance.render_mermaid import (
     to_mermaid,
     write_document,
 )
-from vcp.provenance.schema import EntityStatus
+from mlverify.provenance.schema import EntityStatus
 
 META = DocumentMeta(
     build="0.9.0+gabc",
@@ -242,7 +242,7 @@ def test_a_path_on_another_drive_is_outside_the_data_root(tmp_path, monkeypatch)
     def different_drives(paths):
         raise ValueError("Paths don't have the same drive")
 
-    monkeypatch.setattr("vcp.provenance.render_mermaid.os.path.commonpath", different_drives)
+    monkeypatch.setattr("mlverify.provenance.render_mermaid.os.path.commonpath", different_drives)
 
     assert prepare_output(tmp_path / "graph.html", tmp_path / "data")[1] == "html"
 
@@ -254,7 +254,7 @@ def test_a_failed_replace_keeps_the_old_file_and_leaves_no_temp(tmp_path, monkey
     def locked(source, destination):
         raise PermissionError("file is locked")
 
-    monkeypatch.setattr("vcp.provenance.render_mermaid.os.replace", locked)
+    monkeypatch.setattr("mlverify.provenance.render_mermaid.os.replace", locked)
 
     with pytest.raises(PermissionError):
         write_document(target, "new\n")
@@ -269,7 +269,7 @@ def test_the_data_root_is_recognised_by_identity_when_spelling_differs(tmp_path,
     def never_common(paths):
         raise ValueError("spelled differently")
 
-    monkeypatch.setattr("vcp.provenance.render_mermaid.os.path.commonpath", never_common)
+    monkeypatch.setattr("mlverify.provenance.render_mermaid.os.path.commonpath", never_common)
 
     with pytest.raises(ValidationFailed, match="out_in_data_root"):
         prepare_output(data / "artifacts" / "graph.html", data)
@@ -354,8 +354,8 @@ def test_a_volume_without_file_ids_does_not_make_everything_the_data_root(tmp_pa
     def never_common(paths):
         raise ValueError("spelled differently")
 
-    monkeypatch.setattr("vcp.provenance.render_mermaid.os.stat", no_ids)
-    monkeypatch.setattr("vcp.provenance.render_mermaid.os.path.commonpath", never_common)
+    monkeypatch.setattr("mlverify.provenance.render_mermaid.os.stat", no_ids)
+    monkeypatch.setattr("mlverify.provenance.render_mermaid.os.path.commonpath", never_common)
 
     assert prepare_output(tmp_path / "views" / "graph.html", data)[1] == "html"
 

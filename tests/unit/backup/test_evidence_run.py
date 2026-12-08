@@ -4,19 +4,19 @@ import pytest
 
 from backup_fixtures import make_fusion
 from helpers import make_label_set
+from mlverify.backup.evidence import CONCLUSIONS, Collector, external_path, parse_conclusion
+from mlverify.backup.schema import CARD_ROLES, ROLES, TIER_OF
+from mlverify.code.scan import scan_root
+from mlverify.code.snapshot import write_snapshot
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.access.access import DatasetAccess
+from mlverify.data.evidence import RunScope, artifact_ref, attach_evidence, label_ref
+from mlverify.data.split import load_plan
+from mlverify.measure.provenance import attach_receipts
+from mlverify.measure.runs import load_run, run_dir, save_run
 from submit_fixtures import EVAL
-from vcp.backup.evidence import CONCLUSIONS, Collector, external_path, parse_conclusion
-from vcp.backup.schema import CARD_ROLES, ROLES, TIER_OF
-from vcp.code.scan import scan_root
-from vcp.code.snapshot import write_snapshot
-from vcp.core.errors import ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import DatasetPaths
-from vcp.data.access.access import DatasetAccess
-from vcp.data.evidence import RunScope, artifact_ref, attach_evidence, label_ref
-from vcp.data.split import load_plan
-from vcp.measure.provenance import attach_receipts
-from vcp.measure.runs import load_run, run_dir, save_run
 
 
 def _col(world) -> Collector:
@@ -118,8 +118,8 @@ def test_external_checkpoint(world, tmp_path):
     outside = tmp_path / "elsewhere" / "extra.pt"
     outside.parent.mkdir(parents=True)
     outside.write_bytes(b"extra")
-    from vcp.train.checkpoints import register
-    from vcp.train.records import load_record, save_record
+    from mlverify.train.checkpoints import register
+    from mlverify.train.records import load_record, save_record
 
     rec = load_record(world.roots.data, "good")
     rec, _ = register(rec, [outside], data_root=world.roots.data, attempt=2)
@@ -206,8 +206,8 @@ def test_walk_run_collects_the_source_audit_behind_a_receipt(world):
 
 def _register_folds(world, count: int, *, attempt: int = 2) -> list[Path]:
     """Folds that each write best.pt -- the same name as the run's own final checkpoint."""
-    from vcp.train.checkpoints import register
-    from vcp.train.records import load_record, save_record
+    from mlverify.train.checkpoints import register
+    from mlverify.train.records import load_record, save_record
 
     folds = []
     for k in range(count):
@@ -244,8 +244,8 @@ def test_same_named_checkpoints_in_different_folders_are_all_collected(world):
 
 def test_a_re_registered_path_is_collected_once_with_its_newest_bytes(world):
     """A --resume that rewrites the same path is history, not a second checkpoint."""
-    from vcp.train.checkpoints import register
-    from vcp.train.records import load_record, save_record
+    from mlverify.train.checkpoints import register
+    from mlverify.train.records import load_record, save_record
 
     folds = _register_folds(world, 1)
     folds[0].write_bytes(b"fold 0 weights, resumed")
@@ -265,14 +265,14 @@ def test_identical_folds_keep_their_own_remote_copy(world):
     """Review of VCP-035: two folds with byte-identical weights are uploaded under their own
     names; a manifest must not hand fold 0 the copy uploaded under fold 1's name (a later
     --resume of fold 1 would then make fold 0 look mismatched)."""
-    from vcp.train.records import load_record, save_record
-    from vcp.train.schema import UploadRecord
+    from mlverify.train.records import load_record, save_record
+    from mlverify.train.schema import UploadRecord
 
     folds = _register_folds(world, 2)
     same = b"identical weights"
     for fold in folds:
         fold.write_bytes(same)
-    from vcp.train.checkpoints import register
+    from mlverify.train.checkpoints import register
 
     record = load_record(world.roots.data, "good")
     record, _ = register(record, folds, data_root=world.roots.data, attempt=3)

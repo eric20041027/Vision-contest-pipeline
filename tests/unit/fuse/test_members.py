@@ -1,20 +1,20 @@
 import pytest
 
 from helpers import det_samples, det_with_runs, make_card, perfect_predictions, write_images
-from vcp.core.errors import PlanMismatchError, ValidationFailed
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import Dataset
-from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
-from vcp.fuse.members import (
+from mlverify.core.errors import PlanMismatchError, ValidationFailed
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import Dataset
+from mlverify.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
+from mlverify.fuse.members import (
     check_members,
     check_plan,
     common_subsets,
     parse_member,
     union_trained_on,
 )
-from vcp.fuse.schema import Member
-from vcp.measure.ingest import IngestSpec, ingest
-from vcp.measure.predictions import write_predictions
+from mlverify.fuse.schema import Member
+from mlverify.measure.ingest import IngestSpec, ingest
+from mlverify.measure.predictions import write_predictions
 
 
 def test_parse_member():

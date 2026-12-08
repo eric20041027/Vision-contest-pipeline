@@ -5,22 +5,22 @@ from __future__ import annotations
 import pytest
 
 from helpers import det_samples, make_card
-from vcp.artifact.schema import ArtifactSpec, InputRef
-from vcp.artifact.writer import ArtifactWriter
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.core.paths import DatasetPaths, artifact_dir
-from vcp.data.dataset import Dataset
-from vcp.data.schema import Sample
-from vcp.data.source_audit import write_source_audit
-from vcp.provenance import diff as diff_module
-from vcp.provenance.diff import (
+from mlverify.artifact.schema import ArtifactSpec, InputRef
+from mlverify.artifact.writer import ArtifactWriter
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.core.paths import DatasetPaths, artifact_dir
+from mlverify.data.dataset import Dataset
+from mlverify.data.schema import Sample
+from mlverify.data.source_audit import write_source_audit
+from mlverify.provenance import diff as diff_module
+from mlverify.provenance.diff import (
     DatasetDiffSpec,
     create_dataset_diff,
     load_dataset_diff,
     open_dataset_diff,
 )
-from vcp.provenance.graph import build_graph, dataset_version_id
-from vcp.provenance.schema import DatasetDiffSummary
+from mlverify.provenance.graph import build_graph, dataset_version_id
+from mlverify.provenance.schema import DatasetDiffSummary
 
 
 def _save(roots, name: str, samples: list[Sample]) -> Dataset:

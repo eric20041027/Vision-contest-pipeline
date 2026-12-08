@@ -5,7 +5,7 @@ Run with::
     uv run python tests/performance/provenance/benchmark.py --output result.json
 
 The generated records use the production SampleChange fields and valid opaque entity/edge
-references. No medical payload or live VCP file is copied.
+references. No medical payload or live MLverify file is copied.
 """
 
 from __future__ import annotations
@@ -24,8 +24,8 @@ from pathlib import Path
 from time import perf_counter_ns
 from typing import Any
 
-from vcp.core.time import stamp
-from vcp.provenance.schema import ChangeDomain, ChangeType, SampleChange, SemanticEffect
+from mlverify.core.time import stamp
+from mlverify.provenance.schema import ChangeDomain, ChangeType, SampleChange, SemanticEffect
 
 SEED = 20260913
 SUBSETS = tuple(f"subset-{value}" for value in range(8))
@@ -445,13 +445,13 @@ def main() -> None:
             "operating_system": platform.platform(),
             "python": platform.python_version(),
             "sqlite": sqlite3.sqlite_version,
-            "vcp_commit": _git_revision(),
+            "mlverify_commit": _git_revision(),
             "seed": SEED,
             "warmup": "one prefix materialization before timed repetitions",
         },
         "scales": {},
     }
-    with tempfile.TemporaryDirectory(prefix="vcp-provenance-benchmark-") as directory:
+    with tempfile.TemporaryDirectory(prefix="mlverify-provenance-benchmark-") as directory:
         for count in args.scales:
             document["scales"][str(count)] = benchmark_scale(
                 Path(directory) / f"{count}.sqlite3", count

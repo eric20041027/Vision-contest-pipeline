@@ -3,9 +3,9 @@ from pathlib import Path
 import pytest
 
 from helpers import write_dicom_study
-from vcp.core.errors import VcpError
-from vcp.data import dicomio
-from vcp.data.dicomio import SliceHeader, read_header, read_headers, sort_slices
+from mlverify.core.errors import MLverifyError
+from mlverify.data import dicomio
+from mlverify.data.dicomio import SliceHeader, read_header, read_headers, sort_slices
 
 
 def test_read_header_and_sort_by_instance_number(tmp_path):
@@ -81,7 +81,7 @@ def test_require_pydicom_reports_install_hint(monkeypatch):
         return real_import(name, *args, **kwargs)
 
     monkeypatch.setattr(builtins, "__import__", fake_import)
-    with pytest.raises(VcpError, match="uv sync --extra dicom"):
+    with pytest.raises(MLverifyError, match="uv sync --extra dicom"):
         dicomio.require_pydicom()
 
 

@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from vcp.code import generated
-from vcp.code.generated import GeneratedEntry, generated_locations, register_generated
+from mlverify.code import generated
+from mlverify.code.generated import GeneratedEntry, generated_locations, register_generated
 
 ENV_VARS = {
     "torch_inductor": "TORCHINDUCTOR_CACHE_DIR",
@@ -88,10 +88,10 @@ def test_a_registered_entry_applies_but_is_not_env_only(tmp_path):
 def test_a_registered_entry_with_a_variable_is_env_only_when_the_variable_is_set(
     monkeypatch, tmp_path
 ):
-    register_generated("jax", lambda: tmp_path / "from-resolver", env="VCP_TEST_JAX_DIR")
-    monkeypatch.delenv("VCP_TEST_JAX_DIR", raising=False)
+    register_generated("jax", lambda: tmp_path / "from-resolver", env="MLVERIFY_TEST_JAX_DIR")
+    monkeypatch.delenv("MLVERIFY_TEST_JAX_DIR", raising=False)
     assert "jax" not in generated_locations(env_only=True)
-    monkeypatch.setenv("VCP_TEST_JAX_DIR", str(tmp_path / "from-env"))
+    monkeypatch.setenv("MLVERIFY_TEST_JAX_DIR", str(tmp_path / "from-env"))
     assert (
         generated_locations(env_only=True)["jax"] == tmp_path / "from-env"
     )  # the variable's value

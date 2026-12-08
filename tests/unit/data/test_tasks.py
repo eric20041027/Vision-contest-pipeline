@@ -1,8 +1,8 @@
 import pytest
 
-from vcp.core.errors import RegistryError, ValidationFailed
-from vcp.data.schema import Box, Category, DatasetCard, Labels, Mask, Sample, SourceInfo, View
-from vcp.data.tasks import TASKS, get_task, register_task
+from mlverify.core.errors import RegistryError, ValidationFailed
+from mlverify.data.schema import Box, Category, DatasetCard, Labels, Mask, Sample, SourceInfo, View
+from mlverify.data.tasks import TASKS, get_task, register_task
 
 
 def card(task, names=("a", "b", "c")):

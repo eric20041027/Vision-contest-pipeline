@@ -6,12 +6,12 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from vcp.artifact.writer import ArtifactWriter
-from vcp.core.errors import ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.provenance import strategy
-from vcp.provenance.policy_bands import EdgesStratum, RelativeBand, StratifiedEdgesBand
-from vcp.provenance.strategy import (
+from mlverify.artifact.writer import ArtifactWriter
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.provenance import strategy
+from mlverify.provenance.policy_bands import EdgesStratum, RelativeBand, StratifiedEdgesBand
+from mlverify.provenance.strategy import (
     FULL_FEATURE_ORDER,
     HELDOUT_SEEDS,
     HELDOUT_V2_SEEDS,

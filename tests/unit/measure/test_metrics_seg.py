@@ -2,11 +2,11 @@ import numpy as np
 import pytest
 
 from helpers import SEG_CATS, make_card, perfect_predictions, seg_samples
-from vcp.core.errors import ValidationFailed
-from vcp.data.schema import Labels, Mask, Sample, View
-from vcp.measure.metrics import applicable_metrics, get_metric
-from vcp.measure.predictions import predictions_by_id
-from vcp.measure.schema import Prediction, PredMask
+from mlverify.core.errors import ValidationFailed
+from mlverify.data.schema import Labels, Mask, Sample, View
+from mlverify.measure.metrics import applicable_metrics, get_metric
+from mlverify.measure.predictions import predictions_by_id
+from mlverify.measure.schema import Prediction, PredMask
 
 
 def _run(metric, samples, card, preds, params=None):
@@ -78,7 +78,7 @@ def _pycocotools_raster(rings: list[list[float]], h: int, w: int) -> np.ndarray:
 
 
 def _uncompressed_rle_counts(arr: np.ndarray) -> str:
-    """vcp's/COCO's own uncompressed-RLE convention (see masks._decode_uncompressed): comma
+    """mlverify's/COCO's own uncompressed-RLE convention (see masks._decode_uncompressed): comma
     separated, column-major run lengths, always starting with the leading False run (0 if the
     mask starts True)."""
     flat = arr.astype(bool).flatten(order="F")

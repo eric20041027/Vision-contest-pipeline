@@ -1,14 +1,14 @@
-"""Records on disk for the `vcp next` tests, shaped the way the real commands write them.
+"""Records on disk for the `mlverify next` tests, shaped the way the real commands write them.
 
 Everything is written directly, not through the commands that normally write it, so a test can
 hold a state the real command would refuse (a claim on an unknown metric, a half-written card).
-Each builder still writes the field set its command writes: ``write_run`` is a card ``vcp eval
-ingest`` left (predictions on disk, hashed), ``write_train_run`` one ``vcp train run`` left (no
-predictions yet), ``write_fused_run`` one ``vcp fuse build`` left (``source.framework`` is
+Each builder still writes the field set its command writes: ``write_run`` is a card ``mlverify eval
+ingest`` left (predictions on disk, hashed), ``write_train_run`` one ``mlverify train run`` left (no
+predictions yet), ``write_fused_run`` one ``mlverify fuse build`` left (``source.framework`` is
 ``FUSE_FRAMEWORK``, with its ``fuse.json``); a reading carries the prediction sha and sample count
-``vcp eval measure`` would record; a ``verify`` row has ``dest`` / ``tier`` / ``copies`` and no
-``failed``, as ``vcp backup verify`` writes it; ``write_final`` writes the ``final`` row and the
-``lock`` row after it, as ``vcp submit final`` does.
+``mlverify eval measure`` would record; a ``verify`` row has ``dest`` / ``tier`` / ``copies`` and no
+``failed``, as ``mlverify backup verify`` writes it; ``write_final`` writes the ``final`` row and
+the ``lock`` row after it, as ``mlverify submit final`` does.
 """
 
 from __future__ import annotations
@@ -19,22 +19,22 @@ from pathlib import Path
 from typing import Any
 
 from helpers import cls_samples, make_card
-from vcp.backup.schema import BackupRow
-from vcp.core.config import dump_yaml_model, load_yaml_model
-from vcp.core.errors import RegistryError
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import Dataset
-from vcp.data.split import build_plan, load_plan, parse_subsets, save_plan
-from vcp.fuse.ablate import admit_id, variant_id
-from vcp.fuse.build import default_run_id, load_record, write_record
-from vcp.fuse.recipes import recipe_sha, save_recipe
-from vcp.fuse.schema import FuseRecord, Member, MemberRecord, Recipe, SubsetBuild
-from vcp.gates.inputs import GateInputs, load_inputs
-from vcp.measure.ledger import JUDGEMENTS_LEDGER, READINGS_LEDGER, ReadingsLedger, reading_id
-from vcp.measure.metrics import effective_params, get_metric, params_key
-from vcp.measure.runs import FUSE_FRAMEWORK, load_run, run_dir, save_run
-from vcp.measure.schema import (
+from mlverify.backup.schema import BackupRow
+from mlverify.core.config import dump_yaml_model, load_yaml_model
+from mlverify.core.errors import RegistryError
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import Dataset
+from mlverify.data.split import build_plan, load_plan, parse_subsets, save_plan
+from mlverify.fuse.ablate import admit_id, variant_id
+from mlverify.fuse.build import default_run_id, load_record, write_record
+from mlverify.fuse.recipes import recipe_sha, save_recipe
+from mlverify.fuse.schema import FuseRecord, Member, MemberRecord, Recipe, SubsetBuild
+from mlverify.gates.inputs import GateInputs, load_inputs
+from mlverify.measure.ledger import JUDGEMENTS_LEDGER, READINGS_LEDGER, ReadingsLedger, reading_id
+from mlverify.measure.metrics import effective_params, get_metric, params_key
+from mlverify.measure.runs import FUSE_FRAMEWORK, load_run, run_dir, save_run
+from mlverify.measure.schema import (
     Judgement,
     PredictionFile,
     PreRegistration,
@@ -43,7 +43,7 @@ from vcp.measure.schema import (
     RunSource,
     SubsetJudgement,
 )
-from vcp.submit.schema import LedgerRow, PlatformProfile
+from mlverify.submit.schema import LedgerRow, PlatformProfile
 
 EARLIER = "2026-10-31T00:00:00.000Z"  # before the claims ``write_prereg`` logs
 TS = "2026-11-01T00:00:00.000Z"
@@ -115,7 +115,7 @@ def write_run(
     framework: str = "",
     config_hash: str | None = None,
 ) -> RunCard:
-    """A run card the way ``vcp eval ingest`` leaves it: one hashed prediction file per subset
+    """A run card the way ``mlverify eval ingest`` leaves it: one hashed prediction file per subset
     in ``predictions`` (the eval subsets by default)."""
     card = RunCard(
         run_id=run_id,
@@ -134,15 +134,15 @@ def write_run(
 
 
 def write_train_run(roots, run_id: str, **kwargs: Any) -> RunCard:
-    """A card the way ``vcp train run`` leaves it: framework and config hash, no predictions
-    until ``vcp eval ingest`` adds them."""
+    """A card the way ``mlverify train run`` leaves it: framework and config hash, no predictions
+    until ``mlverify eval ingest`` adds them."""
     kwargs.setdefault("framework", "python")
     kwargs.setdefault("config_hash", "c" * 64)
     return write_run(roots, run_id, predictions=(), **kwargs)
 
 
 def add_predictions(roots, run_id: str, subset: str) -> RunCard:
-    """``vcp eval ingest`` of one more subset into an existing run."""
+    """``mlverify eval ingest`` of one more subset into an existing run."""
     card = load_run(roots.data, run_id)
     entry = _prediction_file(roots.data, run_id, subset, LATER, 0)
     card = card.model_copy(update={"predictions": {**card.predictions, subset: entry}})
@@ -153,9 +153,9 @@ def add_predictions(roots, run_id: str, subset: str) -> RunCard:
 def replace_predictions(
     roots, run_id: str, subset: str, *, rev: int = 1, ts: str = REPLACED
 ) -> RunCard:
-    """``vcp eval ingest --replace``: the bytes of revision ``rev`` for one subset (``write_run``
-    writes revision 0, so ``rev=0`` puts the first file back), the old sha into history at
-    ``ts`` (after the claims of ``write_prereg`` unless said otherwise)."""
+    """``mlverify eval ingest --replace``: the bytes of revision ``rev`` for one subset
+    (``write_run`` writes revision 0, so ``rev=0`` puts the first file back), the old sha into
+    history at ``ts`` (after the claims of ``write_prereg`` unless said otherwise)."""
     card = load_run(roots.data, run_id)
     old = card.predictions[subset]
     row = {"event": "replace", "subset": subset, "old_sha256": old.sha256, "ts": ts}
@@ -176,8 +176,9 @@ def write_fused_run(
     subsets: Sequence[str] = EVALS,
     created_at: str = TS,
 ) -> RunCard:
-    """``vcp fuse recipe`` + ``vcp fuse build``: the recipe yaml, then run ``fuse-<recipe>``
-    with ``source.framework == FUSE_FRAMEWORK``, its predictions and its ``fuse.json``."""
+    """``mlverify fuse recipe`` + ``mlverify fuse build``: the recipe yaml, then run
+    ``fuse-<recipe>`` with ``source.framework == FUSE_FRAMEWORK``, its predictions and its
+    ``fuse.json``."""
     paths = paths_of(roots, dataset)
     recipe = Recipe(
         recipe_id=recipe_id,
@@ -236,14 +237,14 @@ def write_fused_run(
             )
             for s in subsets
         },
-        vcp_version="0.18.0",
+        mlverify_version="0.18.0",
     )
     write_record(roots.data, run_id, record)
     return card
 
 
 def rebuild_fused(roots, recipe_id: str, subset: str, *, rev: int = 1, ts: str = REPLACED) -> None:
-    """``vcp fuse build --replace`` of one subset after a member changed: another output file
+    """``mlverify fuse build --replace`` of one subset after a member changed: another output file
     (revision ``rev``), the old sha into the fused run's history, and ``fuse.json`` rewritten
     with the files its members hold now."""
     run_id = default_run_id(recipe_id)
@@ -272,7 +273,7 @@ def fuse_ablate(
     bases: Sequence[str] = EVALS,
     dataset: str = "demo",
 ) -> list[PreRegistration]:
-    """``vcp fuse ablate --recipe R --preregister --metric M``: one variant per member (the
+    """``mlverify fuse ablate --recipe R --preregister --metric M``: one variant per member (the
     recipe without it), built, and one admission claim each -- candidate ``fuse-R``, baseline
     ``fuse-R-minus-<member>``, component the member."""
     paths = paths_of(roots, dataset)
@@ -319,9 +320,9 @@ def write_reading(
     params: dict[str, str] | None = None,
     n_samples: int | None = None,
 ) -> Reading:
-    """One reading appended to the dataset's readings ledger, as ``vcp eval measure`` writes it:
-    the prediction sha the run card holds now for that subset, the subset's sample count and
-    the metric's effective params."""
+    """One reading appended to the dataset's readings ledger, as ``mlverify eval measure`` writes
+    it: the prediction sha the run card holds now for that subset, the subset's sample count and the
+    metric's effective params."""
     sha = "a" * 64
     if (run_dir(paths.data_root, run_id) / "run.yaml").is_file():
         entry = load_run(paths.data_root, run_id).predictions.get(subset)
@@ -401,7 +402,7 @@ def _latest(rows: list[Reading], run_id: str, subset: str, metric: str, pk: str)
 def write_judgement(
     paths: DatasetPaths, prereg_id: str, verdict: str, *, ts: str = LATER
 ) -> Judgement:
-    """A judgement row for ``prereg_id`` (PASS, FAIL or INVALID), as ``vcp eval judge`` writes
+    """A judgement row for ``prereg_id`` (PASS, FAIL or INVALID), as ``mlverify eval judge`` writes
     it: the claim's runs, metric and params, and the readings it rests on (each run's newest
     reading on each claimed subset)."""
     pr = load_yaml_model(paths.prereg_dir / f"{prereg_id}.yaml", PreRegistration)
@@ -459,8 +460,8 @@ def write_profile(
     metric: str = "accuracy",
     metric_params: dict[str, str] | None = None,
 ) -> DatasetPaths:
-    """``configs/datasets/<test>/submit.yaml`` for a test dataset, as ``vcp submit init`` writes
-    it (``metric_params`` are the metric's effective params); returns the test's paths."""
+    """``configs/datasets/<test>/submit.yaml`` for a test dataset, as ``mlverify submit init``
+    writes it (``metric_params`` are the metric's effective params); returns the test's paths."""
     paths_t = paths_of(roots, test)
     _, metric_params = _metric_version_and_params(metric, metric_params)
     profile = PlatformProfile(
@@ -492,7 +493,7 @@ def ledger_path(paths_t: DatasetPaths, profile: PlatformProfile) -> Path:
 
 
 def _event_fields(event: str, profile: PlatformProfile, fields: dict[str, Any]) -> dict[str, Any]:
-    """The fields the command that writes ``event`` fills in (``vcp submit stage``, ``upload``
+    """The fields the command that writes ``event`` fills in (``mlverify submit stage``, ``upload``
     / ``record``, ``score``, ``sync``, ``final``, ``select``, ``lock`` / ``unlock``)."""
     is_file = profile.submission_kind == "file"
     if event == "staged":
@@ -561,14 +562,14 @@ def write_ledger_row(
 def write_final(
     paths_t: DatasetPaths, profile: PlatformProfile, chosen: Sequence[str], *, ts: str = TS
 ) -> LedgerRow:
-    """``vcp submit final``: the ``final`` row, then the ``lock`` row it always writes."""
+    """``mlverify submit final``: the ``final`` row, then the ``lock`` row it always writes."""
     row = write_ledger_row(paths_t, profile, "final", None, chosen=list(chosen), ts=ts)
     write_ledger_row(paths_t, profile, "lock", None, ts=ts)
     return row
 
 
 def _backup_fields(event: str, fields: dict[str, Any]) -> dict[str, Any]:
-    """The fields ``vcp backup manifest`` / ``push`` / ``verify`` write."""
+    """The fields ``mlverify backup manifest`` / ``push`` / ``verify`` write."""
     if event == "manifest":
         return {
             "conclusion": "all",

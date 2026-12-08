@@ -3,18 +3,18 @@ import json
 import pytest
 
 from helpers import det_samples, make_card
-from vcp.core.errors import IntegrityError, InvariantError, RegistryError, ValidationFailed
-from vcp.core.hashing import sha256_file, sha256_text
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import (
+from mlverify.core.errors import IntegrityError, InvariantError, RegistryError, ValidationFailed
+from mlverify.core.hashing import sha256_file, sha256_text
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import (
     Dataset,
     append_unseal,
     read_samples_jsonl,
     samples_digest,
     write_samples_jsonl,
 )
-from vcp.data.schema import Box, Labels
-from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets
+from mlverify.data.schema import Box, Labels
+from mlverify.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets
 
 
 def test_write_is_sorted_and_hash_stable(tmp_path):

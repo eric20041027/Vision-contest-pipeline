@@ -15,12 +15,12 @@ import tempfile
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from vcp.core.atomic import write_once_text
-from vcp.core.build import build_string
-from vcp.provenance.backend import RequestedStrategy
-from vcp.provenance.index import dataset_heads
-from vcp.provenance.policy_bands import edges_decade, width
-from vcp.provenance.strategy import MaintenanceFeatures, ProvenancePolicy, select_strategy
+from mlverify.core.atomic import write_once_text
+from mlverify.core.build import build_string
+from mlverify.provenance.backend import RequestedStrategy
+from mlverify.provenance.index import dataset_heads
+from mlverify.provenance.policy_bands import edges_decade, width
+from mlverify.provenance.strategy import MaintenanceFeatures, ProvenancePolicy, select_strategy
 
 if __package__:
     from . import adaptive_benchmark as benchmark
@@ -131,7 +131,7 @@ def build_document(scenarios: list[Scenario], frozen: FrozenPair, work_dir: Path
     return {
         "kind": KIND,
         "spec": SPEC,
-        "vcp": build_string(),
+        "mlverify": build_string(),
         "seeds": list(DENSE_SEEDS),
         "policies": {
             method: {"policy_id": policy.id, "policy_sha256": frozen.sha256[method]}

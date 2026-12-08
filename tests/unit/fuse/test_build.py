@@ -11,10 +11,10 @@ from helpers import (
     perfect_predictions,
 )
 from legacy_names import fuse_under_the_other_name
-from vcp.core.build import build_string
-from vcp.core.errors import IntegrityError, PlanMismatchError, ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.fuse.build import (
+from mlverify.core.build import build_string
+from mlverify.core.errors import IntegrityError, PlanMismatchError, ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.fuse.build import (
     FRAMEWORK,
     NO_COMMON_SUBSET,
     OUTPUT_EXISTS,
@@ -26,16 +26,16 @@ from vcp.fuse.build import (
     record_path,
     write_record,
 )
-from vcp.fuse.fusers import FUSERS, register_fuser
-from vcp.fuse.recipes import recipe_sha, save_recipe
-from vcp.fuse.schema import Member, Recipe
-from vcp.measure.ingest import IngestSpec, ingest
-from vcp.measure.ledger import READINGS_LEDGER, ReadingsLedger
-from vcp.measure.measure import MeasureSpec, measure_run
-from vcp.measure.predictions import read_predictions, write_predictions
-from vcp.measure.prereg import create_prereg
-from vcp.measure.runs import load_run, run_dir
-from vcp.measure.schema import Prediction, PreRegistration
+from mlverify.fuse.fusers import FUSERS, register_fuser
+from mlverify.fuse.recipes import recipe_sha, save_recipe
+from mlverify.fuse.schema import Member, Recipe
+from mlverify.measure.ingest import IngestSpec, ingest
+from mlverify.measure.ledger import READINGS_LEDGER, ReadingsLedger
+from mlverify.measure.measure import MeasureSpec, measure_run
+from mlverify.measure.predictions import read_predictions, write_predictions
+from mlverify.measure.prereg import create_prereg
+from mlverify.measure.runs import load_run, run_dir
+from mlverify.measure.schema import Prediction, PreRegistration
 
 STAMP = "2026-09-05T00:00:00.000Z"
 
@@ -99,7 +99,9 @@ def test_build_writes_an_ordinary_run_with_provenance(roots, tmp_path):
         and rec.recipe_id == "r1"
         and rec.recipe_sha256 == card.source.config_hash
     )
-    assert rec.method == "wbf" and rec.method_version == "1" and rec.vcp_version == build_string()
+    assert (
+        rec.method == "wbf" and rec.method_version == "1" and rec.mlverify_version == build_string()
+    )
     assert rec.params["iou"] == "0.5" and rec.params["conf_type"] == "avg"
     assert [(m.run, m.weight, m.trained_on) for m in rec.members] == [
         ("perfect", 1.0, ["train"]),
@@ -244,9 +246,9 @@ def test_rebuild_refreshes_metadata_but_keeps_prior_subsets(roots, tmp_path):
     ds, plan, paths = det_with_runs(roots, tmp_path)
     _recipe(paths)
     first = _build(roots)
-    # Simulate a fuse.json written by an older vcp / fuser version.
+    # Simulate a fuse.json written by an older mlverify / fuser version.
     stale = load_record(roots.data, "fuse-r1").model_copy(
-        update={"method_version": "0", "vcp_version": "0.0.0"}
+        update={"method_version": "0", "mlverify_version": "0.0.0"}
     )
     write_record(roots.data, "fuse-r1", stale)
     # the member changes (re-ingested with other predictions) -> valA's fused bytes would change
@@ -267,7 +269,7 @@ def test_rebuild_refreshes_metadata_but_keeps_prior_subsets(roots, tmp_path):
     )
     res = _build(roots, replace=True)
     rec = load_record(roots.data, "fuse-r1")
-    assert rec.method_version == "1" and rec.vcp_version == build_string()
+    assert rec.method_version == "1" and rec.mlverify_version == build_string()
     assert rec.subsets["valA"].output_sha256 == res.subsets["valA"].sha256
     # the untouched subset's SubsetBuild is still carried forward from the first build
     assert rec.subsets["valB"].output_sha256 == first.subsets["valB"].sha256

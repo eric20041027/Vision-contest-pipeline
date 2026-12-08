@@ -6,6 +6,20 @@ from datetime import timedelta
 import pytest
 from typer.testing import CliRunner
 
+from mlverify.cli import app
+from mlverify.core.config import dump_yaml_model
+from mlverify.core.errors import IntegrityError, PlatformError, ValidationFailed
+from mlverify.core.time import parse_stamp, stamp, utc_now
+from mlverify.measure.measure import MeasureSpec, measure_run
+from mlverify.submit.actions import record, score, upload
+from mlverify.submit.adopt import adopt
+from mlverify.submit.ledger import SubmissionLedger
+from mlverify.submit.location import shared_ledger
+from mlverify.submit.platforms import kaggle
+from mlverify.submit.profile import init_profile
+from mlverify.submit.schema import LedgerRow, PlatformProfile, Quota
+from mlverify.submit.stage import StageSpec, stage
+from mlverify.submit.sync import sync
 from submit_fixtures import (
     EVAL,
     OUTDATED_WARNING,
@@ -15,20 +29,6 @@ from submit_fixtures import (
     seed_judgements,
     seed_test_runs,
 )
-from vcp.cli import app
-from vcp.core.config import dump_yaml_model
-from vcp.core.errors import IntegrityError, PlatformError, ValidationFailed
-from vcp.core.time import parse_stamp, stamp, utc_now
-from vcp.measure.measure import MeasureSpec, measure_run
-from vcp.submit.actions import record, score, upload
-from vcp.submit.adopt import adopt
-from vcp.submit.ledger import SubmissionLedger
-from vcp.submit.location import shared_ledger
-from vcp.submit.platforms import kaggle
-from vcp.submit.profile import init_profile
-from vcp.submit.schema import LedgerRow, PlatformProfile, Quota
-from vcp.submit.stage import StageSpec, stage
-from vcp.submit.sync import sync
 
 SECRET = "fakesecretfakesecretfakesecret1234"
 EMPTY = (0, "No submissions found", "")  # the list upload reads first, when it is empty
@@ -171,7 +171,7 @@ def test_upload_kaggle_with_quota(pair):
     _staged(pair, _profile(platform="kaggle", competition="c1", board_rule="best"))
     runner = FakeRunner([EMPTY, (0, f"KAGGLE_KEY={SECRET}\nSuccessfully submitted to c1", "")])
     out = upload(TEST, "S1", message="first", runner=runner, **_kw(pair))
-    assert out.row.source == "vcp" and out.row.confirmed and out.row.message == "S1 first"
+    assert out.row.source == "mlverify" and out.row.confirmed and out.row.message == "S1 first"
     assert out.result.confirmed and SECRET not in out.result.detail
     assert runner.calls[0][1:3] == ["competitions", "submissions"]  # the list comes first
     assert runner.calls[1][-4:] == ["-m", "S1 first", "-q", "c1"]
@@ -382,7 +382,7 @@ def test_after_final_the_chosen_id_goes_up_again_only_with_force(pair):
     r = CliRunner().invoke(app, ["submit", "final", "--dataset", TEST])
     verdict = [line for line in r.output.splitlines() if line.startswith("VERDICT ")][-1]
     assert r.exit_code == 0 and "chosen=S1" in verdict and "needs_reupload=S1" in verdict
-    assert f'vcp submit upload --dataset {TEST} --id S1 --force "final re-send"' in r.output
+    assert f'mlverify submit upload --dataset {TEST} --id S1 --force "final re-send"' in r.output
     with pytest.raises(ValidationFailed, match="already_uploaded: S1 was uploaded 1 time") as ei:
         upload(TEST, "S1", runner=FakeRunner([EMPTY]), **_kw(pair))
     assert str(ei.value).endswith('; pass --force "<reason>" to send it again')
@@ -425,7 +425,7 @@ def test_a_failed_cli_whose_upload_the_list_shows_is_recorded_once(pair, no_wait
     _staged(pair, _profile(platform="kaggle", competition="c1", board_rule="best"))
     listed = _first_row(31)
     out = upload(TEST, "S1", runner=FakeRunner([EMPTY, CLI_DOWN, _listing(listed)]), **_kw(pair))
-    assert (out.row.confirmed, out.row.platform_ref, out.row.source) == (True, "31", "vcp")
+    assert (out.row.confirmed, out.row.platform_ref, out.row.source) == (True, "31", "mlverify")
     assert (out.result.exit_code, out.result.readback, out.quota.used) == (1, "matched", 1)
     again = sync(TEST, runner=FakeRunner([_listing(listed)]), **_kw(pair))
     assert (again.foreign, again.bound) == (0, 0)  # its ref ties the entry to this very row
@@ -452,7 +452,7 @@ def test_a_failed_cli_the_list_does_not_show_fails_and_writes_nothing(pair, no_w
     assert pair.test_paths.submissions_log.read_bytes() == before
 
 
-def test_a_failed_cli_vcp_cannot_settle_fails_unconfirmed_and_writes_nothing(pair, no_wait):
+def test_a_failed_cli_mlverify_cannot_settle_fails_unconfirmed_and_writes_nothing(pair, no_wait):
     quota = Quota(per_day=5, day_tz="UTC")
     _staged(pair, _profile(platform="kaggle", competition="c1", board_rule="best", quota=quota))
     first = _first_row(777)
@@ -586,7 +586,7 @@ def test_no_sync_counts_read_back_warnings_and_early_failures_carry_none(pair, n
 
 def test_a_list_returning_platform_still_uploads(pair, monkeypatch):
     """The pre-sync wraps a plain list as a ``PlatformList`` with no warnings."""
-    from vcp.submit.platforms import PLATFORMS, UploadResult
+    from mlverify.submit.platforms import PLATFORMS, UploadResult
 
     class OldStyle:
         name = "kaggle"

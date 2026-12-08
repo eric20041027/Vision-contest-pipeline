@@ -9,8 +9,8 @@ import shutil
 import pytest
 from pydantic import ValidationError
 
-from vcp.artifact import store
-from vcp.artifact.authorization import (
+from mlverify.artifact import store
+from mlverify.artifact.authorization import (
     FILE,
     KIND,
     AuthorizationDoc,
@@ -24,12 +24,12 @@ from vcp.artifact.authorization import (
     load_authorization,
     parse_basis,
 )
-from vcp.artifact.schema import ArtifactSpec, InputRef
-from vcp.artifact.writer import ArtifactWriter
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.core.hashing import sha256_file, sha256_json
-from vcp.core.legacy import ROOT_LABEL_TWINS
-from vcp.core.paths import artifact_dir
+from mlverify.artifact.schema import ArtifactSpec, InputRef
+from mlverify.artifact.writer import ArtifactWriter
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.core.hashing import sha256_file, sha256_json
+from mlverify.core.legacy import ROOT_LABEL_TWINS
+from mlverify.core.paths import artifact_dir
 
 REASON = "50-sample benchmark passed"
 SHA = "ab" * 32

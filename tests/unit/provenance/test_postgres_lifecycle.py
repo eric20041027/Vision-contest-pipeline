@@ -16,10 +16,10 @@ from psycopg import connection as driver_connection
 from psycopg import pq
 from typer.testing import CliRunner
 
-from vcp.cli import app
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.provenance import postgres
-from vcp.provenance.backend import BackendConfig, BackendName
+from mlverify.cli import app
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.provenance import postgres
+from mlverify.provenance.backend import BackendConfig, BackendName
 
 SECRET = "synthetic-password-marker"
 HOST = "synthetic-private-host"
@@ -386,7 +386,7 @@ def test_harness_records_database_ownership_before_close_failure(offline_driver,
     with pytest.raises(ValidationFailed):
         factory.create()
     assert len(factory.clones) == 1
-    assert factory.clones[0][0].startswith("vcp_test_")
+    assert factory.clones[0][0].startswith("mlverify_test_")
 
 
 @pytest.mark.parametrize("sqlstate", [None, "host=" + HOST, "abcde", "08001\n", 8001])

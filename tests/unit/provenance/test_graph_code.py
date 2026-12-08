@@ -12,7 +12,7 @@ from contextlib import closing
 
 import pytest
 
-import vcp.data.evidence as evidence_module
+import mlverify.data.evidence as evidence_module
 from backup_fixtures import (
     attach_authorization,
     attach_snapshot,
@@ -20,22 +20,22 @@ from backup_fixtures import (
     make_fusion,
     make_world,
 )
+from mlverify.artifact.authorization import AuthorizeSpec, authorize
+from mlverify.artifact.schema import ArtifactSpec
+from mlverify.artifact.writer import ArtifactWriter
+from mlverify.code.schema import CodeRoot, CodeSection
+from mlverify.core.config import dump_yaml_model
+from mlverify.core.errors import IntegrityError
+from mlverify.core.paths import artifact_dir, provenance_index_path, store_path
+from mlverify.data.evidence_ref import add_refs
+from mlverify.measure.runs import load_run, save_run
+from mlverify.provenance.graph import ProvenanceGraph, build_graph
+from mlverify.provenance.index import ProvenanceIndex, graph_hash
+from mlverify.submit.schema import PlatformProfile
+from mlverify.submit.stage import StageSpec, stage
+from mlverify.train.records import load_record, save_record, train_dir
+from mlverify.train.schema import Attempt
 from submit_fixtures import EVAL, STAMP, TEST
-from vcp.artifact.authorization import AuthorizeSpec, authorize
-from vcp.artifact.schema import ArtifactSpec
-from vcp.artifact.writer import ArtifactWriter
-from vcp.code.schema import CodeRoot, CodeSection
-from vcp.core.config import dump_yaml_model
-from vcp.core.errors import IntegrityError
-from vcp.core.paths import artifact_dir, provenance_index_path, store_path
-from vcp.data.evidence_ref import add_refs
-from vcp.measure.runs import load_run, save_run
-from vcp.provenance.graph import ProvenanceGraph, build_graph
-from vcp.provenance.index import ProvenanceIndex, graph_hash
-from vcp.submit.schema import PlatformProfile
-from vcp.submit.stage import StageSpec, stage
-from vcp.train.records import load_record, save_record, train_dir
-from vcp.train.schema import Attempt
 
 COMMIT = "6f867fe" + "0" * 33
 

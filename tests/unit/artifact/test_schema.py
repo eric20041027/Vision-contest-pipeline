@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from vcp.artifact.schema import (
+from mlverify.artifact.schema import (
     RESERVED_NAMES,
     ArtifactManifest,
     ArtifactSpec,
@@ -122,7 +122,7 @@ def _manifest(**over) -> ArtifactManifest:
         "spec": _spec().model_dump(),
         "files": [_entry("a.json").model_dump(), _entry("b.npy").model_dump()],
         "created_at": STAMP,
-        "vcp_version": "0.4.0",
+        "mlverify_version": "0.4.0",
     }
     return ArtifactManifest.model_validate({**base, **over})
 

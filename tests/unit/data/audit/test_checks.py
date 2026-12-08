@@ -5,19 +5,19 @@ import numpy as np
 from PIL import Image
 
 from helpers import make_card, write_dicom_study, write_exif_image
-from vcp.core.paths import DatasetPaths
-from vcp.data.audit import AUDITS, get_check
-from vcp.data.audit.base import AuditContext, AuditOptions, run_audit
-from vcp.data.audit.coords import (
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.audit import AUDITS, get_check
+from mlverify.data.audit.base import AuditContext, AuditOptions, run_audit
+from mlverify.data.audit.coords import (
     box_problems,
     polygon_problems,
     read_import_skipped,
     suspicious_problems,
 )
-from vcp.data.dataset import Dataset
-from vcp.data.importers import get_importer
-from vcp.data.importers.base import ImportSpec
-from vcp.data.schema import Box, Labels, Mask, Sample, View
+from mlverify.data.dataset import Dataset
+from mlverify.data.importers import get_importer
+from mlverify.data.importers.base import ImportSpec
+from mlverify.data.schema import Box, Labels, Mask, Sample, View
 
 
 def _write(path: Path, arr: np.ndarray) -> None:
@@ -195,7 +195,7 @@ def test_duplicate_of_out_of_bounds_box_counts_as_out_of_bounds(roots):
 
 
 def test_size_cache_is_shared_between_boxes_and_polygons(roots, monkeypatch):
-    import vcp.data.audit.coords as coords
+    import mlverify.data.audit.coords as coords
 
     calls = []
     real = coords.image_header

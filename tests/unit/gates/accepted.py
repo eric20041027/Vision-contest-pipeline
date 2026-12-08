@@ -1,4 +1,4 @@
-"""Would the real CLI accept a command `vcp next` suggests, in the state it was suggested for?
+"""Would the real CLI accept a command `mlverify next` suggests, in the state it was suggested for?
 
 Checked without running it: the subcommand and every ``--option`` must exist, and the
 combinations a command refuses outright must not be there.
@@ -10,9 +10,9 @@ import shlex
 
 import typer.main
 
-from vcp.cli import app
-from vcp.gates.inputs import GateInputs
-from vcp.measure.runs import FUSE_FRAMEWORK
+from mlverify.cli import app
+from mlverify.gates.inputs import GateInputs
+from mlverify.measure.runs import FUSE_FRAMEWORK
 
 
 def _walk(root, tokens: list[str]):
@@ -61,7 +61,7 @@ def _stage(opts: dict[str, str | bool], inputs: GateInputs) -> list[str]:
 
 
 def _fuse_build(opts: dict[str, str | bool], inputs: GateInputs) -> list[str]:
-    """``vcp.fuse.build.resolve_subsets``: every member needs predictions on every subset named
+    """``mlverify.fuse.build.resolve_subsets``: every member needs predictions on every subset named
     (``check_members`` before it: and a run card on the recipe's plan)."""
     record = inputs.fuse_records.get(str(opts.get("--run")))
     if record is None:
@@ -107,6 +107,6 @@ def refusals(command: str, inputs: GateInputs) -> list[str]:
     """Why the real CLI would refuse ``command`` in the state ``inputs`` describes; empty when
     nothing that can be checked without running it stands in the way."""
     tokens = shlex.split(command)
-    if not tokens or tokens[0] != "vcp":
-        return ["not a vcp command"]
+    if not tokens or tokens[0] != "mlverify":
+        return ["not a mlverify command"]
     return _unknown(tokens) + _combinations(tokens, inputs)

@@ -3,11 +3,11 @@ import random
 import pytest
 
 from helpers import make_card
-from vcp.core.errors import ValidationFailed
-from vcp.data.dataset import Dataset
-from vcp.data.schema import Sample, View
-from vcp.fuse.fusers import FuseContext, MemberPredictions, get_fuser, resolve_params
-from vcp.measure.schema import PredBox, Prediction
+from mlverify.core.errors import ValidationFailed
+from mlverify.data.dataset import Dataset
+from mlverify.data.schema import Sample, View
+from mlverify.fuse.fusers import FuseContext, MemberPredictions, get_fuser, resolve_params
+from mlverify.measure.schema import PredBox, Prediction
 
 
 def _sample(sid: str, size: tuple[int, int] | None = (64, 64)) -> Sample:

@@ -3,10 +3,10 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from vcp.core.errors import ValidationFailed
-from vcp.data.importers import get_importer
-from vcp.data.importers.base import ImportSpec
-from vcp.data.importers.yolo import load_names
+from mlverify.core.errors import ValidationFailed
+from mlverify.data.importers import get_importer
+from mlverify.data.importers.base import ImportSpec
+from mlverify.data.importers.yolo import load_names
 
 
 def _img(path: Path, size=(100, 50)) -> None:

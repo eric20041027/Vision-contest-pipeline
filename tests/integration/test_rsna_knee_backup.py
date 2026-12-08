@@ -1,13 +1,13 @@
 """The evidence graph of a real dataset (`all`): listed only -- nothing is written under either
-real root, so the collector is used directly instead of `vcp backup manifest`."""
+real root, so the collector is used directly instead of `mlverify backup manifest`."""
 
 from __future__ import annotations
 
 import pytest
 
 from integration_helpers import load_real
-from vcp.backup.evidence import Collector
-from vcp.core.paths import DatasetPaths
+from mlverify.backup.evidence import Collector
+from mlverify.core.paths import DatasetPaths
 
 pytestmark = pytest.mark.realdata
 NAME = "rsna-knee"

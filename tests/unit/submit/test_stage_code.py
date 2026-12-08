@@ -8,6 +8,14 @@ import json
 import pytest
 from typer.testing import CliRunner
 
+from mlverify.cli import app
+from mlverify.code.snapshot import KIND
+from mlverify.core.config import dump_yaml_model, load_yaml_model
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.core.paths import artifact_dir
+from mlverify.submit.profile import init_profile
+from mlverify.submit.schema import PlatformProfile, Quota, Staged
+from mlverify.submit.stage import StageSpec, load_staged, stage
 from submit_fixtures import (
     EVAL,
     STAMP,
@@ -18,14 +26,6 @@ from submit_fixtures import (
     seed_test_runs,
     tie_code,
 )
-from vcp.cli import app
-from vcp.code.snapshot import KIND
-from vcp.core.config import dump_yaml_model, load_yaml_model
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.core.paths import artifact_dir
-from vcp.submit.profile import init_profile
-from vcp.submit.schema import PlatformProfile, Quota, Staged
-from vcp.submit.stage import StageSpec, load_staged, stage
 
 runner = CliRunner()
 GHOST = "code-0000000000000000"  # well-formed, and no snapshot has it

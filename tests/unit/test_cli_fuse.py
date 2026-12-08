@@ -4,12 +4,12 @@ import yaml
 from typer.testing import CliRunner
 
 from helpers import det_with_runs, noisy_predictions
-from vcp.cli import app
-from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
-from vcp.fuse.recipes import recipe_path, save_recipe
-from vcp.fuse.schema import Member, Recipe
-from vcp.measure.ingest import IngestSpec, ingest
-from vcp.measure.predictions import write_predictions
+from mlverify.cli import app
+from mlverify.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
+from mlverify.fuse.recipes import recipe_path, save_recipe
+from mlverify.fuse.schema import Member, Recipe
+from mlverify.measure.ingest import IngestSpec, ingest
+from mlverify.measure.predictions import write_predictions
 
 STAMP = "2026-09-05T00:00:00.000Z"
 
@@ -268,7 +268,10 @@ def test_replacing_measured_predictions_a_claim_names_warns_in_all_three_command
     assert r.exit_code == 0, r.output
     v = _last_verdict(r.output)
     assert "status=WARN" in v and "prediction_replaced=r1-admit-noisy,r1-admit-perfect" in v
-    assert "prediction_replaced: fuse-r1/valA" in r.output and "vcp next --dataset tiny" in r.output
+    assert (
+        "prediction_replaced: fuse-r1/valA" in r.output
+        and "mlverify next --dataset tiny" in r.output
+    )
     v = _last_verdict(runner.invoke(app, build).output)
     assert "status=OK" in v and "prediction_replaced" not in v  # cached now
 

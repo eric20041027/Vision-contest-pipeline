@@ -1,9 +1,9 @@
 import pytest
 
 from helpers import det_with_runs, noisy_predictions
-from vcp.core.errors import PlanMismatchError, ValidationFailed
-from vcp.fuse import ablate as ablate_module
-from vcp.fuse.ablate import (
+from mlverify.core.errors import PlanMismatchError, ValidationFailed
+from mlverify.fuse import ablate as ablate_module
+from mlverify.fuse.ablate import (
     CANDIDATE_MEASURED,
     SINGLE_MEMBER,
     VARIANT_CONFLICT,
@@ -12,17 +12,17 @@ from vcp.fuse.ablate import (
     admit_id,
     variant_id,
 )
-from vcp.fuse.build import RUN_BOUND_ELSEWHERE, BuildSpec, build_run
-from vcp.fuse.recipes import load_recipe, recipe_path, save_recipe
-from vcp.fuse.schema import Member, Recipe
-from vcp.measure.ingest import IngestSpec, ingest
-from vcp.measure.judge import JudgeSpec, judge_prereg
-from vcp.measure.ledger import ReadingsLedger
-from vcp.measure.measure import MeasureSpec, measure_run
-from vcp.measure.predictions import write_predictions
-from vcp.measure.prereg import list_preregs, load_prereg, measured_subsets, prereg_time
-from vcp.measure.runs import load_run, run_dir
-from vcp.measure.schema import PreRegistration
+from mlverify.fuse.build import RUN_BOUND_ELSEWHERE, BuildSpec, build_run
+from mlverify.fuse.recipes import load_recipe, recipe_path, save_recipe
+from mlverify.fuse.schema import Member, Recipe
+from mlverify.measure.ingest import IngestSpec, ingest
+from mlverify.measure.judge import JudgeSpec, judge_prereg
+from mlverify.measure.ledger import ReadingsLedger
+from mlverify.measure.measure import MeasureSpec, measure_run
+from mlverify.measure.predictions import write_predictions
+from mlverify.measure.prereg import list_preregs, load_prereg, measured_subsets, prereg_time
+from mlverify.measure.runs import load_run, run_dir
+from mlverify.measure.schema import PreRegistration
 
 STAMP = "2026-09-05T00:00:00.000Z"
 

@@ -9,15 +9,15 @@ from pathlib import Path
 import pytest
 
 from code_fixtures import also_loaded, write_file
-from vcp.artifact.schema import AUTHORIZATION_INPUT, CODE_INPUT_PREFIX, ArtifactSpec, InputRef
-from vcp.artifact.writer import ArtifactWriter
-from vcp.code import process
-from vcp.code.process import snapshot_inputs
-from vcp.code.scan import scan_root
-from vcp.code.snapshot import FILES_DIR, KIND, snapshot_json_path, write_snapshot
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import artifact_dir
+from mlverify.artifact.schema import AUTHORIZATION_INPUT, CODE_INPUT_PREFIX, ArtifactSpec, InputRef
+from mlverify.artifact.writer import ArtifactWriter
+from mlverify.code import process
+from mlverify.code.process import snapshot_inputs
+from mlverify.code.scan import scan_root
+from mlverify.code.snapshot import FILES_DIR, KIND, snapshot_json_path, write_snapshot
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import artifact_dir
 
 
 def _features(inputs: list[InputRef], artifact_id: str = "f1") -> ArtifactSpec:

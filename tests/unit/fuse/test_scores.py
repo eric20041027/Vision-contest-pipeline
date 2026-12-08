@@ -1,11 +1,11 @@
 import pytest
 
 from helpers import ML_CATS, REG_CATS, make_card, multilabel_samples, regression_samples
-from vcp.core.errors import ValidationFailed
-from vcp.data.dataset import Dataset
-from vcp.fuse.fusers import FuseContext, MemberPredictions, get_fuser, require_payload
-from vcp.fuse.fusers.scores import normalised_ranks
-from vcp.measure.schema import Prediction
+from mlverify.core.errors import ValidationFailed
+from mlverify.data.dataset import Dataset
+from mlverify.fuse.fusers import FuseContext, MemberPredictions, get_fuser, require_payload
+from mlverify.fuse.fusers.scores import normalised_ranks
+from mlverify.measure.schema import Prediction
 
 
 def _ctx(task: str, samples, cats) -> FuseContext:

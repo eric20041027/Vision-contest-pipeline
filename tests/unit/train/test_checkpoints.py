@@ -1,9 +1,9 @@
 import pytest
 
-from vcp.core.errors import ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import store_path
-from vcp.train.checkpoints import (
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import store_path
+from mlverify.train.checkpoints import (
     FINAL_AMBIGUOUS,
     drift,
     expand,
@@ -12,7 +12,7 @@ from vcp.train.checkpoints import (
     register,
     resolve_final,
 )
-from vcp.train.schema import TrainRecord
+from mlverify.train.schema import TrainRecord
 
 
 def _record() -> TrainRecord:

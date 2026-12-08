@@ -1,17 +1,17 @@
-"""Fused runs in `vcp next`: admitted member by member through `vcp fuse ablate`."""
+"""Fused runs in `mlverify next`: admitted member by member through `mlverify fuse ablate`."""
 
 from __future__ import annotations
 
 from legacy_names import fuse_under_the_other_name
-from vcp.fuse.build import record_path
-from vcp.gates.report import build_report
-from vcp.gates.rules_eval import claim_items
-from vcp.gates.rules_final import final_items
-from vcp.gates.rules_judge import held_claims, judge_items
-from vcp.gates.rules_submit import stage_items
-from vcp.measure.anchors import anchor_key, set_anchor
-from vcp.measure.metrics import params_key
-from vcp.measure.schema import Anchor
+from mlverify.fuse.build import record_path
+from mlverify.gates.report import build_report
+from mlverify.gates.rules_eval import claim_items
+from mlverify.gates.rules_final import final_items
+from mlverify.gates.rules_judge import held_claims, judge_items
+from mlverify.gates.rules_submit import stage_items
+from mlverify.measure.anchors import anchor_key, set_anchor
+from mlverify.measure.metrics import params_key
+from mlverify.measure.schema import Anchor
 
 from .accepted import refusals
 from .builders import (
@@ -65,7 +65,7 @@ def test_a_fused_run_is_claimed_through_fuse_ablate(roots):
     assert item.step == "claim"
     assert item.subject == "fuse-ens"
     assert item.command == (
-        "vcp fuse ablate --dataset demo --recipe ens --preregister --metric accuracy "
+        "mlverify fuse ablate --dataset demo --recipe ens --preregister --metric accuracy "
         "--bases valA,valB"
     )
 
@@ -87,8 +87,8 @@ def test_after_ablate_the_variants_are_measured_first_and_never_claimed(roots):
     items = judge_items(inputs)
     assert [i.subject for i in items] == ["ens-admit-a", "ens-admit-b"]
     assert [i.command for i in items] == [
-        "vcp eval measure --run fuse-ens-minus-a --metrics accuracy",
-        "vcp eval measure --run fuse-ens-minus-b --metrics accuracy",
+        "mlverify eval measure --run fuse-ens-minus-a --metrics accuracy",
+        "mlverify eval measure --run fuse-ens-minus-b --metrics accuracy",
     ]
 
 
@@ -137,10 +137,12 @@ def test_a_fused_run_rebuilt_from_a_changed_member_asks_for_the_member_file_firs
     items = judge_items(inputs)
     assert [i.subject for i in items] == ["ens-admit-a", "ens-admit-b"]  # judged PASS, unjudged
     member = (
-        "vcp eval ingest --run <member-run> --dataset demo --plan fixed-v1 --subset valA "
+        "mlverify eval ingest --run <member-run> --dataset demo --plan fixed-v1 --subset valA "
         "--format <format> --src <predictions> --replace"
     )
-    build = "vcp fuse build --dataset demo --recipe ens --run fuse-ens --subsets valA --replace"
+    build = (
+        "mlverify fuse build --dataset demo --recipe ens --run fuse-ens --subsets valA --replace"
+    )
     for item in items:
         assert (item.command, item.then) == (member, build)
         assert "prediction_replaced: fuse-ens/valA" in item.why and "member" in item.why
@@ -164,7 +166,7 @@ def test_a_claim_on_a_member_that_never_changed_does_not_hold_the_put_back(roots
     assert held_claims(inputs) == []
     items = judge_items(inputs)
     assert [i.subject for i in items] == ["ens-admit-a", "ens-admit-b"]
-    assert all(i.command.startswith("vcp eval ingest --run <member-run> ") for i in items)
+    assert all(i.command.startswith("mlverify eval ingest --run <member-run> ") for i in items)
 
 
 def test_a_member_put_back_is_held_while_it_would_cost_a_claim_on_that_member(roots):
@@ -200,7 +202,7 @@ def test_a_fused_run_missing_a_subset_is_built_there_not_ingested(roots):
     write_prereg(paths, "p1", baseline="baseline", candidate="fuse-ens")
     (item,) = judge_items(inputs_for(roots))
     assert item.command == (
-        "vcp fuse build --dataset demo --recipe ens --run fuse-ens --subsets valB"
+        "mlverify fuse build --dataset demo --recipe ens --run fuse-ens --subsets valB"
     )
 
 
@@ -213,7 +215,7 @@ def test_a_fused_candidate_whose_member_lacks_an_eval_subset_ingests_the_member_
     write_prereg(paths, "p1", baseline="baseline", candidate="fuse-ens")
     (item,) = judge_items(inputs_for(roots))
     assert item.command == (
-        "vcp eval ingest --run c --dataset demo --plan fixed-v1 --subset valB "
+        "mlverify eval ingest --run c --dataset demo --plan fixed-v1 --subset valB "
         "--format <format> --src <predictions>"
     )
     assert "Member c" in item.why and "valB" in item.why and "fuse build" in item.why
@@ -224,7 +226,7 @@ def test_a_fused_run_whose_member_has_no_card_ingests_that_member(roots):
     write_fused_run(roots, "ens", ["a", "ghost"], subsets=("valA",))
     write_prereg(paths, "p1", baseline="baseline", candidate="fuse-ens")
     (item,) = judge_items(inputs_for(roots))
-    assert item.command.startswith("vcp eval ingest --run ghost --dataset demo ")
+    assert item.command.startswith("mlverify eval ingest --run ghost --dataset demo ")
     assert "--subset valB " in item.command
     assert item.command.endswith("--trained-on train")  # a new run names what it trained on
 
@@ -237,7 +239,7 @@ def test_a_fused_member_of_a_fused_run_is_followed_down_to_its_own_members(roots
     write_fused_run(roots, "outer", ["fuse-inner", "b"], subsets=("valA",))
     write_prereg(paths, "p1", baseline="baseline", candidate="fuse-outer")
     (item,) = judge_items(inputs_for(roots))
-    assert item.command.startswith("vcp eval ingest --run c ")
+    assert item.command.startswith("mlverify eval ingest --run c ")
     assert "--subset valB " in item.command
 
 
@@ -258,7 +260,7 @@ def _fused_upload(roots, with_holdout: tuple[str, ...]):
 def test_a_fused_run_whose_member_lacks_the_subset_ingests_the_member_first(roots):
     _fused_upload(roots, with_holdout=())
     (item,) = final_items(inputs_for(roots, test=TEST))
-    assert item.command.startswith("vcp eval ingest --run a ")
+    assert item.command.startswith("mlverify eval ingest --run a ")
     assert "--subset holdout " in item.command
     assert "fuse build" not in item.command
     assert "--trained-on" not in item.command  # a keeps the trained_on on its card
@@ -268,7 +270,7 @@ def test_a_fused_run_whose_member_lacks_the_subset_ingests_the_member_first(root
 def test_the_first_member_lacking_the_subset_in_member_order_is_ingested(roots):
     _fused_upload(roots, with_holdout=("a",))
     (item,) = final_items(inputs_for(roots, test=TEST))
-    assert item.command.startswith("vcp eval ingest --run b ")
+    assert item.command.startswith("mlverify eval ingest --run b ")
     assert "--subset holdout " in item.command
 
 
@@ -276,7 +278,7 @@ def test_a_fused_run_whose_members_all_have_the_subset_is_rebuilt(roots):
     _fused_upload(roots, with_holdout=("a", "b"))
     (item,) = final_items(inputs_for(roots, test=TEST))
     assert item.command == (
-        "vcp fuse build --dataset demo --recipe ens --run fuse-ens --subsets holdout"
+        "mlverify fuse build --dataset demo --recipe ens --run fuse-ens --subsets holdout"
     )
 
 
@@ -289,7 +291,7 @@ def test_a_run_that_is_a_claims_baseline_is_not_a_new_candidate(roots):
 
 
 def test_next_treats_a_run_fused_under_the_other_name_as_fused(roots):
-    from vcp.measure.runs import run_dir
+    from mlverify.measure.runs import run_dir
 
     _members(roots)
     write_fused_run(roots, "ens", ["a", "b"])

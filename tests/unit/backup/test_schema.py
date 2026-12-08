@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from vcp.backup.schema import (
+from mlverify.backup.schema import (
     CARD_ROLES,
     LEDGER_ROLES,
     ROLES,
@@ -11,8 +11,8 @@ from vcp.backup.schema import (
     Manifest,
     RemoteCopy,
 )
-from vcp.core.errors import ValidationFailed
-from vcp.core.paths import DatasetPaths
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.paths import DatasetPaths
 
 STAMP = "2026-09-06T00:00:00.000Z"
 
@@ -110,8 +110,8 @@ def test_manifest_uniqueness_and_bytes():
         dataset="d",
         conclusion="run:r1",
         created_at=STAMP,
-        vcp_version="0",
-        data_root="C:/vcp-data",
+        mlverify_version="0",
+        data_root="C:/mlverify-data",
         files=[
             _entry(),
             _entry(

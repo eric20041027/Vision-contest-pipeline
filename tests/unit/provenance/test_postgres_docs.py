@@ -97,7 +97,7 @@ def test_postgres_benchmark_and_handoff_preserve_evidence_boundaries():
 def test_benchmark_reproduction_has_its_own_secret_safe_opt_in_preflight():
     text = GUIDE.read_text(encoding="utf-8")
     for contract in (
-        "VCP_TEST_PG_SERVICE",
+        "MLVERIFY_TEST_PG_SERVICE",
         "PGSERVICEFILE",
         "PGPASSFILE",
         "absolute temporary file paths",

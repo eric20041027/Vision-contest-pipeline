@@ -3,12 +3,12 @@
 
 import pytest
 
-from vcp.core import lock
-from vcp.core.config import dump_yaml_model
-from vcp.core.errors import ValidationFailed, VcpError
-from vcp.core.paths import DatasetPaths
-from vcp.submit.ledger import SubmissionLedger, ends_whole
-from vcp.submit.location import (
+from mlverify.core import lock
+from mlverify.core.config import dump_yaml_model
+from mlverify.core.errors import MLverifyError, ValidationFailed
+from mlverify.core.paths import DatasetPaths
+from mlverify.submit.ledger import SubmissionLedger, ends_whole
+from mlverify.submit.location import (
     ledger_lock_file,
     locate,
     read_only,
@@ -16,7 +16,7 @@ from vcp.submit.location import (
     shared_ledgers,
     transaction,
 )
-from vcp.submit.schema import LedgerRow, PlatformProfile
+from mlverify.submit.schema import LedgerRow, PlatformProfile
 
 STAMP = "2026-09-28T00:00:00.000Z"
 
@@ -45,7 +45,7 @@ def _note(text):
 
 
 def _adopted_empty(paths):
-    """What ``vcp submit ledger adopt`` leaves when there was no history: an empty shared
+    """What ``mlverify submit ledger adopt`` leaves when there was no history: an empty shared
     ledger."""
     shared_ledger(paths).parent.mkdir(parents=True, exist_ok=True)
     shared_ledger(paths).write_bytes(b"")
@@ -100,7 +100,7 @@ def test_a_transaction_holds_the_ledgers_lock_and_reads_after_taking_it(roots, m
         assert ledger.path == shared_ledger(paths) and ledger.rows == []
         ledger.append(_note("mine"))
         # the lock is held for the whole body: this process asking again is refused at once
-        with pytest.raises(VcpError, match=r"locked: .* is already held by this process"):
+        with pytest.raises(MLverifyError, match=r"locked: .* is already held by this process"):
             with transaction(paths, profile, command="submit.unlock"):
                 pass
     with transaction(paths, profile, command="submit.unlock") as ledger:

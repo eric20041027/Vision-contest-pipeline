@@ -11,14 +11,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from vcp.code import generated, trace
-from vcp.code.generated import generated_locations, register_generated
-from vcp.code.trace import TracedRoot, classify_file, classify_modules, site_dirs, stdlib_dirs
-from vcp.core import paths
-from vcp.core.errors import ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.core.legacy import ENV_RENAMED
-from vcp.core.paths import path_key
+from mlverify.code import generated, trace
+from mlverify.code.generated import generated_locations, register_generated
+from mlverify.code.trace import TracedRoot, classify_file, classify_modules, site_dirs, stdlib_dirs
+from mlverify.core import paths
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.legacy import ENV_RENAMED
+from mlverify.core.paths import path_key
 
 
 def _module(name: str, file: Path | str | None) -> types.ModuleType:
@@ -106,7 +106,7 @@ def test_a_module_from_a_nested_work_tree_in_a_plain_root_is_a_gap(tmp_path):
     """A plain root's scan does not enter a directory holding ``.git`` (final review, Important
     3), so a module imported from it is ``unlisted`` -- the gap that tells the user to add it with
     ``--code-root`` -- and its bytes are not read."""
-    from vcp.code.scan import scan_root
+    from mlverify.code.scan import scan_root
 
     work = tmp_path / "work"
     mine = _write(work / "train.py")
@@ -282,7 +282,7 @@ SESSION = SimpleNamespace(run_id="r", data_root=Path("data"), attempt=2)
 def _armable(monkeypatch) -> list[tuple]:
     """A process that would arm: tracing on, no rank, not a worker, not armed yet. Returns the
     calls ``atexit.register`` gets."""
-    monkeypatch.delenv("VCP_CODE_TRACE", raising=False)
+    monkeypatch.delenv("MLVERIFY_CODE_TRACE", raising=False)
     monkeypatch.delenv("RANK", raising=False)
     monkeypatch.setattr(trace, "_ARMED", False)
     monkeypatch.setattr(trace.multiprocessing, "parent_process", lambda: None)
@@ -291,7 +291,7 @@ def _armable(monkeypatch) -> list[tuple]:
     return calls
 
 
-@pytest.mark.parametrize("env", [{"VCP_CODE_TRACE": "0"}, {"RANK": "1"}])
+@pytest.mark.parametrize("env", [{"MLVERIFY_CODE_TRACE": "0"}, {"RANK": "1"}])
 def test_arm_skips_the_off_switch_and_other_ranks(monkeypatch, env):
     calls = _armable(monkeypatch)
     for name, value in env.items():
@@ -351,4 +351,4 @@ def test_a_failing_trace_is_one_line_and_raises_nothing(monkeypatch, capsys):
 
     monkeypatch.setattr(trace, "write_trace", broken)
     trace._at_exit("r", Path("data"), 1, os.getpid())
-    assert capsys.readouterr().err == "[vcp] code trace skipped: KeyboardInterrupt: late\n"
+    assert capsys.readouterr().err == "[mlverify] code trace skipped: KeyboardInterrupt: late\n"

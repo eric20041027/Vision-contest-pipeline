@@ -5,18 +5,18 @@ import json
 import pytest
 
 from helpers import det_samples, make_card
-from vcp.artifact.schema import ArtifactSpec, InputRef
-from vcp.artifact.store import verify
-from vcp.artifact.writer import ArtifactWriter
-from vcp.core.config import dump_yaml_model
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import DatasetPaths, artifact_dir
-from vcp.data.dataset import Dataset
-from vcp.data.schema import Sample
-from vcp.data.source_audit import write_source_audit
-from vcp.provenance.diff import DatasetDiffSpec, create_dataset_diff, load_dataset_diff
-from vcp.provenance.schema import (
+from mlverify.artifact.schema import ArtifactSpec, InputRef
+from mlverify.artifact.store import verify
+from mlverify.artifact.writer import ArtifactWriter
+from mlverify.core.config import dump_yaml_model
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import DatasetPaths, artifact_dir
+from mlverify.data.dataset import Dataset
+from mlverify.data.schema import Sample
+from mlverify.data.source_audit import write_source_audit
+from mlverify.provenance.diff import DatasetDiffSpec, create_dataset_diff, load_dataset_diff
+from mlverify.provenance.schema import (
     ChangeDomain,
     ChangeType,
     DatasetDiffSummary,

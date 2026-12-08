@@ -1,4 +1,4 @@
-"""The repository's skills double as the Claude Code plugin ``vcp``: `.claude/` is the plugin
+"""The repository's skills double as the Claude Code plugin ``mlverify``: `.claude/` is the plugin
 root (`.claude/.claude-plugin/plugin.json`, skills in `.claude/skills/`) and the repository root
 is its marketplace (`.claude-plugin/marketplace.json`). These tests keep the three views of one
 skill set -- project skills, the plugin, and the `.agents/skills` mirror Codex reads -- in step."""
@@ -10,7 +10,7 @@ from pathlib import Path
 
 import yaml
 
-import vcp
+import mlverify
 
 ROOT = Path(__file__).resolve().parents[2]
 MARKETPLACE = ROOT / ".claude-plugin" / "marketplace.json"
@@ -45,14 +45,14 @@ def test_the_marketplace_points_at_the_plugin_that_holds_the_skills():
     manifest = json.loads((plugin_root / ".claude-plugin" / "plugin.json").read_text("utf-8"))
 
     assert plugin_root == (ROOT / ".claude").resolve()
-    assert manifest["name"] == marketplace["plugins"][0]["name"] == "vcp"
+    assert manifest["name"] == marketplace["plugins"][0]["name"] == "mlverify"
     assert (plugin_root / "skills").resolve() == SKILLS.resolve()
 
 
 def test_the_plugin_version_is_the_package_version():
     manifest = json.loads((_plugin_root() / ".claude-plugin" / "plugin.json").read_text("utf-8"))
 
-    assert manifest["version"] == vcp.__version__
+    assert manifest["version"] == mlverify.__version__
 
 
 def test_every_skill_is_named_after_its_directory_and_says_when_to_use_it():

@@ -1,15 +1,15 @@
 import numpy as np
 import pytest
 
-from vcp.core.errors import ValidationFailed
-from vcp.data.schema import Mask
-from vcp.measure.masks import decode_rle, mask_array, rasterize_polygon
-from vcp.measure.schema import PredMask
+from mlverify.core.errors import ValidationFailed
+from mlverify.data.schema import Mask
+from mlverify.measure.masks import decode_rle, mask_array, rasterize_polygon
+from mlverify.measure.schema import PredMask
 
 
 def test_rasterize_polygon_axis_aligned():
     # Ruling 1 (superseded): rasterised via pycocotools (frPyObjects + decode), not Pillow's
-    # boundary-inclusive fill -- 6 px, matching the shoelace area (vcp.data.exporters.coco.
+    # boundary-inclusive fill -- 6 px, matching the shoelace area (mlverify.data.exporters.coco.
     # polygon_area) and pycocotools.mask.frPyObjects+decode run directly on this fixture, not
     # the 12 px of Pillow's fill.
     m = rasterize_polygon([[1, 1, 4, 1, 4, 3, 1, 3]], 6, 5)
@@ -129,8 +129,8 @@ def test_decode_rle_uncompressed_counts_not_summing_to_area_is_validation_failed
 
 
 # --- compressed RLE failure modes: an empty counts string (pycocotools does not error on this
-# itself -- it reads past the end of the buffer -- so vcp must reject it before calling in), and
-# a non-empty string pycocotools genuinely cannot decode.
+# itself -- it reads past the end of the buffer -- so mlverify must reject it before calling in),
+# and a non-empty string pycocotools genuinely cannot decode.
 
 
 def test_decode_rle_compressed_rejects_empty_counts():

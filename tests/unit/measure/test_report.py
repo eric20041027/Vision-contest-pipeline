@@ -6,32 +6,32 @@ from datetime import timedelta
 import pytest
 
 from helpers import det_with_runs, make_label_set, perfect_predictions
-from vcp.core.errors import VcpError
-from vcp.core.time import parse_stamp, stamp
-from vcp.data.access.access import DatasetAccess
-from vcp.fuse.build import write_record
-from vcp.fuse.schema import FuseRecord, MemberRecord
-from vcp.measure.ingest import IngestSpec, ingest
-from vcp.measure.judge import JudgeSpec, judge_prereg
-from vcp.measure.ledger import ReadingsLedger
-from vcp.measure.measure import MeasureSpec, measure_run
-from vcp.measure.metrics import METRICS, applicable_metrics
-from vcp.measure.plugins import load_plugins
-from vcp.measure.predictions import write_predictions
-from vcp.measure.prereg import create_prereg, prereg_time
-from vcp.measure.provenance import attach_receipts
-from vcp.measure.report import last_vs_last, report_rows, status
-from vcp.measure.runs import FUSE_FRAMEWORK, load_run, save_run
-from vcp.measure.schema import PreRegistration, RunCard, RunSource
-from vcp.measure.sigma import SigmaSpec, estimate_sigma_result
+from mlverify.core.errors import MLverifyError
+from mlverify.core.time import parse_stamp, stamp
+from mlverify.data.access.access import DatasetAccess
+from mlverify.fuse.build import write_record
+from mlverify.fuse.schema import FuseRecord, MemberRecord
+from mlverify.measure.ingest import IngestSpec, ingest
+from mlverify.measure.judge import JudgeSpec, judge_prereg
+from mlverify.measure.ledger import ReadingsLedger
+from mlverify.measure.measure import MeasureSpec, measure_run
+from mlverify.measure.metrics import METRICS, applicable_metrics
+from mlverify.measure.plugins import load_plugins
+from mlverify.measure.predictions import write_predictions
+from mlverify.measure.prereg import create_prereg, prereg_time
+from mlverify.measure.provenance import attach_receipts
+from mlverify.measure.report import last_vs_last, report_rows, status
+from mlverify.measure.runs import FUSE_FRAMEWORK, load_run, save_run
+from mlverify.measure.schema import PreRegistration, RunCard, RunSource
+from mlverify.measure.sigma import SigmaSpec, estimate_sigma_result
 
 # ruling 2: a distinct module name per plugin test, so a leaked det metric from one cannot
 # break the other's (or Task 6/7's) exact-equality applicable_metrics("det") assertions.
 PLUGIN = "myplug_report"
 PLUGIN_SOURCE = "\n".join(
     [
-        "from vcp.measure.metrics import register_metric",
-        "from vcp.measure.schema import MetricResult",
+        "from mlverify.measure.metrics import register_metric",
+        "from mlverify.measure.schema import MetricResult",
         "",
         "",
         "class One:",
@@ -251,7 +251,7 @@ def test_load_plugins(tmp_path, monkeypatch):
     try:
         assert load_plugins([PLUGIN]) == [PLUGIN]
         assert "constant_one" in METRICS and "constant_one" in applicable_metrics("det")
-        with pytest.raises(VcpError, match="cannot import plugin"):
+        with pytest.raises(MLverifyError, match="cannot import plugin"):
             load_plugins(["definitely_missing_module"])
         assert load_plugins(None) == []
     finally:
@@ -320,7 +320,7 @@ def test_status_survives_a_fused_run_whose_member_cannot_be_read(roots, tmp_path
                 MemberRecord(run="perfect", weight=1.0, trained_on=["train"]),
                 MemberRecord(run="gone", weight=1.0, trained_on=["train"]),
             ],
-            vcp_version="0",
+            mlverify_version="0",
         ),
     )
     st = status(paths)

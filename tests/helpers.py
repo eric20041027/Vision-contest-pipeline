@@ -15,17 +15,17 @@ import numpy as np
 import pytest
 from PIL import Image
 
-import vcp
-from vcp.core.errors import ValidationFailed
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import Dataset
-from vcp.data.labels import LabelSetSpec, LabelSetSummary, create_label_set
-from vcp.data.schema import Box, Category, DatasetCard, Labels, Mask, Sample, SourceInfo, View
-from vcp.data.source_audit import write_source_audit
-from vcp.data.split import DEFAULT_SUBSETS, SplitPlan, build_plan, parse_subsets, save_plan
-from vcp.measure.ingest import IngestSpec, ingest
-from vcp.measure.predictions import write_predictions
-from vcp.measure.schema import PredBox, Prediction, PredMask
+import mlverify
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import Dataset
+from mlverify.data.labels import LabelSetSpec, LabelSetSummary, create_label_set
+from mlverify.data.schema import Box, Category, DatasetCard, Labels, Mask, Sample, SourceInfo, View
+from mlverify.data.source_audit import write_source_audit
+from mlverify.data.split import DEFAULT_SUBSETS, SplitPlan, build_plan, parse_subsets, save_plan
+from mlverify.measure.ingest import IngestSpec, ingest
+from mlverify.measure.predictions import write_predictions
+from mlverify.measure.schema import PredBox, Prediction, PredMask
 
 CATS = [Category(id=0, name="cat"), Category(id=1, name="dog"), Category(id=2, name="bird")]
 ML_CATS = [Category(id=0, name="acl"), Category(id=1, name="mcl"), Category(id=2, name="effusion")]
@@ -465,7 +465,7 @@ def write_coco_results(
     path: Path, export_dir: Path, preds: list[Prediction], *, score: float = 0.9
 ) -> int:
     """Write a detector's COCO results file (``[{image_id, category_id, bbox, score}]``) for
-    ``preds``, mapping sample ids to image ids through a real ``vcp data export --format coco``
+    ``preds``, mapping sample ids to image ids through a real ``mlverify data export --format coco``
     directory's ``instances.json``. Returns the number of result rows written.
 
     A prediction with no boxes contributes no row at all -- that is how a results file says
@@ -535,14 +535,15 @@ def seed_tiny(roots: Any, samples: list[Sample] | None = None) -> tuple[Dataset,
     return ds, plan
 
 
-# The training child of the `vcp train run` tests (`fake_train.py` in the conftest's `work`): it
-# prints what the wrapper put in its environment, writes two checkpoints under `weights/`, ticks
+# The training child of the `mlverify train run` tests (`fake_train.py` in the conftest's `work`):
+# it prints what the wrapper put in its environment, writes two checkpoints under `weights/`, ticks
 # for five seconds when its second argument is `sleep`, and exits with its first argument.
 FAKE = """
 import os, sys, time
 from pathlib import Path
-print("VCP_RUN_ID", os.environ.get("VCP_RUN_ID"))
-print("VCP_SEED", os.environ.get("VCP_SEED"), "HASHSEED", os.environ.get("PYTHONHASHSEED"))
+print("MLVERIFY_RUN_ID", os.environ.get("MLVERIFY_RUN_ID"))
+seed = os.environ.get("MLVERIFY_SEED")
+print("MLVERIFY_SEED", seed, "HASHSEED", os.environ.get("PYTHONHASHSEED"))
 code = int(sys.argv[1]) if len(sys.argv) > 1 else 0
 Path("weights").mkdir(exist_ok=True)
 Path("weights/best.pt").write_bytes(b"best-" + str(code).encode())
@@ -556,26 +557,28 @@ sys.exit(code)
 
 
 def seed_train(roots: Any) -> tuple[Dataset, SplitPlan]:
-    """What a `vcp train run` test trains on: ``seed_tiny``'s dataset ``tiny`` and plan
+    """What a `mlverify train run` test trains on: ``seed_tiny``'s dataset ``tiny`` and plan
     ``fixed-v1``, with the images its card points at on disk, so a child may read them."""
     samples = det_samples(40, seed=0)
     write_images(roots.data / "raw" / "tiny", samples)
     return seed_tiny(roots, samples)
 
 
-# The vcp package this test session imports. `trace_on` makes it the one editable code root, the
-# way a training venv with an editable vcp has it (as a package, not the whole checkout).
-VCP_PACKAGE = Path(vcp.__file__).resolve().parent
+# The mlverify package this test session imports. `trace_on` makes it the one editable code root,
+# the way a training venv with an editable mlverify has it (as a package, not the whole checkout).
+MLVERIFY_PACKAGE = Path(mlverify.__file__).resolve().parent
 
 
 def trace_on(monkeypatch: pytest.MonkeyPatch) -> None:
     """Undo the conftest's ``_code_tracking_off`` for one test: the child may trace its imports
-    (``VCP_CODE_TRACE`` unset) and the training venv has one editable distribution, ``vcp`` at
-    ``VCP_PACKAGE``."""
-    from vcp.code import roots
+    (``MLVERIFY_CODE_TRACE`` unset) and the training venv has one editable distribution,
+    ``mlverify`` at ``MLVERIFY_PACKAGE``."""
+    from mlverify.code import roots
 
-    monkeypatch.delenv("VCP_CODE_TRACE", raising=False)
-    monkeypatch.setattr(roots, "editables_of", lambda raw: [roots.Editable("vcp", VCP_PACKAGE)])
+    monkeypatch.delenv("MLVERIFY_CODE_TRACE", raising=False)
+    monkeypatch.setattr(
+        roots, "editables_of", lambda raw: [roots.Editable("mlverify", MLVERIFY_PACKAGE)]
+    )
 
 
 def make_label_set(
@@ -606,9 +609,9 @@ def make_label_set(
 
 GIT_CONFIG = (
     "-c",
-    "user.name=vcp-test",
+    "user.name=mlverify-test",
     "-c",
-    "user.email=vcp-test@example.invalid",
+    "user.email=mlverify-test@example.invalid",
     "-c",
     "commit.gpgsign=false",
     "-c",
@@ -639,7 +642,7 @@ def git(repo: Path, *args: str) -> str:
 
 def git_repo(path: Path, files: dict[str, bytes] | None = None) -> Path:
     """A repository at ``path`` whose one commit holds ``files`` (default: ``train.py``). Its own
-    config pins ``core.autocrlf=false``, so vcp's git calls see the bytes the test wrote."""
+    config pins ``core.autocrlf=false``, so mlverify's git calls see the bytes the test wrote."""
     path.mkdir(parents=True, exist_ok=True)
     git(path, "init", "-q")
     git(path, "config", "core.autocrlf", "false")
@@ -667,8 +670,9 @@ def full_disk_on_append(
     in append mode, so our bytes then land after theirs, not at the offset ``tell()`` gave.
 
     The patch is on ``Path.open`` for ``target`` in an append mode, which is how every
-    append-only writer in vcp opens its file (through ``vcp.core.atomic.append_whole_line``);
-    other paths, and reads of ``target``, are untouched."""
+    append-only writer in mlverify opens its file (through
+    ``mlverify.core.atomic.append_whole_line``); other paths, and reads of ``target``, are
+    untouched."""
     real_open = Path.open
     error = OSError(errno.ENOSPC, "No space left on device")
 
@@ -709,3 +713,37 @@ def full_disk_on_append(
 
     monkeypatch.setattr(Path, "open", patched)
     return error
+
+
+def clear_tool_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Remove every environment variable of the tool, under its current and its other spelling
+    (``legacy.ENV_RENAMED``), so nothing the machine sets reaches a test: a variable set under
+    the other spelling alone would fail a read with ``renamed:``."""
+    from mlverify.core.legacy import ENV_RENAMED
+
+    for name in (*ENV_RENAMED, *ENV_RENAMED.values()):
+        monkeypatch.delenv(name, raising=False)
+
+
+def contest_module(name: str) -> Any:
+    """Import a module of a finished contest under ``projects/``, or skip the test.
+
+    That code is a record: its checkpoints carry the hash of its files, so it is never edited,
+    and it imports the package under the name the package had when the contest ran. Once the
+    package is renamed the code runs only in the contest's own tagged worktree, and a test that
+    needs it has nothing to run against here."""
+    import importlib
+
+    from legacy_names import other_name
+    from mlverify.core.legacy import DISTRIBUTION_RENAMED
+
+    try:
+        return importlib.import_module(name)
+    except ModuleNotFoundError as error:
+        missing = (error.name or "").split(".")[0]
+        if missing != other_name(DISTRIBUTION_RENAMED, mlverify.__name__):
+            raise
+        pytest.skip(
+            f"{name} imports `{missing}`, the name this package had when the contest ran; "
+            "projects/ is a record and is not rewritten"
+        )

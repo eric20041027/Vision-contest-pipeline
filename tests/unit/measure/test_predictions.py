@@ -11,15 +11,15 @@ from helpers import (
     perfect_predictions,
     regression_samples,
 )
-from vcp.core.errors import ValidationFailed
-from vcp.data.dataset import Dataset
-from vcp.measure.predictions import (
+from mlverify.core.errors import ValidationFailed
+from mlverify.data.dataset import Dataset
+from mlverify.measure.predictions import (
     check_predictions,
     predictions_by_id,
     read_predictions,
     write_predictions,
 )
-from vcp.measure.schema import PredBox, Prediction
+from mlverify.measure.schema import PredBox, Prediction
 
 
 def test_write_read_roundtrip_sorted_lf(tmp_path):
@@ -53,7 +53,7 @@ def test_check_predictions_det_rules():
         check_predictions(bad_cat, ds, ids)
     ghost = [Prediction(sample_id="ghost", boxes=[])]
     # F3: the hint must actually say how to skip such rows, not just say "unknown".
-    # 4-3: and it must not name a command -- this check also runs under `vcp fuse build`, which
+    # 4-3: and it must not name a command -- this check also runs under `mlverify fuse build`, which
     # has no --opt of its own, so the hint speaks of the option, not of how to type it.
     with pytest.raises(ValidationFailed, match="allow_unknown") as ei:
         check_predictions(ghost, ds, ids)

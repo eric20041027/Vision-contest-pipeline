@@ -282,8 +282,8 @@ GATE: list[tuple[str, str, dict[str, list[str]]]] = [
     ),
     (
         "VCP-043 (#26)",
-        "train: the child learns its attempt number (VCP_ATTEMPT, Session.attempt) and it agrees "
-        "with its receipt ids, after --resume and after a crash too",
+        "train: the child learns its attempt number (MLVERIFY_ATTEMPT, Session.attempt) and it "
+        "agrees with its receipt ids, after --resume and after a crash too",
         {
             "tests/unit/train/test_run.py": [
                 "test_the_child_knows_its_attempt_and_its_receipts_agree",
@@ -362,7 +362,7 @@ GATE: list[tuple[str, str, dict[str, list[str]]]] = [
             "tests/unit/submit/test_actions.py": [
                 "test_a_failed_cli_whose_upload_the_list_shows_is_recorded_once",
                 "test_a_failed_cli_the_list_does_not_show_fails_and_writes_nothing",
-                "test_a_failed_cli_vcp_cannot_settle_fails_unconfirmed_and_writes_nothing",
+                "test_a_failed_cli_mlverify_cannot_settle_fails_unconfirmed_and_writes_nothing",
             ],
             "tests/unit/test_e2e_backup.py": [
                 "test_an_old_incomplete_manifest_is_caught_and_replaced",
@@ -451,8 +451,8 @@ GATE: list[tuple[str, str, dict[str, list[str]]]] = [
         "submit: select --record writes one selected row per distinct set and status says "
         "missing / slots / differs; sync and upload count the platform CLI's warning lines; "
         "train: low_disk: before the first write and after a failed attempt, disk_full: from "
-        "the console and from vcp's own writes, tmp= in train status; a yaml rewrite keeps the "
-        "old file whole and retries a shared target on Windows; an interrupted "
+        "the console and from mlverify's own writes, tmp= in train status; a yaml rewrite keeps "
+        "the old file whole and retries a shared target on Windows; an interrupted "
         "train.log.jsonl append leaves no half line; a first checkpoint save that failed in a "
         "directory where nothing was registered is still found by train status",
         {
@@ -471,7 +471,7 @@ GATE: list[tuple[str, str, dict[str, list[str]]]] = [
                 "test_train_run_aborts_before_any_write_when_a_run_disk_is_low",
                 "test_a_badbit_child_on_a_low_disk_fails_with_low_disk",
                 "test_a_child_that_ran_out_of_disk_fails_with_disk_full",
-                "test_vcp_that_cannot_write_its_console_stops_the_child_and_aborts",
+                "test_mlverify_that_cannot_write_its_console_stops_the_child_and_aborts",
                 "test_a_train_yaml_that_cannot_be_saved_after_an_upload_aborts_with_disk_full",
                 "test_a_first_save_that_failed_is_found_by_train_status",
             ],

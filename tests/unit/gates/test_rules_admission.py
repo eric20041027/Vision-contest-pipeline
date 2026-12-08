@@ -1,4 +1,4 @@
-"""Gate 4 of `vcp next`: judge, then stage."""
+"""Gate 4 of `mlverify next`: judge, then stage."""
 
 from __future__ import annotations
 
@@ -6,14 +6,14 @@ from dataclasses import replace
 
 import pytest
 
-from vcp.core.time import parse_stamp
-from vcp.gates.report import build_report
-from vcp.gates.rules_eval import claim_items, ingest_command
-from vcp.gates.rules_judge import held_claims, judge_items
-from vcp.gates.rules_submit import stage_items
-from vcp.measure.judge import JudgeSpec, judge_prereg
-from vcp.measure.runs import load_run, run_dir
-from vcp.measure.schema import Judgement
+from mlverify.core.time import parse_stamp
+from mlverify.gates.report import build_report
+from mlverify.gates.rules_eval import claim_items, ingest_command
+from mlverify.gates.rules_judge import held_claims, judge_items
+from mlverify.gates.rules_submit import stage_items
+from mlverify.measure.judge import JudgeSpec, judge_prereg
+from mlverify.measure.runs import load_run, run_dir
+from mlverify.measure.schema import Judgement
 
 from .accepted import refusals
 from .builders import (
@@ -38,7 +38,7 @@ from .builders import (
 CLAIMED_LATER = "2026-11-04T00:00:00.000Z"  # a second claim, written after REPLACED
 # what puts a file back into an existing run: `eval ingest --replace` of that subset
 PUT_BACK = (
-    "vcp eval ingest --run {run} --dataset demo --plan fixed-v1 --subset {subset} "
+    "mlverify eval ingest --run {run} --dataset demo --plan fixed-v1 --subset {subset} "
     "--format <format> --src <predictions> --replace"
 )
 
@@ -60,11 +60,11 @@ def test_a_claim_whose_baseline_is_unmeasured_measures_the_baseline_first(roots)
     write_reading(paths, "baseline", "valA")
     write_prereg(paths, "p1", baseline="baseline", candidate="candidate")
     (item,) = judge_items(inputs_for(roots))
-    assert item.command == "vcp eval measure --run baseline --metrics accuracy"
+    assert item.command == "mlverify eval measure --run baseline --metrics accuracy"
     assert "valB" in item.why and "missing_readings" in item.why
     write_reading(paths, "baseline", "valB")
     (item,) = judge_items(inputs_for(roots))
-    assert item.command == "vcp eval measure --run candidate --metrics accuracy"
+    assert item.command == "mlverify eval measure --run candidate --metrics accuracy"
 
 
 def test_a_claim_whose_baseline_has_no_run_asks_for_the_baseline_first(roots):
@@ -73,7 +73,7 @@ def test_a_claim_whose_baseline_has_no_run_asks_for_the_baseline_first(roots):
     write_run(roots, "candidate")
     write_prereg(paths, "p1", baseline="nobody", candidate="candidate")
     (item,) = judge_items(inputs_for(roots))
-    assert item.command.startswith("vcp eval ingest --run nobody --dataset demo ")
+    assert item.command.startswith("mlverify eval ingest --run nobody --dataset demo ")
     assert item.command.endswith("--trained-on train")
 
 
@@ -93,14 +93,14 @@ def test_a_claim_on_a_run_that_does_not_exist_asks_for_it(roots):
     (item,) = judge_items(inputs_for(roots))
     assert item.step == "judge"
     assert item.subject == "p1"
-    assert item.command.startswith("vcp eval ingest --run candidate")
+    assert item.command.startswith("mlverify eval ingest --run candidate")
 
 
 def test_an_unmeasured_candidate_is_measured_next(roots):
     _claim(roots)
     write_run(roots, "candidate")
     (item,) = judge_items(inputs_for(roots))
-    assert item.command == "vcp eval measure --run candidate --metrics accuracy"
+    assert item.command == "mlverify eval measure --run candidate --metrics accuracy"
     assert "valA" in item.why and "valB" in item.why
 
 
@@ -119,7 +119,7 @@ def test_a_fully_measured_candidate_is_judged_next(roots):
     write_reading(paths, "candidate", "valA")
     write_reading(paths, "candidate", "valB")
     (item,) = judge_items(inputs_for(roots))
-    assert item.command == "vcp eval judge --dataset demo --prereg p1"
+    assert item.command == "mlverify eval judge --dataset demo --prereg p1"
 
 
 def test_a_candidate_without_predictions_is_ingested_before_it_is_measured(roots):
@@ -127,7 +127,7 @@ def test_a_candidate_without_predictions_is_ingested_before_it_is_measured(roots
     write_train_run(roots, "candidate")
     (item,) = judge_items(inputs_for(roots))
     assert item.command == (
-        "vcp eval ingest --run candidate --dataset demo --plan fixed-v1 --subset valA "
+        "mlverify eval ingest --run candidate --dataset demo --plan fixed-v1 --subset valA "
         "--format <format> --src <predictions>"
     )
     add_predictions(roots, "candidate", "valA")
@@ -150,7 +150,10 @@ def test_the_candidate_measure_carries_the_claims_params(roots, param_metric):
         params={"k": "2"},
     )
     (item,) = judge_items(inputs_for(roots))
-    assert item.command == f"vcp eval measure --run candidate --metrics {param_metric} --params k=2"
+    assert (
+        item.command
+        == f"mlverify eval measure --run candidate --metrics {param_metric} --params k=2"
+    )
 
 
 def _measured_claim(roots):
@@ -180,7 +183,7 @@ def test_measured_predictions_replaced_after_the_claim_are_put_back_before_judgi
     assert measured[:12] in item.why
     replace_predictions(roots, "candidate", "valB", rev=0, ts=AFTER)  # the measured file again
     (item,) = judge_items(inputs_for(roots))
-    assert item.command == "vcp eval judge --dataset demo --prereg p1"
+    assert item.command == "mlverify eval judge --dataset demo --prereg p1"
 
 
 def test_a_claim_measured_on_both_versions_can_only_be_closed(roots):
@@ -190,12 +193,12 @@ def test_a_claim_measured_on_both_versions_can_only_be_closed(roots):
     replace_predictions(roots, "candidate", "valB")
     write_reading(paths, "candidate", "valB", ts=AFTER)
     (item,) = judge_items(inputs_for(roots))
-    assert item.command == "vcp eval judge --dataset demo --prereg p1"
+    assert item.command == "mlverify eval judge --dataset demo --prereg p1"
     assert item.then is None
     assert "INVALID" in item.why and "prediction_replaced: candidate/valB" in item.why
     replace_predictions(roots, "candidate", "valB", rev=0, ts=AFTER)  # putting back does not help
     (item,) = judge_items(inputs_for(roots))
-    assert item.command == "vcp eval judge --dataset demo --prereg p1"
+    assert item.command == "mlverify eval judge --dataset demo --prereg p1"
     assert "INVALID" in item.why
 
 
@@ -210,7 +213,7 @@ def test_a_baseline_replaced_before_the_claim_is_measured_again(roots):
     write_prereg(paths, "p1", baseline="baseline", candidate="candidate")
     write_run(roots, "candidate")
     (item,) = judge_items(inputs_for(roots))
-    assert item.command == "vcp eval measure --run baseline --metrics accuracy"
+    assert item.command == "mlverify eval measure --run baseline --metrics accuracy"
     assert "valB" in item.why and "valA" not in item.why
 
 
@@ -251,8 +254,8 @@ def test_a_pass_whose_card_changed_without_a_recorded_replacement_is_judged_agai
     replace_predictions(roots, "candidate", "valA")
     (run_dir(roots.data, "candidate") / "history.jsonl").unlink()
     (item,) = judge_items(inputs_for(roots))
-    assert item.command == "vcp eval measure --run candidate --metrics accuracy"
-    assert item.then == "vcp eval judge --dataset demo --prereg p1"
+    assert item.command == "mlverify eval measure --run candidate --metrics accuracy"
+    assert item.then == "mlverify eval judge --dataset demo --prereg p1"
     assert "replaced" in item.why
 
 
@@ -264,11 +267,11 @@ def test_a_history_that_does_not_load_does_not_stop_next(roots):
     inputs = inputs_for(roots)
     assert inputs.replacements["candidate"] is None
     (item,) = judge_items(inputs)
-    assert item.command == "vcp eval judge --dataset demo --prereg p1"
+    assert item.command == "mlverify eval judge --dataset demo --prereg p1"
 
 
 def _real_judge(roots) -> Judgement:
-    """What the real `vcp eval judge` appends for p1 in the state on disk."""
+    """What the real `mlverify eval judge` appends for p1 in the state on disk."""
     return judge_prereg(
         JudgeSpec(dataset="demo", prereg_id="p1", data_root=roots.data, configs_root=roots.configs)
     )
@@ -326,7 +329,7 @@ def test_a_put_back_that_would_break_another_claim_is_not_suggested(roots):
     inputs = inputs_for(roots)
     items = judge_items(inputs)
     assert [(i.subject, i.command) for i in items] == [
-        ("p2", "vcp eval judge --dataset demo --prereg p2")
+        ("p2", "mlverify eval judge --dataset demo --prereg p2")
     ]
     assert stage_items(inputs) == []  # p1's PASS is stale, and nothing else passed yet
     (held,) = held_claims(inputs)  # said, not dropped: a person keeps p1 or p2
@@ -373,7 +376,7 @@ def test_a_claim_not_judged_yet_whose_put_back_would_break_another_is_held_not_d
             write_reading(paths, run, subset, metric="macro_f1", ts=AFTER)
     inputs = inputs_for(roots)
     assert [(i.subject, i.command) for i in judge_items(inputs)] == [
-        ("p2", "vcp eval judge --dataset demo --prereg p2")
+        ("p2", "mlverify eval judge --dataset demo --prereg p2")
     ]
     (held,) = held_claims(inputs)
     assert held.subject == "p1" and "p2" in held.why
@@ -487,7 +490,7 @@ def test_a_pass_without_a_test_dataset_asks_for_submit_init(roots):
     (item,) = stage_items(inputs_for(roots))
     assert item.step == "stage"
     assert item.command == (
-        "vcp submit init --dataset <test-dataset> --eval-dataset demo --plan fixed-v1 "
+        "mlverify submit init --dataset <test-dataset> --eval-dataset demo --plan fixed-v1 "
         "--sealed holdout --platform <manual|kaggle> --metric accuracy --writer <writer>"
     )
     assert "--competition" in item.why and "import" in item.why
@@ -506,14 +509,14 @@ def test_a_plan_without_a_sealed_subset_asks_for_a_new_plan_not_submit_init(root
     write_prereg(paths, "p1", baseline="baseline", candidate="candidate")
     write_judgement(paths, "p1", "PASS")
     (item,) = stage_items(inputs_for(roots))
-    assert item.command == "vcp data split --name demo --plan-id <new-plan-id>"
+    assert item.command == "mlverify data split --name demo --plan-id <new-plan-id>"
     assert "no sealed subset" in item.why
 
 
 def test_a_profile_whose_sealed_subset_the_plan_lacks_is_not_staged(roots):
     _passed(roots, sealed="valB")
     (item,) = stage_items(inputs_for(roots))
-    assert item.command == "vcp data split --name demo --plan-id <new-plan-id>"
+    assert item.command == "mlverify data split --name demo --plan-id <new-plan-id>"
     assert "valB" in item.why
 
 
@@ -529,7 +532,7 @@ def test_two_passes_without_a_test_dataset_ask_once(roots):
 def test_an_unadopted_shared_ledger_asks_for_adopt(roots):
     _passed(roots, ledger="shared")
     (item,) = stage_items(inputs_for(roots))
-    assert item.command == "vcp submit ledger adopt --dataset demo-test"
+    assert item.command == "mlverify submit ledger adopt --dataset demo-test"
 
 
 def test_a_passed_candidate_is_staged_next(roots):
@@ -537,7 +540,7 @@ def test_a_passed_candidate_is_staged_next(roots):
     (item,) = stage_items(inputs_for(roots))
     assert item.subject == "candidate"
     assert item.command == (
-        "vcp submit stage --dataset demo-test --id <submission-id> "
+        "mlverify submit stage --dataset demo-test --id <submission-id> "
         "--eval-run candidate --test-run <test-run>"
     )
 
@@ -576,7 +579,7 @@ def test_kernel_submissions_ask_for_the_kernel_and_its_version(roots):
     _passed(roots, kind="kernel", platform="kaggle")
     (item,) = stage_items(inputs_for(roots))
     assert item.command == (
-        "vcp submit stage --dataset demo-test --id <submission-id> --eval-run candidate "
+        "mlverify submit stage --dataset demo-test --id <submission-id> --eval-run candidate "
         "--kernel <user/notebook> --version <version>"
     )
 
@@ -610,4 +613,6 @@ def test_ids_from_records_are_shell_quoted(roots):
     write_dataset(roots)
     command = ingest_command(inputs_for(roots), "my run;x")
     assert "--run 'my run;x' " in command
-    assert ingest_command(inputs_for(roots), "<run>").startswith("vcp eval ingest --run <run> ")
+    assert ingest_command(inputs_for(roots), "<run>").startswith(
+        "mlverify eval ingest --run <run> "
+    )

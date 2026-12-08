@@ -13,7 +13,7 @@ body:
     id: problem
     attributes:
       label: The problem
-      description: What are you trying to do that vcp makes hard or impossible today?
+      description: What are you trying to do that mlverify makes hard or impossible today?
     validations:
       required: true
 
@@ -51,5 +51,5 @@ body:
     attributes:
       label: Scope check
       options:
-        - label: This does not require a competition name inside `src/vcp`
-        - label: This does not require vcp to read or store a credential
+        - label: This does not require a competition name inside `src/mlverify`
+        - label: This does not require mlverify to read or store a credential

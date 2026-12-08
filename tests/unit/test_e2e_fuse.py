@@ -18,14 +18,14 @@ from helpers import (
     perfect_predictions,
     write_images,
 )
-from vcp.cli import app
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import Dataset
-from vcp.data.schema import Sample, View
-from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
-from vcp.measure.ingest import IngestSpec, ingest
-from vcp.measure.predictions import write_predictions
-from vcp.measure.schema import PredBox, Prediction
+from mlverify.cli import app
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import Dataset
+from mlverify.data.schema import Sample, View
+from mlverify.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
+from mlverify.measure.ingest import IngestSpec, ingest
+from mlverify.measure.predictions import write_predictions
+from mlverify.measure.schema import PredBox, Prediction
 
 runner = CliRunner()
 
@@ -245,7 +245,7 @@ def test_plugin_fuser(roots, tmp_path, monkeypatch):
     )
     _ingest(roots, tmp_path, ds, plan, "b", lambda s: noisy_predictions(s, ds.card, seed=4))
     (tmp_path / "fuse_plug_e2e.py").write_text(
-        "from vcp.fuse.fusers import register_fuser\n"
+        "from mlverify.fuse.fusers import register_fuser\n"
         "class First:\n"
         "    name = 'first'\n"
         "    version = '1'\n"

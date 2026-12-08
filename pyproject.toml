@@ -1,5 +1,5 @@
 [project]
-name = "vcp"
+name = "mlverify"
 dynamic = ["version", "readme"]
 description = "vision contest pipeline: reusable data / eval / submission framework for image competitions"
 requires-python = ">=3.11"
@@ -58,7 +58,7 @@ Changelog = "https://github.com/eric20041027/Vision-contest-pipeline/blob/main/C
 Issues = "https://github.com/eric20041027/Vision-contest-pipeline/issues"
 
 [project.scripts]
-vcp = "vcp.cli:app"
+mlverify = "mlverify.cli:main"
 
 [dependency-groups]
 dev = [
@@ -78,7 +78,7 @@ requires = ["hatchling>=1.27", "hatch-fancy-pypi-readme>=25.1"]
 build-backend = "hatchling.build"
 
 [tool.hatch.version]
-path = "src/vcp/__init__.py"
+path = "src/mlverify/__init__.py"
 
 [tool.hatch.metadata.hooks.fancy-pypi-readme]
 content-type = "text/markdown"
@@ -99,7 +99,7 @@ pattern = '(?<![\w:-])src="(?!https?://|#|mailto:)([^"\r\n]+)"'
 replacement = 'src="https://raw.githubusercontent.com/eric20041027/Vision-contest-pipeline/main/\1"'
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/vcp"]
+packages = ["src/mlverify"]
 
 [tool.hatch.build.targets.sdist]
 include = ["/src", "/README.md", "/LICENSE", "/CHANGELOG.md"]
@@ -114,25 +114,25 @@ extend-exclude = ["projects", "docs"]
 select = ["E", "F", "I", "UP", "B", "TID"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-"datetime.datetime.now".msg = "use vcp.core.time.utc_now()"
-"datetime.datetime.utcnow".msg = "use vcp.core.time.utc_now()"
-"datetime.datetime.today".msg = "use vcp.core.time.utc_now()"
-"time.time".msg = "use vcp.core.time.utc_now()"
+"datetime.datetime.now".msg = "use mlverify.core.time.utc_now()"
+"datetime.datetime.utcnow".msg = "use mlverify.core.time.utc_now()"
+"datetime.datetime.today".msg = "use mlverify.core.time.utc_now()"
+"time.time".msg = "use mlverify.core.time.utc_now()"
 
 [tool.ruff.lint.per-file-ignores]
-"src/vcp/core/time.py" = ["TID251"]
+"src/mlverify/core/time.py" = ["TID251"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]
 addopts = "-q"
 markers = [
-  "realdata: needs real datasets under VCP_DATA_ROOT; skipped otherwise",
+  "realdata: needs real datasets under MLVERIFY_DATA_ROOT; skipped otherwise",
   "postgres: needs explicitly configured PostgreSQL integration service; skipped otherwise",
 ]
 
 [tool.coverage.run]
-source = ["vcp"]
+source = ["mlverify"]
 branch = true
 
 [tool.coverage.report]

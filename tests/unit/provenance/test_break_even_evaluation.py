@@ -11,6 +11,9 @@ from pathlib import Path
 
 import pytest
 
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.provenance import strategy
 from performance.provenance import break_even_evaluation as runner
 from performance.provenance import evaluate_adaptive as evaluation
 from performance.provenance.workloads import (
@@ -21,9 +24,6 @@ from performance.provenance.workloads import (
     dense_counts,
     dense_matrix,
 )
-from vcp.core.errors import ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.provenance import strategy
 
 BENCHMARKS = Path(__file__).resolve().parents[3] / "docs" / "benchmarks"
 V2_DOCUMENT = BENCHMARKS / "postgres-provenance-policy-v2.json"
@@ -59,7 +59,7 @@ def _environment(fingerprint):
         disk_total_bytes=100 * 1024**3,
         disk_free_bytes=50 * 1024**3,
         sqlite_version="3.50.0",
-        vcp_commit="a" * 40,
+        mlverify_commit="a" * 40,
         postgresql_major=17,
         postgresql_version=170011,
         postgresql_server_version="17.11",

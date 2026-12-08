@@ -3,18 +3,18 @@ from typing import Any
 import pytest
 
 from helpers import det_with_runs, perfect_predictions
-from vcp.core.errors import RegistryError, ValidationFailed
-from vcp.core.time import stamp
-from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
-from vcp.measure.anchors import anchor_key, set_anchor
-from vcp.measure.ingest import IngestSpec, ingest
-from vcp.measure.ledger import ReadingsLedger, append_row, read_rows, reading_id
-from vcp.measure.measure import MeasureSpec, measure_run
-from vcp.measure.metrics import params_key
-from vcp.measure.predictions import write_predictions
-from vcp.measure.runs import load_run
-from vcp.measure.schema import Anchor, Reading, SigmaEstimate
-from vcp.measure.sigma import (
+from mlverify.core.errors import RegistryError, ValidationFailed
+from mlverify.core.time import stamp
+from mlverify.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
+from mlverify.measure.anchors import anchor_key, set_anchor
+from mlverify.measure.ingest import IngestSpec, ingest
+from mlverify.measure.ledger import ReadingsLedger, append_row, read_rows, reading_id
+from mlverify.measure.measure import MeasureSpec, measure_run
+from mlverify.measure.metrics import params_key
+from mlverify.measure.predictions import write_predictions
+from mlverify.measure.runs import load_run
+from mlverify.measure.schema import Anchor, Reading, SigmaEstimate
+from mlverify.measure.sigma import (
     SIGMA_ESTIMATORS,
     Estimator,
     SigmaContext,

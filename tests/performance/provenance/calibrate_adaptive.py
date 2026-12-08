@@ -6,9 +6,9 @@ import json
 import sys
 from pathlib import Path
 
-from vcp.core.atomic import write_once_text
-from vcp.core.errors import ValidationFailed, VcpError
-from vcp.provenance.strategy import (
+from mlverify.core.atomic import write_once_text
+from mlverify.core.errors import MLverifyError, ValidationFailed
+from mlverify.provenance.strategy import (
     CALIBRATION_SEEDS,
     CalibrationEvidence,
     calibration_evidence,
@@ -47,7 +47,7 @@ def publish_calibration(rows, output):
     """Publish only validated measurements; callers own whether inputs are live or tests.
 
     The output embeds the exact policy and manifest. Its sibling artifact root
-    retains the verified immutable VCP artifact and original calibration pin.
+    retains the verified immutable MLverify artifact and original calibration pin.
     No held-out datum is accepted by the fitting boundary.
     """
     try:
@@ -79,7 +79,7 @@ def publish_calibration(rows, output):
         benchmark.validate_publication_explain(document)
         write_once_text(output, json.dumps(document, indent=2) + "\n")
         return policy
-    except (OSError, TypeError, ValueError, VcpError):
+    except (OSError, TypeError, ValueError, MLverifyError):
         raise ValidationFailed("calibration_publication_failed") from None
 
 

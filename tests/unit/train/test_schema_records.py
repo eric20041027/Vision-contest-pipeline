@@ -5,8 +5,8 @@ import pytest
 from pydantic import ValidationError
 
 from helpers import full_disk_on_append
-from vcp.core.errors import ValidationFailed
-from vcp.train.records import (
+from mlverify.core.errors import ValidationFailed
+from mlverify.train.records import (
     EVENTS_LOG,
     TRAIN_YAML,
     append_event,
@@ -19,7 +19,7 @@ from vcp.train.records import (
     train_dir,
     train_yaml,
 )
-from vcp.train.schema import (
+from mlverify.train.schema import (
     EVENTS,
     Attempt,
     CheckpointRecord,
@@ -234,7 +234,7 @@ def test_env_snapshot_model():
         platform="Windows-11",
         hostname="box",
         packages={"numpy": "2.1.0"},
-        vcp_version="0.1.0",
+        mlverify_version="0.1.0",
         taken_at=STAMP,
     )
     assert snap.gpus == [] and snap.torch is None and snap.git is None

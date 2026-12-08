@@ -1,6 +1,6 @@
-"""``vcp.code.diff`` (spec 2026-10-31 §5.7): a snapshot held against the files that are there now,
-by the rules the snapshot was taken with. It reads the working tree and writes nothing; whether the
-snapshot itself still holds is ``vcp code verify``'s question, not this one's."""
+"""``mlverify.code.diff`` (spec 2026-10-31 §5.7): a snapshot held against the files that are there
+now, by the rules the snapshot was taken with. It reads the working tree and writes nothing; whether
+the snapshot itself still holds is ``mlverify code verify``'s question, not this one's."""
 
 import sys
 from pathlib import Path
@@ -9,13 +9,13 @@ import pytest
 
 from code_fixtures import write_file
 from helpers import FAKE, git_repo, seed_train
-from vcp.code import diff, process, rules
-from vcp.code.diff import DiffResult, diff_root, diff_run
-from vcp.code.scan import RootScan, scan_root
-from vcp.code.snapshot import write_snapshot
-from vcp.core.errors import ValidationFailed, VcpError
-from vcp.train.records import load_record, save_record
-from vcp.train.run import RunSpec, train_run
+from mlverify.code import diff, process, rules
+from mlverify.code.diff import DiffResult, diff_root, diff_run
+from mlverify.code.scan import RootScan, scan_root
+from mlverify.code.snapshot import write_snapshot
+from mlverify.core.errors import MLverifyError, ValidationFailed
+from mlverify.train.records import load_record, save_record
+from mlverify.train.run import RunSpec, train_run
 
 FILES = {"a.py": b"a = 1\n", "b.py": b"b = 2\n", "pkg/c.py": b"c = 3\n"}
 
@@ -71,7 +71,7 @@ def test_files_the_rules_never_take_are_no_difference(roots, tmp_path):
 def test_the_snapshot_is_not_looked_at_only_its_index_is_read(roots, tmp_path):
     root = _project(tmp_path)
     sid = _snapshot(roots, root)
-    from vcp.core.paths import artifact_dir
+    from mlverify.core.paths import artifact_dir
 
     # the stored copy was damaged: that is `verify`'s to find; the diff compares the index
     (artifact_dir(roots.data, "code_snapshot", sid) / "files" / "a.py").write_bytes(b"damaged\n")
@@ -80,7 +80,7 @@ def test_the_snapshot_is_not_looked_at_only_its_index_is_read(roots, tmp_path):
 
 def test_the_data_root_inside_the_root_is_left_out(tmp_path):
     root = _project(tmp_path)
-    data = root / "vcp-data"  # the snapshot's own copies are .py files below the root
+    data = root / "mlverify-data"  # the snapshot's own copies are .py files below the root
     ids = [w.outcome.snapshot_id for w in process.snapshot_roots(data, None, [root])]
     assert any(p.suffix == ".py" for p in (data / "artifacts").rglob("*"))
     assert diff_root(data, ids[0], root) == _empty()
@@ -142,7 +142,7 @@ def test_an_unreadable_root_is_code_unavailable(roots, tmp_path, monkeypatch):
         return RootScan(path, kind, (), (), (), "unreadable")
 
     monkeypatch.setattr(diff, "scan_root", unreadable)
-    with pytest.raises(VcpError, match="^code_unavailable:") as ei:
+    with pytest.raises(MLverifyError, match="^code_unavailable:") as ei:
         diff_root(roots.data, sid, root)
     assert ei.value.status == "ABORT" and ei.value.fields["cause"] == "unreadable"
 

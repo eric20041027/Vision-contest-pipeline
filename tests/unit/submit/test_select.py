@@ -5,6 +5,24 @@ from datetime import timedelta
 
 import pytest
 
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.time import parse_stamp, stamp
+from mlverify.submit.ledger import SubmissionLedger
+from mlverify.submit.profile import load_profile
+from mlverify.submit.schema import LedgerRow, PlatformProfile
+from mlverify.submit.select import (
+    Resolved,
+    SelectionState,
+    differs_line,
+    label,
+    owned_note,
+    parse_entry,
+    resolve,
+    select,
+    selection_lines,
+    selection_state,
+    unticked_line,
+)
 from submit_fixtures import (
     EVAL,
     STAMP,
@@ -17,24 +35,6 @@ from submit_fixtures import (
     selected_row,
     staged_row,
     uploaded_row,
-)
-from vcp.core.errors import ValidationFailed
-from vcp.core.time import parse_stamp, stamp
-from vcp.submit.ledger import SubmissionLedger
-from vcp.submit.profile import load_profile
-from vcp.submit.schema import LedgerRow, PlatformProfile
-from vcp.submit.select import (
-    Resolved,
-    SelectionState,
-    differs_line,
-    label,
-    owned_note,
-    parse_entry,
-    resolve,
-    select,
-    selection_lines,
-    selection_state,
-    unticked_line,
 )
 
 NOW = parse_stamp("2026-10-20T00:00:00.000Z")

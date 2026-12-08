@@ -1,4 +1,4 @@
-"""``vcp.gc.scan``: the disk inventory's walk (0.17.0 spec 5.2 and 5.5). Every file under the
+"""``mlverify.gc.scan``: the disk inventory's walk (0.17.0 spec 5.2 and 5.5). Every file under the
 roots is classified, merged into items no wider than their layout unit, and counted once; only
 size-matched duplicate candidates are hashed. Nothing is deleted, changed or locked."""
 
@@ -11,23 +11,23 @@ from pathlib import Path
 
 import pytest
 
-import vcp.gc.scan as scan_mod
+import mlverify.gc.scan as scan_mod
 from backup_fixtures import make_world
-from submit_fixtures import EVAL
-from vcp.backup.evidence import build_manifest
-from vcp.backup.push import push
-from vcp.core.errors import ValidationFailed
-from vcp.gc.layout import CLASSES
-from vcp.gc.scan import (
+from mlverify.backup.evidence import build_manifest
+from mlverify.backup.push import push
+from mlverify.core.errors import ValidationFailed
+from mlverify.gc.layout import CLASSES
+from mlverify.gc.scan import (
     MIB,
     Root,
     check_min_mib,
     check_roots,
     scan,
 )
-from vcp.train.checkpoints import register
-from vcp.train.records import load_record, save_record
-from vcp.train.schema import ConfigRef
+from mlverify.train.checkpoints import register
+from mlverify.train.records import load_record, save_record
+from mlverify.train.schema import ConfigRef
+from submit_fixtures import EVAL
 
 
 @pytest.fixture
@@ -594,7 +594,7 @@ def test_every_class_comes_from_the_path(roots, tmp_path):
     _put(data, "indexes/provenance-0123.sqlite3")
     _put(data, "datasets/d/cache/audit/groups.json")
     _put(data, "datasets/d/cache/dhash.jsonl")
-    _put(data, "logs/vcp-2026-11-01.jsonl")
+    _put(data, "logs/mlverify-2026-11-01.jsonl")
     _put(roots.configs, "notes.txt")
     _put(tmp_path, "repo/.git/objects/ab")
     _put(tmp_path, "repo/train.py")

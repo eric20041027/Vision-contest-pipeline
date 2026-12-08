@@ -11,29 +11,29 @@ from types import SimpleNamespace
 import pytest
 
 from helpers import det_samples, det_with_runs, make_card
-from performance.provenance.workloads import (
-    DENSE_SEEDS,
-    DENSE_TOPOLOGY,
-    Scenario,
-    build_scenario,
-)
-from vcp.core.errors import IntegrityError
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import Dataset
-from vcp.data.source_audit import write_source_audit
-from vcp.provenance import postgres
-from vcp.provenance.diff import DatasetDiffSpec, create_dataset_diff
-from vcp.provenance.graph import build_graph
-from vcp.provenance.index import ProvenanceIndex, dataset_heads, graph_hash
-from vcp.provenance.strategy import (
+from mlverify.core.errors import IntegrityError
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import Dataset
+from mlverify.data.source_audit import write_source_audit
+from mlverify.provenance import postgres
+from mlverify.provenance.diff import DatasetDiffSpec, create_dataset_diff
+from mlverify.provenance.graph import build_graph
+from mlverify.provenance.index import ProvenanceIndex, dataset_heads, graph_hash
+from mlverify.provenance.strategy import (
     FULL_FEATURE_ORDER,
     INCREMENTAL_FEATURE_ORDER,
     AdaptivePolicy,
     CostModel,
     write_policy_artifact,
 )
-from vcp.provenance.views import compute_statuses
+from mlverify.provenance.views import compute_statuses
+from performance.provenance.workloads import (
+    DENSE_SEEDS,
+    DENSE_TOPOLOGY,
+    Scenario,
+    build_scenario,
+)
 
 pytestmark = pytest.mark.postgres
 
@@ -135,7 +135,7 @@ def test_auto_executes_both_policy_selected_paths(postgres_harness, roots, selec
     with postgres_harness.connect() as connection:
         decision = connection.execute(
             "SELECT selected_strategy, reason_code, policy_version "
-            "FROM vcp_provenance.maintenance_decisions"
+            "FROM mlverify_provenance.maintenance_decisions"
         ).fetchone()
     assert decision == (selected, result.strategy_reason, result.policy_version)
     assert_parity(backend, roots)
@@ -353,7 +353,9 @@ def test_conflicting_immutable_row_fails_without_partial_writes(postgres_harness
     before = postgres_harness.snapshot()
     with postgres_harness.connect() as connection:
         row = list(
-            connection.execute("SELECT * FROM vcp_provenance.sample_changes LIMIT 1").fetchone()
+            connection.execute(
+                "SELECT * FROM mlverify_provenance.sample_changes LIMIT 1"
+            ).fetchone()
         )
         row[9] = "conflicting-sample"
         with pytest.raises(IntegrityError, match="conflict"):
@@ -387,9 +389,9 @@ def test_full_rebuild_recovers_disposable_index(postgres_harness, roots, damage)
     expected = backend.normalized()
     with postgres_harness.connect() as connection:
         if damage == "delete":
-            connection.execute("DROP SCHEMA vcp_provenance CASCADE")
+            connection.execute("DROP SCHEMA mlverify_provenance CASCADE")
         elif damage == "index_drift":
-            connection.execute("UPDATE vcp_provenance.entities SET key_value='drift'")
+            connection.execute("UPDATE mlverify_provenance.entities SET key_value='drift'")
             assert not backend.verify(roots.data, roots.configs).ok
         else:
             ledger.write_text('{"event":"new"}\n', encoding="utf-8", newline="\n")
@@ -409,13 +411,14 @@ def test_verify_rejects_graph_gap_metadata_drift(postgres_harness, roots, stored
     generation = postgres_harness.reader_generation()
     with postgres_harness.connect() as connection:
         if stored is None:
+            gaps = "generation_id=%s AND key='graph_gaps'"
             connection.execute(
-                "DELETE FROM vcp_provenance.metadata WHERE generation_id=%s AND key='graph_gaps'",
+                f"DELETE FROM mlverify_provenance.metadata WHERE {gaps}",
                 (generation,),
             )
         else:
             connection.execute(
-                "UPDATE vcp_provenance.metadata SET value=%s "
+                "UPDATE mlverify_provenance.metadata SET value=%s "
                 "WHERE generation_id=%s AND key='graph_gaps'",
                 (stored, generation),
             )
@@ -437,7 +440,9 @@ def test_reader_sees_old_generation_until_rebuild_commit(postgres_harness, roots
     with postgres_harness.connect() as reader, reader.transaction():
         reader.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         assert postgres_harness.reader_generation(reader) == old
-        rows = reader.execute("SELECT * FROM vcp_provenance.entities ORDER BY entity_id").fetchall()
+        rows = reader.execute(
+            "SELECT * FROM mlverify_provenance.entities ORDER BY entity_id"
+        ).fetchall()
         diff(roots)
         with postgres_harness.paused_before_publish(roots):
             assert postgres_harness.reader_generation() == old
@@ -445,7 +450,9 @@ def test_reader_sees_old_generation_until_rebuild_commit(postgres_harness, roots
         assert postgres_harness.reader_generation() != old
         assert postgres_harness.reader_generation(reader) == old
         assert (
-            reader.execute("SELECT * FROM vcp_provenance.entities ORDER BY entity_id").fetchall()
+            reader.execute(
+                "SELECT * FROM mlverify_provenance.entities ORDER BY entity_id"
+            ).fetchall()
             == rows
         )
     assert_parity(backend, roots)
@@ -496,14 +503,20 @@ def test_advisory_lock_serializes_concurrent_duplicate_writers(postgres_harness,
 @pytest.mark.parametrize(
     "statement,sqlstate",
     [
-        ("UPDATE vcp_provenance.generations SET schema_version=2", "23514"),
-        ("UPDATE vcp_provenance.generations SET graph_hash='invalid'", "23514"),
-        ("UPDATE vcp_provenance.entity_status SET status='UNKNOWN'", "23514"),
-        ("UPDATE vcp_provenance.sample_changes SET semantic_effects=ARRAY['INVALID']", "23514"),
-        ("UPDATE vcp_provenance.sample_changes SET before_row_hash=NULL", "23514"),
-        ("UPDATE vcp_provenance.ingest_checkpoints SET consumed_bytes=-1", "23514"),
-        ("UPDATE vcp_provenance.provenance_edges SET target_id='absent'", "23503"),
-        ("INSERT INTO vcp_provenance.entities SELECT * FROM vcp_provenance.entities", "23505"),
+        ("UPDATE mlverify_provenance.generations SET schema_version=2", "23514"),
+        ("UPDATE mlverify_provenance.generations SET graph_hash='invalid'", "23514"),
+        ("UPDATE mlverify_provenance.entity_status SET status='UNKNOWN'", "23514"),
+        (
+            "UPDATE mlverify_provenance.sample_changes SET semantic_effects=ARRAY['INVALID']",
+            "23514",
+        ),
+        ("UPDATE mlverify_provenance.sample_changes SET before_row_hash=NULL", "23514"),
+        ("UPDATE mlverify_provenance.ingest_checkpoints SET consumed_bytes=-1", "23514"),
+        ("UPDATE mlverify_provenance.provenance_edges SET target_id='absent'", "23503"),
+        (
+            "INSERT INTO mlverify_provenance.entities SELECT * FROM mlverify_provenance.entities",
+            "23505",
+        ),
     ],
 )
 @pytest.mark.parametrize("schema_state", ["fresh", "existing"])

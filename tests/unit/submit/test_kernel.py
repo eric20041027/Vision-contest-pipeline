@@ -5,11 +5,11 @@ from types import SimpleNamespace
 import pytest
 
 from backup_fixtures import make_fusion
+from mlverify.core.errors import ValidationFailed
+from mlverify.measure.runs import load_run, save_run
+from mlverify.submit.kernel import candidate_runs, check_weights, kernel_provenance
+from mlverify.submit.schema import WeightRef
 from submit_fixtures import EVAL, seed_eval_runs
-from vcp.core.errors import ValidationFailed
-from vcp.measure.runs import load_run, save_run
-from vcp.submit.kernel import candidate_runs, check_weights, kernel_provenance
-from vcp.submit.schema import WeightRef
 
 
 def _seeded(pair):
@@ -110,8 +110,8 @@ def test_a_probe_is_exempt_but_every_finding_is_written_down(pair):
 
 def _peek_at_holdout(pair, run: str) -> None:
     """A receipt that read the sealed subset, attached to ``run``."""
-    from vcp.data.access.access import DatasetAccess
-    from vcp.measure.provenance import attach_receipts
+    from mlverify.data.access.access import DatasetAccess
+    from mlverify.measure.provenance import attach_receipts
 
     with DatasetAccess.open(
         EVAL,

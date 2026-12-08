@@ -12,9 +12,9 @@ from types import SimpleNamespace
 import pytest
 
 import helpers
-from vcp.artifact.writer import _json_bytes
-from vcp.code import rules, scan
-from vcp.code.scan import (
+from mlverify.artifact.writer import _json_bytes
+from mlverify.code import rules, scan
+from mlverify.code.scan import (
     IndexEntry,
     RootScan,
     identity_sha256,
@@ -24,7 +24,7 @@ from vcp.code.scan import (
     select_kept,
     snapshot_json_bytes,
 )
-from vcp.core.hashing import sha256_file
+from mlverify.core.hashing import sha256_file
 
 SA = hashlib.sha256(b"a").hexdigest()
 SB = hashlib.sha256(b"b").hexdigest()

@@ -20,6 +20,23 @@ from backup_fixtures import (
     write_old_manifest,
 )
 from helpers import FAKE, make_label_set, seed_train
+from mlverify.artifact import store
+from mlverify.artifact.authorization import AuthorizeSpec, authorize, consume
+from mlverify.backup.completeness import manifest_gaps
+from mlverify.backup.evidence import Collector, build_manifest
+from mlverify.backup.push import push
+from mlverify.backup.schema import CARD_ROLES, ROLES, TIER_OF
+from mlverify.backup.verify import verify
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import DatasetPaths, artifact_dir
+from mlverify.data.evidence import RunScope, label_ref
+from mlverify.data.split import load_plan
+from mlverify.measure.runs import load_run, run_dir
+from mlverify.submit.profile import init_profile
+from mlverify.submit.schema import PlatformProfile
+from mlverify.submit.stage import StageSpec, stage
+from mlverify.train.run import RunSpec, train_run
 from submit_fixtures import (
     EVAL,
     STAMP,
@@ -29,23 +46,6 @@ from submit_fixtures import (
     seed_eval_runs,
     seed_judgements,
 )
-from vcp.artifact import store
-from vcp.artifact.authorization import AuthorizeSpec, authorize, consume
-from vcp.backup.completeness import manifest_gaps
-from vcp.backup.evidence import Collector, build_manifest
-from vcp.backup.push import push
-from vcp.backup.schema import CARD_ROLES, ROLES, TIER_OF
-from vcp.backup.verify import verify
-from vcp.core.errors import ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import DatasetPaths, artifact_dir
-from vcp.data.evidence import RunScope, label_ref
-from vcp.data.split import load_plan
-from vcp.measure.runs import load_run, run_dir
-from vcp.submit.profile import init_profile
-from vcp.submit.schema import PlatformProfile
-from vcp.submit.stage import StageSpec, stage
-from vcp.train.run import RunSpec, train_run
 
 CODE_ROLES = ("code_snapshot", "code_trace", "authorization", "authorization_basis")
 
@@ -313,7 +313,7 @@ def test_walk_submission_collects_the_kernel_snapshot(roots, tmp_path):
 def test_a_real_authorized_traced_run_is_backed_up_and_verifies(roots, work, tmp_path, monkeypatch):
     seed_train(roots)
     helpers.trace_on(monkeypatch)
-    child = "from vcp.train import Session\nSession.current()\n" + FAKE
+    child = "from mlverify.train import Session\nSession.current()\n" + FAKE
     (work / "fake_train.py").write_bytes(child.encode("utf-8"))
     write_bench(roots.data, dataset="tiny")
     authorize(

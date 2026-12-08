@@ -1,8 +1,8 @@
 import os
 import sys
 
-from vcp.core.proc import GIT_LOCAL_ENV, default_runner, git_environment, last_line, redact
-from vcp.train import gitstate
+from mlverify.core.proc import GIT_LOCAL_ENV, default_runner, git_environment, last_line, redact
+from mlverify.train import gitstate
 
 SECRET = "fakesecretfakesecretfakesecret1234"
 

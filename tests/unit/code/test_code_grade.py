@@ -1,7 +1,7 @@
-"""``vcp.code.grade`` (spec 2026-10-31 §5.4, §10.4): the code grade ``traced > snapshot > commit >
-declared``, computed on read from ``train.yaml``, ``env.<n>.json``, the event log and the artifacts
-the run's refs point at. The records are written by hand; snapshots and traces are the real
-artifacts."""
+"""``mlverify.code.grade`` (spec 2026-10-31 §5.4, §10.4): the code grade ``traced > snapshot >
+commit > declared``, computed on read from ``train.yaml``, ``env.<n>.json``, the event log and the
+artifacts the run's refs point at. The records are written by hand; snapshots and traces are the
+real artifacts."""
 
 import json
 import shutil
@@ -10,11 +10,11 @@ from pathlib import Path
 
 import pytest
 
-import vcp.data.evidence as evidence_module
+import mlverify.data.evidence as evidence_module
 from backup_fixtures import make_fusion, make_world
 from compat_v0170 import ENV_JSON_0100, ENV_JSON_0170
-from vcp.code import trace
-from vcp.code.grade import (
+from mlverify.code import trace
+from mlverify.code.grade import (
     AttemptCode,
     CodeInfo,
     RootCode,
@@ -22,17 +22,17 @@ from vcp.code.grade import (
     lowest,
     notes_by_attempt,
 )
-from vcp.code.scan import scan_root
-from vcp.code.schema import CodeRoot, CodeSection
-from vcp.code.snapshot import write_snapshot
-from vcp.core.paths import artifact_dir, store_path
-from vcp.data.evidence import IntactMemo, artifact_ref
-from vcp.data.evidence_ref import CODE_ROLE, EvidenceRef
-from vcp.measure.runs import load_run, run_dir, save_run
-from vcp.measure.schema import RunCard, RunSource
-from vcp.train.records import append_event, events_path, load_record, save_record, train_dir
-from vcp.train.schema import Attempt, TrainRecord
-from vcp.train.status import status
+from mlverify.code.scan import scan_root
+from mlverify.code.schema import CodeRoot, CodeSection
+from mlverify.code.snapshot import write_snapshot
+from mlverify.core.paths import artifact_dir, store_path
+from mlverify.data.evidence import IntactMemo, artifact_ref
+from mlverify.data.evidence_ref import CODE_ROLE, EvidenceRef
+from mlverify.measure.runs import load_run, run_dir, save_run
+from mlverify.measure.schema import RunCard, RunSource
+from mlverify.train.records import append_event, events_path, load_record, save_record, train_dir
+from mlverify.train.schema import Attempt, TrainRecord
+from mlverify.train.status import status
 
 C = "6f867fe" + "0" * 33
 S, D = "8" * 64, "9" * 64

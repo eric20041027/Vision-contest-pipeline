@@ -9,12 +9,12 @@ from helpers import (
     multilabel_samples,
     regression_samples,
 )
-from vcp.core.errors import RegistryError, ValidationFailed
-from vcp.data.dataset import Dataset
-from vcp.measure.converters import CONVERTERS, get_converter, register_converter
-from vcp.measure.converters.base import ConvertContext
-from vcp.measure.predictions import write_predictions
-from vcp.measure.schema import Prediction
+from mlverify.core.errors import RegistryError, ValidationFailed
+from mlverify.data.dataset import Dataset
+from mlverify.measure.converters import CONVERTERS, get_converter, register_converter
+from mlverify.measure.converters.base import ConvertContext
+from mlverify.measure.predictions import write_predictions
+from mlverify.measure.schema import Prediction
 
 
 def _ctx(ds, **opts):

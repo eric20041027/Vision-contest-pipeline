@@ -21,9 +21,9 @@ from helpers import (
     seg_samples,
     write_images,
 )
-from vcp.core.errors import ValidationFailed
-from vcp.data.schema import Labels, Mask, Sample, View
-from vcp.measure.predictions import check_predictions
+from mlverify.core.errors import ValidationFailed
+from mlverify.data.schema import Labels, Mask, Sample, View
+from mlverify.measure.predictions import check_predictions
 
 # Each sample builder declares its own category vocabulary; a card built with the wrong one
 # is a test bug, not a fixture bug.
@@ -92,8 +92,8 @@ def test_det_noisy_predictions_move_or_drop_boxes():
 def test_perfect_predictions_validate_against_their_own_dataset(roots, task, builder, cats):
     """Every branch of the fixture must produce predictions the canonical validator accepts --
     that is the property every later metric test rests on."""
-    from vcp.core.paths import DatasetPaths
-    from vcp.data.dataset import Dataset
+    from mlverify.core.paths import DatasetPaths
+    from mlverify.data.dataset import Dataset
 
     samples = builder(6, seed=0)
     paths = DatasetPaths.resolve(f"fx-{task}", data_root=roots.data, configs_root=roots.configs)

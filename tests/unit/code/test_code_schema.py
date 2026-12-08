@@ -4,12 +4,13 @@ from typing import get_args
 
 import pytest
 
-from vcp.code import schema
-from vcp.code.scan import RootKind as ScanRootKind
-from vcp.code.scan import ScanReason
-from vcp.code.snapshot import WriteReason
+from mlverify.code import schema
+from mlverify.code.scan import RootKind as ScanRootKind
+from mlverify.code.scan import ScanReason
+from mlverify.code.snapshot import WriteReason
 
-# R8: the modules `vcp.train.schema` / `vcp.train.env` import must never import the training layer.
+# R8: the modules `mlverify.train.schema` / `mlverify.train.env` import must never import the
+# training layer.
 _LOW_LAYER = ["schema", "rules", "scan", "roots", "generated"]
 
 
@@ -17,8 +18,8 @@ _LOW_LAYER = ["schema", "rules", "scan", "roots", "generated"]
 def test_the_low_code_layer_never_imports_the_training_layer(module):
     src = (
         "import sys\n"
-        f"import vcp.code.{module}\n"
-        "bad = sorted(m for m in sys.modules if m == 'vcp.train' or m.startswith('vcp.train.'))\n"
+        f"import mlverify.code.{module}\n"
+        "bad = sorted(m for m in sys.modules if (m + '.').startswith('mlverify.train.'))\n"
         "print(bad)\n"
         "sys.exit(1 if bad else 0)\n"
     )
@@ -26,14 +27,14 @@ def test_the_low_code_layer_never_imports_the_training_layer(module):
     assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
-def test_the_schema_imports_nothing_of_vcp_but_the_legacy_names_leaf():
+def test_the_schema_imports_nothing_of_mlverify_but_the_legacy_names_leaf():
     src = (
         "import sys\n"
         "before = set(sys.modules)\n"
-        "import vcp.code.schema\n"
-        "new = sorted(m for m in set(sys.modules) - before if m.startswith('vcp.'))\n"
+        "import mlverify.code.schema\n"
+        "new = sorted(m for m in set(sys.modules) - before if m.startswith('mlverify.'))\n"
         "print(new)\n"
-        "ok = ['vcp.code', 'vcp.code.schema', 'vcp.core', 'vcp.core.legacy']\n"
+        "ok = ['mlverify.code', 'mlverify.code.schema', 'mlverify.core', 'mlverify.core.legacy']\n"
         "sys.exit(0 if new == ok else 1)\n"
     )
     proc = subprocess.run([sys.executable, "-I", "-c", src], capture_output=True, text=True)

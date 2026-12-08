@@ -6,12 +6,12 @@ from pathlib import Path
 import pytest
 
 from helpers import seed_tiny
-from vcp.core.errors import ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import artifact_dir, store_path
-from vcp.data.evidence import RunScope, attach_evidence
-from vcp.train.checkpoints import mark_final, register
-from vcp.train.records import (
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import artifact_dir, store_path
+from mlverify.data.evidence import RunScope, attach_evidence
+from mlverify.train.checkpoints import mark_final, register
+from mlverify.train.records import (
     append_event,
     bind_ref,
     events_path,
@@ -19,8 +19,8 @@ from vcp.train.records import (
     read_events,
     save_record,
 )
-from vcp.train.schema import Attempt, TrainRecord, UploadRecord
-from vcp.train.status import TmpFile, TmpSkip, checkpoint_dirs, status, upload_run
+from mlverify.train.schema import Attempt, TrainRecord, UploadRecord
+from mlverify.train.status import TmpFile, TmpSkip, checkpoint_dirs, status, upload_run
 
 STAMP = "2026-09-05T00:00:00.000Z"
 
@@ -367,7 +367,7 @@ def test_status_does_not_recurse_for_a_double_star_pattern(roots):
 
 
 def test_status_adds_nothing_for_a_started_event_without_the_keys(roots):
-    """An older vcp wrote no patterns; its runs read exactly as before."""
+    """An older mlverify wrote no patterns; its runs read exactly as before."""
     _unregistered(roots)
     _started(roots)
     ckpt = roots.data / "work" / "ckpt"
@@ -593,7 +593,7 @@ def _break_scandir(monkeypatch, *, cannot_list=(), vanishes=(), rewrap=None):
 
 
 def test_status_skips_a_run_subdirectory_it_cannot_list_and_keeps_going(
-    roots, monkeypatch, vcp_log
+    roots, monkeypatch, mlverify_log
 ):
     """An unreadable run subdirectory is left out, said once (a WARNING and `tmp_skipped`), and
     the rest is still read. (In 0.16.0 the recursive walk left such a directory out without a
@@ -616,15 +616,15 @@ def test_status_skips_a_run_subdirectory_it_cannot_list_and_keeps_going(
         TmpFile("work/weights/resume.pth.tmp", 266),
     ]
     assert st.tmp_skipped == [TmpSkip("runs/r1/locked", "PermissionError")]
-    (record,) = _warnings(vcp_log)
-    assert record.name == "vcp.train.status"
+    (record,) = _warnings(mlverify_log)
+    assert record.name == "mlverify.train.status"
     assert record.getMessage() == (
         "train status: the .tmp scan could not read runs/r1/locked (PermissionError) and skipped it"
     )
 
 
 def test_status_skips_a_checkpoint_directory_it_cannot_list_and_keeps_going(
-    roots, monkeypatch, vcp_log
+    roots, monkeypatch, mlverify_log
 ):
     _, w = _seeded(roots)
     (w / "resume.pth.tmp").write_bytes(b"r")
@@ -637,11 +637,11 @@ def test_status_skips_a_checkpoint_directory_it_cannot_list_and_keeps_going(
 
     assert st.tmp == [TmpFile("runs/r1/train/a.tmp", 2)]
     assert st.tmp_skipped == [TmpSkip("work/weights", "PermissionError")]
-    assert len(_warnings(vcp_log)) == 1
+    assert len(_warnings(mlverify_log)) == 1
 
 
 def test_status_stops_at_the_first_entry_that_raises_and_names_the_directory_once(
-    roots, monkeypatch, vcp_log
+    roots, monkeypatch, mlverify_log
 ):
     """An entry whose type cannot be read costs its directory one skip, one WARNING and one
     human line -- not one per entry."""
@@ -657,13 +657,13 @@ def test_status_stops_at_the_first_entry_that_raises_and_names_the_directory_onc
 
     assert st.tmp == [TmpFile("runs/r1/train/kept.tmp", 2)]
     assert st.tmp_skipped == [TmpSkip("work/weights", "PermissionError")]
-    (record,) = _warnings(vcp_log)
+    (record,) = _warnings(mlverify_log)
     assert record.getMessage() == (
         "train status: the .tmp scan could not read work/weights (PermissionError) and skipped it"
     )
 
 
-def test_status_skips_a_cwd_it_cannot_stat_and_keeps_going(roots, monkeypatch, vcp_log):
+def test_status_skips_a_cwd_it_cannot_stat_and_keeps_going(roots, monkeypatch, mlverify_log):
     """`_glob_dir` asks whether the cwd is a directory; a PermissionError there used to abort
     `train status`. Two patterns, one cwd: said once."""
     _, w = _seeded(roots)
@@ -682,14 +682,14 @@ def test_status_skips_a_cwd_it_cannot_stat_and_keeps_going(roots, monkeypatch, v
 
     assert st.tmp == [TmpFile("work/weights/resume.pth.tmp", 1)]  # beside the checkpoints
     assert st.tmp_skipped == [TmpSkip("work", "PermissionError")]
-    assert len(_warnings(vcp_log)) == 1
+    assert len(_warnings(mlverify_log)) == 1
 
 
-def test_status_without_anything_unreadable_skips_nothing_and_says_nothing(roots, vcp_log):
+def test_status_without_anything_unreadable_skips_nothing_and_says_nothing(roots, mlverify_log):
     _, w = _seeded(roots)
     (w / "resume.pth.tmp").write_bytes(b"r")
     assert status(roots.data, "r1").tmp_skipped == []
-    assert _warnings(vcp_log) == []
+    assert _warnings(mlverify_log) == []
 
 
 def _link(link: Path, target: Path) -> None:
@@ -833,7 +833,7 @@ def test_status_lists_a_symlinked_tmp_once_when_two_scans_reach_its_directory(ro
 
 
 def test_status_names_a_directory_it_cannot_list_once_however_many_scans_reach_it(
-    roots, monkeypatch, vcp_log
+    roots, monkeypatch, mlverify_log
 ):
     """Two scans try `runs/r1/ckpt` and both fail: one skip, one WARNING."""
     ckpt = _ckpt_in_run(roots)
@@ -844,12 +844,12 @@ def test_status_names_a_directory_it_cannot_list_once_however_many_scans_reach_i
 
     assert st.tmp == []
     assert st.tmp_skipped == [TmpSkip("runs/r1/ckpt", "PermissionError")]
-    assert len(_warnings(vcp_log)) == 1
+    assert len(_warnings(mlverify_log)) == 1
     assert len(_scans_of(listed, ckpt)) == 2
 
 
 def test_status_names_a_directory_whose_entries_raise_once_however_many_scans_reach_it(
-    roots, monkeypatch, vcp_log
+    roots, monkeypatch, mlverify_log
 ):
     ckpt = _ckpt_in_run(roots)
     (ckpt / "m.pt.tmp").write_bytes(b"tt")
@@ -858,12 +858,12 @@ def test_status_names_a_directory_whose_entries_raise_once_however_many_scans_re
     st = status(roots.data, "r1")
 
     assert st.tmp_skipped == [TmpSkip("runs/r1/ckpt", "PermissionError")]
-    assert len(_warnings(vcp_log)) == 1
+    assert len(_warnings(mlverify_log)) == 1
     assert len(_scans_of(listed, ckpt)) == 2
 
 
 def test_status_skips_a_file_it_cannot_lstat_once_however_many_scans_find_it(
-    roots, monkeypatch, vcp_log
+    roots, monkeypatch, mlverify_log
 ):
     ckpt = _ckpt_in_run(roots)
     (ckpt / "bad.tmp").write_bytes(b"b")
@@ -881,7 +881,7 @@ def test_status_skips_a_file_it_cannot_lstat_once_however_many_scans_find_it(
 
     assert st.tmp == [TmpFile("runs/r1/ckpt/good.tmp", 2)]
     assert st.tmp_skipped == [TmpSkip("runs/r1/ckpt/bad.tmp", "PermissionError")]
-    (record,) = _warnings(vcp_log)
+    (record,) = _warnings(mlverify_log)
     assert record.getMessage() == (
         "train status: the .tmp scan could not read runs/r1/ckpt/bad.tmp (PermissionError) "
         "and skipped it"
@@ -889,7 +889,7 @@ def test_status_skips_a_file_it_cannot_lstat_once_however_many_scans_find_it(
 
 
 def test_status_says_nothing_of_a_file_that_vanished_between_the_listing_and_the_stat(
-    roots, monkeypatch, vcp_log
+    roots, monkeypatch, mlverify_log
 ):
     _, w = _seeded(roots)
     (w / "gone.tmp").write_bytes(b"g")
@@ -907,11 +907,11 @@ def test_status_says_nothing_of_a_file_that_vanished_between_the_listing_and_the
 
     assert st.tmp == [TmpFile("work/weights/here.tmp", 2)]
     assert st.tmp_skipped == []
-    assert _warnings(vcp_log) == []
+    assert _warnings(mlverify_log) == []
 
 
 def test_status_says_nothing_of_a_directory_that_vanished_since_its_parent_was_listed(
-    roots, monkeypatch, vcp_log
+    roots, monkeypatch, mlverify_log
 ):
     _, w = _seeded(roots)
     (w / "resume.pth.tmp").write_bytes(b"r")
@@ -924,7 +924,7 @@ def test_status_says_nothing_of_a_directory_that_vanished_since_its_parent_was_l
 
     assert st.tmp == [TmpFile("work/weights/resume.pth.tmp", 1)]
     assert st.tmp_skipped == []
-    assert _warnings(vcp_log) == []
+    assert _warnings(mlverify_log) == []
     assert len(_scans_of(listed, gone)) == 1  # it was tried, and that is all
 
 
@@ -953,7 +953,7 @@ def test_status_verify_reports_a_broken_evidence_artifact(roots, tmp_path):
 
 
 def test_checkpoint_dirs_are_the_registered_parents_and_the_started_globs(roots):
-    """`tmp_files` and `vcp gc scan` look in the same directories: beside every registered
+    """`tmp_files` and `mlverify gc scan` look in the same directories: beside every registered
     checkpoint, and where a `started` event says the child writes -- registered or not."""
     _, w = _seeded(roots)
     work = roots.data / "work"

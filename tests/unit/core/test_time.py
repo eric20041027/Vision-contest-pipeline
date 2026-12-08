@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from vcp.core import time as vtime
+from mlverify.core import time as vtime
 
 STAMP_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$")
 REPO = Path(__file__).resolve().parents[3]

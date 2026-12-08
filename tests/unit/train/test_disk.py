@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from vcp.core.errors import ValidationFailed, VcpError
-from vcp.train import disk
-from vcp.train.disk import (
+from mlverify.core.errors import MLverifyError, ValidationFailed
+from mlverify.train import disk
+from mlverify.train.disk import (
     DISK_FULL_ERRNOS,
     DISK_FULL_MARKERS,
     DISK_FULL_TAIL,
@@ -28,7 +28,7 @@ from vcp.train.disk import (
     targets,
     unavailable,
 )
-from vcp.train.schema import DiskCheck, DiskVolume
+from mlverify.train.schema import DiskCheck, DiskVolume
 
 
 def _volume(free, *, path="runs", roles=("run",), total=100 * GIB):
@@ -198,7 +198,7 @@ def test_free_gib_is_the_smallest_reading_to_one_decimal():
 
 def test_assert_room_aborts_below_the_bar_and_never_at_zero():
     low = _check(_volume(2 * GIB), min_free_gib=10.0)
-    with pytest.raises(VcpError, match="^low_disk:") as ei:
+    with pytest.raises(MLverifyError, match="^low_disk:") as ei:
         assert_room(low)
     assert ei.value.status == "ABORT" and "--min-free-gib" in str(ei.value)
     assert ei.value.fields == {"free_gib": 2.0, "min_free_gib": 10.0, "disk_path": "runs"}
@@ -210,7 +210,7 @@ def test_assert_room_aborts_below_the_bar_and_never_at_zero():
 
 def test_assert_room_names_the_volume_with_the_least_room():
     check = _check(_volume(50 * GIB, path="data"), _volume(3 * GIB, path="D:/ckpt"))
-    with pytest.raises(VcpError, match="^low_disk:") as ei:
+    with pytest.raises(MLverifyError, match="^low_disk:") as ei:
         assert_room(check)
     assert ei.value.fields["disk_path"] == "D:/ckpt" and ei.value.fields["free_gib"] == 3.0
 
@@ -219,7 +219,7 @@ def test_a_reading_just_under_the_bar_never_prints_as_the_bar():
     """9.96 GiB against a bar of 10 reads 9.9, not 10.0: the message must not claim the bar is
     unmet while showing a number that meets it."""
     check = _check(_volume(int(9.96 * GIB)), min_free_gib=10.0)
-    with pytest.raises(VcpError, match="^low_disk:") as ei:
+    with pytest.raises(MLverifyError, match="^low_disk:") as ei:
         assert_room(check)
     assert ei.value.fields["free_gib"] == 9.9 and "9.9 GiB free" in str(ei.value)
     assert free_gib(check) == 9.9
@@ -315,7 +315,7 @@ def test_console_marker_reads_only_the_last_64_kib(tmp_path):
 
 
 def test_console_marker_answers_none_and_warns_when_the_console_cannot_be_read(
-    tmp_path, monkeypatch, vcp_log
+    tmp_path, monkeypatch, mlverify_log
 ):
     """The diagnosis stays a best effort (None), but a console that exists and could not be read
     is said once, with its path and the exception class: 'no word found' and 'could not look'
@@ -332,20 +332,20 @@ def test_console_marker_answers_none_and_warns_when_the_console_cannot_be_read(
 
     assert console_marker(console) is None
 
-    (record,) = [r for r in vcp_log.records if r.levelno >= logging.WARNING]
-    assert record.levelno == logging.WARNING and record.name == "vcp.train.disk"
+    (record,) = [r for r in mlverify_log.records if r.levelno >= logging.WARNING]
+    assert record.levelno == logging.WARNING and record.name == "mlverify.train.disk"
     assert console.as_posix() in record.getMessage() and "PermissionError" in record.getMessage()
 
 
 def test_console_marker_answers_none_without_a_warning_for_a_console_that_is_not_there(
-    tmp_path, vcp_log
+    tmp_path, mlverify_log
 ):
     """No console is nothing to diagnose, not a failure to read one: a DEBUG line, no more."""
     missing = tmp_path / "missing.log"
 
     assert console_marker(missing) is None
 
-    (record,) = [r for r in vcp_log.records if r.name == "vcp.train.disk"]
+    (record,) = [r for r in mlverify_log.records if r.name == "mlverify.train.disk"]
     assert record.levelno == logging.DEBUG and missing.as_posix() in record.getMessage()
 
 
@@ -427,10 +427,10 @@ def test_is_disk_full_knows_enospc_edquot_and_the_two_winerrors():
 
 
 def test_own_writes_turns_disk_full_into_an_abort_and_lets_others_through():
-    with pytest.raises(VcpError, match="^disk_full: vcp could not write") as ei:
+    with pytest.raises(MLverifyError, match="^disk_full: mlverify could not write") as ei:
         with own_writes():
             raise OSError(errno.ENOSPC, "No space left on device")
-    assert ei.value.status == "ABORT" and ei.value.fields == {"disk_evidence": "vcp"}
+    assert ei.value.status == "ABORT" and ei.value.fields == {"disk_evidence": "mlverify"}
     assert "; free space, then --resume" in str(ei.value)
     assert isinstance(ei.value.__cause__, OSError)  # the original stays on the chain
     with pytest.raises(PermissionError, match="denied"):
@@ -444,9 +444,9 @@ def test_own_writes_turns_disk_full_into_an_abort_and_lets_others_through():
 
 
 def test_own_writes_hint_replaces_the_recovery_step_in_the_message():
-    hint = "free space, then: vcp train upload --run r1 --dest vault"
-    with pytest.raises(VcpError, match="^disk_full: vcp could not write") as ei:
+    hint = "free space, then: mlverify train upload --run r1 --dest vault"
+    with pytest.raises(MLverifyError, match="^disk_full: mlverify could not write") as ei:
         with own_writes(hint=hint):
             raise OSError(errno.ENOSPC, "No space left on device")
     assert str(ei.value).endswith(f"); {hint}") and "--resume" not in str(ei.value)
-    assert ei.value.fields == {"disk_evidence": "vcp"}
+    assert ei.value.fields == {"disk_evidence": "mlverify"}

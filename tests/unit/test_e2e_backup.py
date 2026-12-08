@@ -11,14 +11,14 @@ import pytest
 from typer.testing import CliRunner
 
 from backup_fixtures import FOLDS, SECRET, make_world, register_folds, write_old_manifest
-from vcp.backup import dest as destmod
-from vcp.backup.ledger import BackupLedger
-from vcp.backup.manifest import load_manifest
-from vcp.cli import app
-from vcp.core.paths import DatasetPaths
-from vcp.core.time import utc_now
-from vcp.measure.ledger import READINGS_LEDGER
-from vcp.measure.runs import load_run, run_dir
+from mlverify.backup import dest as destmod
+from mlverify.backup.ledger import BackupLedger
+from mlverify.backup.manifest import load_manifest
+from mlverify.cli import app
+from mlverify.core.paths import DatasetPaths
+from mlverify.core.time import utc_now
+from mlverify.measure.ledger import READINGS_LEDGER
+from mlverify.measure.runs import load_run, run_dir
 
 runner = CliRunner()
 
@@ -148,8 +148,9 @@ def test_local_vault_story(world, monkeypatch):
         "unseal_log",
     } <= set(files)
     assert sum(f.bytes for f in manifest.files if f.tier == 1) < 16 << 20
-    # the `all` manifest lists logs/vcp-<date>.jsonl, which this very command grew after hashing
-    # it: push sends the snapshot the manifest describes, so the evacuation recipe still works.
+    # the `all` manifest lists logs/mlverify-<date>.jsonl, which this very command grew after
+    # hashing it: push sends the snapshot the manifest describes, so the evacuation recipe still
+    # works.
     r = _backup("manifest", "--dataset", "beach", "--conclusion", "all", "--id", "all1")
     assert r.exit_code == 0 and "status=OK" in _verdict(r.output), r.output
     vault_all = world.tmp / "vault-all"
@@ -295,7 +296,7 @@ def _fake_rclone(tmp_path, monkeypatch):
 
 
 def test_an_old_incomplete_manifest_is_caught_and_replaced(world, monkeypatch):
-    """VCP-045: the five-fold manifest vcp 0.9.1 wrote lists one fold. verify, status and a
+    """VCP-045: the five-fold manifest mlverify 0.9.1 wrote lists one fold. verify, status and a
     tier-3 push all say so; a manifest written now, under a new id, pushes and verifies."""
     monkeypatch.setattr(destmod.shutil, "which", lambda name, *a, **k: None)  # never a real rclone
     register_folds(world)

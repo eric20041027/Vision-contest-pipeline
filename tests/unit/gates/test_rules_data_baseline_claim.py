@@ -1,13 +1,13 @@
-"""Gates 1 to 3 of `vcp next`: the data, baseline and claim rules."""
+"""Gates 1 to 3 of `mlverify next`: the data, baseline and claim rules."""
 
 from __future__ import annotations
 
 from dataclasses import replace
 
-from vcp.gates.rules_eval import baseline_items, baseline_of, claim_items, data_items
-from vcp.measure.anchors import anchor_key, set_anchor
-from vcp.measure.metrics import params_key
-from vcp.measure.schema import Anchor
+from mlverify.gates.rules_eval import baseline_items, baseline_of, claim_items, data_items
+from mlverify.measure.anchors import anchor_key, set_anchor
+from mlverify.measure.metrics import params_key
+from mlverify.measure.schema import Anchor
 
 from .builders import (
     TS,
@@ -49,7 +49,7 @@ def test_a_fresh_dataset_asks_for_the_audit_then_the_split(roots):
         p.unlink()
     items = data_items(inputs_for(roots))
     assert [i.step for i in items] == ["audit", "split"]
-    assert items[0].command == "vcp data audit --name demo --against <test-dataset>"
+    assert items[0].command == "mlverify data audit --name demo --against <test-dataset>"
 
 
 def test_the_audit_names_the_test_dataset_when_it_is_known(roots):
@@ -58,7 +58,7 @@ def test_the_audit_names_the_test_dataset_when_it_is_known(roots):
         p.unlink()
     write_profile(roots, "demo-test", eval_dataset="demo")
     items = data_items(inputs_for(roots))
-    assert items[0].command == "vcp data audit --name demo --against demo-test"
+    assert items[0].command == "mlverify data audit --name demo --against demo-test"
 
 
 def test_after_the_audit_only_the_split_is_left(roots):
@@ -99,7 +99,7 @@ def test_the_earliest_run_is_measured_as_the_baseline(roots):
     write_run(roots, "late", created_at="2026-11-03T00:00:00.000Z")
     write_run(roots, "early", created_at="2026-11-02T00:00:00.000Z")
     (item,) = baseline_items(inputs_for(roots))
-    assert item.command == "vcp eval measure --run early"
+    assert item.command == "mlverify eval measure --run early"
 
 
 def test_a_train_run_card_is_ingested_before_it_is_measured(roots):
@@ -107,7 +107,7 @@ def test_a_train_run_card_is_ingested_before_it_is_measured(roots):
     write_train_run(roots, "trained")
     (item,) = baseline_items(inputs_for(roots))
     assert item.command == (
-        "vcp eval ingest --run trained --dataset demo --plan fixed-v1 --subset valA "
+        "mlverify eval ingest --run trained --dataset demo --plan fixed-v1 --subset valA "
         "--format <format> --src <predictions>"
     )
     assert "valA" in item.why
@@ -116,14 +116,14 @@ def test_a_train_run_card_is_ingested_before_it_is_measured(roots):
     assert "--subset valB " in item.command
     add_predictions(roots, "trained", "valB")
     (item,) = baseline_items(inputs_for(roots))
-    assert item.command == "vcp eval measure --run trained"
+    assert item.command == "mlverify eval measure --run trained"
 
 
 def test_a_run_that_trained_on_an_eval_subset_needs_no_predictions_there(roots):
     write_dataset(roots)
     write_run(roots, "r", trained_on=("train", "valA"), predictions=("valB",))
     (item,) = baseline_items(inputs_for(roots))
-    assert item.command == "vcp eval measure --run r"
+    assert item.command == "mlverify eval measure --run r"
 
 
 def test_a_measured_baseline_is_anchored_next(roots):
@@ -131,7 +131,7 @@ def test_a_measured_baseline_is_anchored_next(roots):
     write_run(roots, "baseline")
     write_reading(paths, "baseline", "valA")
     (item,) = baseline_items(inputs_for(roots))
-    assert item.command == "vcp eval anchor --run baseline --subset valA --metric accuracy"
+    assert item.command == "mlverify eval anchor --run baseline --subset valA --metric accuracy"
 
 
 def test_the_baseline_is_the_first_anchor_not_an_earlier_reading(roots):
@@ -149,7 +149,7 @@ def test_the_anchor_command_carries_the_readings_params(roots, param_metric):
     write_reading(paths, "baseline", "valA", metric=param_metric, params={"k": "3"})
     (item,) = baseline_items(inputs_for(roots))
     assert item.command == (
-        f"vcp eval anchor --run baseline --subset valA --metric {param_metric} --params k=3"
+        f"mlverify eval anchor --run baseline --subset valA --metric {param_metric} --params k=3"
     )
 
 

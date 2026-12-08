@@ -24,15 +24,15 @@ from graph_fixtures import (
     contest_graph,
     status,
 )
-from vcp.core.errors import ValidationFailed
-from vcp.provenance.render import (
+from mlverify.core.errors import ValidationFailed
+from mlverify.provenance.render import (
     build_view,
     fallback_statuses,
     node_id,
     scope_entities,
     worst_statuses,
 )
-from vcp.provenance.schema import EntityStatus
+from mlverify.provenance.schema import EntityStatus
 
 
 def _nodes(view):

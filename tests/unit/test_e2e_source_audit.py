@@ -1,5 +1,5 @@
 """VCP-002 through the CLI: `validate` creates the source audit once (reused after); a
-training loop under `vcp train run` reads through it (no `source_audit=missing`); `measure`
+training loop under `mlverify train run` reads through it (no `source_audit=missing`); `measure`
 reports identity=source_audit; remove the audit -> measure warns; `validate` recreates it."""
 
 import shutil
@@ -8,20 +8,20 @@ import sys
 from typer.testing import CliRunner
 
 from helpers import det_samples, make_card, perfect_predictions, write_images
-from vcp.cli import app
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import Dataset
-from vcp.data.materialize import MaterializeSpec, materialize
-from vcp.data.source_audit import KIND as AUDIT_KIND
-from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
-from vcp.measure.predictions import write_predictions
-from vcp.measure.runs import load_run
+from mlverify.cli import app
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import Dataset
+from mlverify.data.materialize import MaterializeSpec, materialize
+from mlverify.data.source_audit import KIND as AUDIT_KIND
+from mlverify.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
+from mlverify.measure.predictions import write_predictions
+from mlverify.measure.runs import load_run
 
 runner = CliRunner()
 
 ACCESS_FAKE = """
 from pathlib import Path
-from vcp.train import MaterializedReader
+from mlverify.train import MaterializedReader
 
 with MaterializedReader("flow", "npy", plan_id="fixed-v1", subset="train") as reader:
     n = sum(1 for _ in reader)

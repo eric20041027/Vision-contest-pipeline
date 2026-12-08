@@ -4,11 +4,11 @@ import traceback
 import pytest
 from pydantic import ValidationError
 
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import artifact_dir
-from vcp.provenance.backend import RequestedStrategy, SelectedStrategy
-from vcp.provenance.strategy import (
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import artifact_dir
+from mlverify.provenance.backend import RequestedStrategy, SelectedStrategy
+from mlverify.provenance.strategy import (
     FULL_FEATURE_ORDER,
     INCREMENTAL_FEATURE_ORDER,
     AdaptivePolicy,

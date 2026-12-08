@@ -3,15 +3,15 @@
 ## 權威與支援邊界
 
 PostgreSQL backend 是 **optional**、**noncanonical**、可丟棄再建的 provenance index。canonical
-authority 仍是 VCP 的 YAML/JSONL、不可變 artifact、source audit 與 append-only ledger。PostgreSQL
+authority 仍是 MLverify 的 YAML/JSONL、不可變 artifact、source audit 與 append-only ledger。PostgreSQL
 只提供與 SQLite 相同 graph/status/query 語意及額外的 full、incremental、adaptive maintenance；它不是
 證據來源，也沒有任意 graph mutation API。
 
 未指定 `--backend` 時，一律維持 SQLite default：
 
 ```powershell
-uv run vcp provenance rebuild
-uv run vcp provenance ingest --artifact DIFF_ID
+uv run mlverify provenance rebuild
+uv run mlverify provenance ingest --artifact DIFF_ID
 ```
 
 SQLite index 在 `<data_root>/indexes/provenance-<configs root id>.sqlite3`，每個 checkout 一份（0.13.0 起；
@@ -24,7 +24,7 @@ SQLite index 在 `<data_root>/indexes/provenance-<configs root id>.sqlite3`，�
 uv sync --extra postgres
 ```
 
-支援 PostgreSQL 17.x；repository 的可重現 integration image 固定為 `postgres:17.11-bookworm`。VCP
+支援 PostgreSQL 17.x；repository 的可重現 integration image 固定為 `postgres:17.11-bookworm`。MLverify
 只接受 libpq service 名稱；名稱必須符合 `[A-Za-z0-9_.-]{1,128}`。它沒有 host、port、database、role、
 secret 或完整 connection URI 的 CLI flags。
 
@@ -40,14 +40,14 @@ user=<ROLE>
 
 若檔案不在 libpq 平台預設位置，只設定 `PGSERVICEFILE` 指到它。認證資料放在 operator 管理、權限受限
 的 libpq passfile 或外部認證機制，必要時用 `PGPASSFILE` 指向 passfile；不要把內容放進 repo、命令、
-artifact、benchmark output 或 VCP log。VCP 不讀這些檔案。命令可以指定：
+artifact、benchmark output 或 MLverify log。MLverify 不讀這些檔案。命令可以指定：
 
 ```powershell
-uv run vcp provenance status --backend postgresql --pg-service <SERVICE>
+uv run mlverify provenance status --backend postgresql --pg-service <SERVICE>
 ```
 
 省略 `--pg-service` 時，Psycopg 交由 libpq standard defaults 解決連線。一個 database 在 v1 只承載
-一個 active VCP provenance index，而且只服務一組（data root, configs root）：不同 data roots、同一個 data root
+一個 active MLverify provenance index，而且只服務一組（data root, configs root）：不同 data roots、同一個 data root
 的不同 checkout（worktree）都各用自己的 database/service（0.13.0 起，VCP-044）。每個 generation 記下兩個
 root；從別的 checkout 打開 → `root_mismatch:`（`index_root=`），`sync` 不會取代它，只有 `rebuild` 會取代並
 WARN `replaced_root=`；0.13.0 以前建的 generation 沒記 root，`rebuild` 一次之前每個命令都 `root_mismatch:`。
@@ -55,12 +55,12 @@ WARN `replaced_root=`；0.13.0 以前建的 generation 沒記 root，`rebuild` �
 訊息兩個路徑都印）；`rebuild --json` 與 `sync --json` 的 `result.replaced_roots` 在接手時是那一代的四個 root 鍵
 （`configs_root_id`、`configs_root`、`data_root_id`、`data_root`；沒記 root 的舊 generation 是 `{}`），其他情況
 是 null；`status --json` 也帶 active generation 的這四個鍵。正式 role 只需要自己
-的 `vcp_provenance` schema/tables 權限；benchmark/integration harness 另需建立 disposable database 的
+的 `mlverify_provenance` schema/tables 權限；benchmark/integration harness 另需建立 disposable database 的
 權限。
 
 ## 命令與 flags
 
-八個 `vcp provenance` 命令都接受下列共用 flags：
+八個 `mlverify provenance` 命令都接受下列共用 flags：
 
 - `--backend sqlite|postgresql`，預設 `sqlite`。
 - `--pg-service <SERVICE>`，只可與 PostgreSQL 一起使用。
@@ -70,14 +70,14 @@ WARN `replaced_root=`；0.13.0 以前建的 generation 沒記 root，`rebuild` �
 完整命令面如下；實際 help 是參數權威：
 
 ```powershell
-uv run vcp provenance rebuild --backend postgresql --pg-service <SERVICE>
-uv run vcp provenance sync --backend postgresql --pg-service <SERVICE>
-uv run vcp provenance ingest --artifact DIFF_ID --backend postgresql --pg-service <SERVICE> --strategy incremental
-uv run vcp provenance impact --dataset DATASET_OR_ENTITY --sample SAMPLE_ID --backend postgresql --pg-service <SERVICE>
-uv run vcp provenance stale --head DATASET_OR_ENTITY --backend postgresql --pg-service <SERVICE>
-uv run vcp provenance explain --entity type:id --backend postgresql --pg-service <SERVICE>
-uv run vcp provenance status --backend postgresql --pg-service <SERVICE>
-uv run vcp provenance verify-index --backend postgresql --pg-service <SERVICE>
+uv run mlverify provenance rebuild --backend postgresql --pg-service <SERVICE>
+uv run mlverify provenance sync --backend postgresql --pg-service <SERVICE>
+uv run mlverify provenance ingest --artifact DIFF_ID --backend postgresql --pg-service <SERVICE> --strategy incremental
+uv run mlverify provenance impact --dataset DATASET_OR_ENTITY --sample SAMPLE_ID --backend postgresql --pg-service <SERVICE>
+uv run mlverify provenance stale --head DATASET_OR_ENTITY --backend postgresql --pg-service <SERVICE>
+uv run mlverify provenance explain --entity type:id --backend postgresql --pg-service <SERVICE>
+uv run mlverify provenance status --backend postgresql --pg-service <SERVICE>
+uv run mlverify provenance verify-index --backend postgresql --pg-service <SERVICE>
 ```
 
 `impact --sample` 可省略。只有 `ingest` 多兩個 flags：
@@ -108,7 +108,7 @@ SQLite 只支援預設 incremental request，不接受 full、auto 或 policy。
 - auto 未加 policy 時，非零 semantic work 安全選 FULL，命令回 WARN。
 - full rebuild 以新 generation 原子發布後刪除舊 generation，但 PostgreSQL 在 VACUUM 前不回收那些 dead
   tuples：重建後 relation/index 約為 incremental 維護的 2 倍，`status` 也變慢，直到 autovacuum 追上。
-  vcp 不在 rebuild 收尾自動 VACUUM（2026-10-09 裁決：它會改變 FULL 的量測成本）。想讓 `status` 立刻變快，
+  mlverify 不在 rebuild 收尾自動 VACUUM（2026-10-09 裁決：它會改變 FULL 的量測成本）。想讓 `status` 立刻變快，
   rebuild 之後在同一個 service 上手動跑 `VACUUM (ANALYZE)`：它不鎖讀者，但幾乎不縮小檔案，所以 storage
   仍約 2 倍。不建議 `VACUUM FULL`：它鎖住整張表、擋住所有讀者。
 - zero-event 不等於一定無工作；只有 verified dirty closure 也為零才是 semantic `NO_OP`。duplicate
@@ -134,8 +134,8 @@ policy version。它們不報 service、host、port、database、role、conninfo
   rebuild 掩蓋真正的 canonical corruption。
 - canonical evidence 確認正確後，可對現有相容 schema 執行 `rebuild`，用全新 generation 修復衍生
   rows。
-- schema marker/version 不相容時 VCP 會 fail closed，不做 silent migration。保留必要調查資料後，
-  由 operator 配一個乾淨 database，再執行 `rebuild`；VCP 沒有 destructive drop/migrate command。
+- schema marker/version 不相容時 MLverify 會 fail closed，不做 silent migration。保留必要調查資料後，
+  由 operator 配一個乾淨 database，再執行 `rebuild`；MLverify 沒有 destructive drop/migrate command。
 - 連線或 transaction 失敗不會留下 partial active generation、checkpoint、status 或 artifact rows。
 - `root_mismatch:`：這個 database 屬於另一個 checkout（或還沒記 root）。給這個 checkout 自己的
   `--pg-service`；確定要接手時才 `rebuild`（WARN `replaced_root=`，原來的 checkout 之後要換 database）。
@@ -168,12 +168,12 @@ runtime 時固定 exit 1；直接跑未配置的 marked tests會明確 skip，sk
 
 ## Benchmark、calibration 與 held-out reproduction
 
-這三個 experiment runners 有自己的 **separate opt-in preflight**，不是一般 VCP command 或 libpq
+這三個 experiment runners 有自己的 **separate opt-in preflight**，不是一般 MLverify command 或 libpq
 defaults 的替代。執行 benchmark、calibration 或 held-out 前，operator 必須設定全部三個：
-`VCP_TEST_PG_SERVICE`（disposable service name）、`PGSERVICEFILE` 與 `PGPASSFILE`；後兩者必須是
+`MLVERIFY_TEST_PG_SERVICE`（disposable service name）、`PGSERVICEFILE` 與 `PGPASSFILE`；後兩者必須是
 operator 建立、權限受限的 **absolute temporary file paths**。不要在命令列、repo、result JSON、log 或
 本文件寫入其內容。這個 disposable service 必須允許 benchmark runner 建立 fresh databases，也就是有
-`CREATE DATABASE` privilege；普通 VCP/libpq CLI 仍可依自己的 service/default resolution 運作，不能假定
+`CREATE DATABASE` privilege；普通 MLverify/libpq CLI 仍可依自己的 service/default resolution 運作，不能假定
 它已滿足此 experiment preflight。
 
 六方法 scaled matrix 比較 canonical full、SQLite full/incremental、PostgreSQL full/incremental/adaptive：

@@ -6,10 +6,10 @@ import pytest
 from PIL import Image
 
 from helpers import write_exif_image
-from vcp.core.errors import ValidationFailed
-from vcp.data.importers import get_importer
-from vcp.data.importers.base import ImportSpec
-from vcp.data.importers.coco import mask_from_segmentation
+from mlverify.core.errors import ValidationFailed
+from mlverify.data.importers import get_importer
+from mlverify.data.importers.base import ImportSpec
+from mlverify.data.importers.coco import mask_from_segmentation
 
 
 def _img(path: Path, size=(16, 8)) -> None:

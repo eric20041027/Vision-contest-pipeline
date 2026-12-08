@@ -1,18 +1,20 @@
 import pytest
 
 from helpers import det_samples, make_card
-from vcp.core.errors import ValidationFailed
-from vcp.core.paths import DatasetPaths, provenance_index_path
-from vcp.data.dataset import Dataset
-from vcp.data.source_audit import write_source_audit
-from vcp.provenance.backend import BackendConfig, BackendName, SQLiteBackend, make_backend
-from vcp.provenance.diff import DatasetDiffSpec, create_dataset_diff
-from vcp.provenance.index import ProvenanceIndex
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.paths import DatasetPaths, provenance_index_path
+from mlverify.data.dataset import Dataset
+from mlverify.data.source_audit import write_source_audit
+from mlverify.provenance.backend import BackendConfig, BackendName, SQLiteBackend, make_backend
+from mlverify.provenance.diff import DatasetDiffSpec, create_dataset_diff
+from mlverify.provenance.index import ProvenanceIndex
 
 
 def test_default_factory_wraps_existing_sqlite_without_importing_psycopg(roots, monkeypatch):
     imported = []
-    monkeypatch.setattr("vcp.provenance.backend.import_module", lambda name: imported.append(name))
+    monkeypatch.setattr(
+        "mlverify.provenance.backend.import_module", lambda name: imported.append(name)
+    )
     backend = make_backend(BackendConfig(), roots.data, roots.configs)
     assert backend.name is BackendName.SQLITE
     assert backend.location_label == str(provenance_index_path(roots.data, roots.configs))
@@ -94,7 +96,7 @@ def test_sqlite_adapter_classifies_verified_zero_change_diff(roots):
 
 @pytest.mark.parametrize("mode", ["incremental", "duplicate", "zero-change"])
 def test_sqlite_adapter_ingest_does_not_load_historical_payloads(roots, monkeypatch, mode):
-    from vcp.provenance import index as index_module
+    from mlverify.provenance import index as index_module
 
     samples = det_samples(3, seed=33)
     changed = [sample.model_copy(deep=True) for sample in samples]
@@ -160,7 +162,7 @@ def test_sqlite_adapter_ingest_does_not_load_historical_payloads(roots, monkeypa
 
 
 def test_sqlite_adapter_elapsed_includes_verification_ingest_and_counts(roots, monkeypatch):
-    from vcp.provenance import backend as backend_module
+    from mlverify.provenance import backend as backend_module
 
     samples = det_samples(3, seed=34)
     _save_dataset(roots, "timed-old", samples)

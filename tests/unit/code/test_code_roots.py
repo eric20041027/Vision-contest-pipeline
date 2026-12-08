@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 
 import helpers
-from vcp.code import generated
-from vcp.code.generated import register_generated
-from vcp.code.roots import (
+from mlverify.code import generated
+from mlverify.code.generated import register_generated
+from mlverify.code.roots import (
     Editable,
     PlannedRoot,
     canonical_name,
@@ -28,10 +28,10 @@ from vcp.code.roots import (
     skip_dirs_for,
     twin_name,
 )
-from vcp.code.scan import root_kind, scan_root
-from vcp.code.schema import DirectUrl, Distribution, EnvIdentity
-from vcp.core.hashing import sha256_text
-from vcp.core.legacy import ROOT_LABEL_TWINS
+from mlverify.code.scan import root_kind, scan_root
+from mlverify.code.schema import DirectUrl, Distribution, EnvIdentity
+from mlverify.core.hashing import sha256_text
+from mlverify.core.legacy import ROOT_LABEL_TWINS
 
 pytestmark = pytest.mark.usefixtures("isolated_git")
 
@@ -199,7 +199,7 @@ def test_an_editable_root_is_its_own_directory_not_its_repository_top(tmp_path):
 
 def test_an_editable_at_the_working_directory_is_one_root(tmp_path):
     work = _dir(tmp_path / "work")
-    assert _labels(_plan(work, editables=[Editable("vcp", work)])) == ["cwd"]
+    assert _labels(_plan(work, editables=[Editable("mlverify", work)])) == ["cwd"]
 
 
 def test_two_spellings_of_one_root_are_one_root(tmp_path):
@@ -337,7 +337,7 @@ def test_the_models_refuse_unknown_fields():
 
 def test_canonical_name_follows_pep_503():
     assert canonical_name("My_Pkg.Name--x") == "my-pkg-name-x"
-    assert canonical_name("vcp") == "vcp"
+    assert canonical_name("mlverify") == "mlverify"
 
 
 # -- script_of ------------------------------------------------------------------------------------
@@ -528,9 +528,9 @@ def test_a_registered_generated_directory_with_a_variable_is_excluded(
 ):
     work = _dir(tmp_path / "work")
     planned = [PlannedRoot("cwd", "cwd", work, "dir", None)]
-    register_generated("jax", lambda: work / "jax", env="VCP_TEST_JAX_DIR")
+    register_generated("jax", lambda: work / "jax", env="MLVERIFY_TEST_JAX_DIR")
     register_generated("pure", lambda: work / "pure")  # no variable: not an exclusion
-    monkeypatch.setenv("VCP_TEST_JAX_DIR", str(work / "jax"))
+    monkeypatch.setenv("MLVERIFY_TEST_JAX_DIR", str(work / "jax"))
     assert generated_exclusions(planned) == [work / "jax"]
 
 
@@ -574,7 +574,7 @@ def test_packages_sha_skips_editables_and_is_the_documented_sha(tmp_path):
     pkg = _dir(tmp_path / "pkg")
     plain = _raw("Zeta_Pkg", None, record="b" * 64)
     vcs = _raw("alpha", "https://h.example/r.git", commit="c0ffee", record=None)
-    editable = _raw("vcp", pkg.as_uri(), record="e" * 64)
+    editable = _raw("mlverify", pkg.as_uri(), record="e" * 64)
     vcs["version"] = "2.0"
     got = identity_of([plain, vcs, editable], "cpython-3.12-tag-win_amd64", ["A", "B"])
     expected = _documented_sha([f"zeta-pkg==1.0 {'b' * 64}", "alpha==2.0 - c0ffee"])

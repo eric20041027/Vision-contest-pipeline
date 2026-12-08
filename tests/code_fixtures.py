@@ -11,7 +11,7 @@ that read four inputs: a code snapshot another process took (``code_snapshot.cwd
 statically), ``ids``, ``source_audit`` and ``model``. ``Bench.spec`` is the full ``features`` job it
 would authorize, with any one input swapped for different bytes.
 
-``vcp`` is imported inside the functions: this module is loaded with the conftest, before any
+``mlverify`` is imported inside the functions: this module is loaded with the conftest, before any
 test module."""
 
 import json
@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 if TYPE_CHECKING:
-    from vcp.artifact.schema import ArtifactSpec, InputRef
+    from mlverify.artifact.schema import ArtifactSpec, InputRef
 
 PROJ_FILES = {"job.py": b"import helper\n", "helper.py": b"x = 1\n", "unused.py": b"y = 1\n"}
 
@@ -42,7 +42,7 @@ def module_at(name: str, file: Path) -> ModuleType:
 
 def also_loaded(monkeypatch: pytest.MonkeyPatch, name: str, file: Path) -> None:
     """``process.loaded_modules`` gives what it gave before plus ``name`` at ``file``."""
-    from vcp.code import process
+    from mlverify.code import process
 
     before = dict(process.loaded_modules())
     after = {**before, name: module_at(name, file)}
@@ -51,7 +51,7 @@ def also_loaded(monkeypatch: pytest.MonkeyPatch, name: str, file: Path) -> None:
 
 @pytest.fixture
 def proj(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    from vcp.code import process
+    from mlverify.code import process
 
     path = tmp_path / "proj"
     for name, data in PROJ_FILES.items():
@@ -79,13 +79,13 @@ class Bench:
     other: dict[str, Path]
 
     def sha(self, name: str) -> str:
-        from vcp.core.hashing import sha256_file
+        from mlverify.core.hashing import sha256_file
 
         return sha256_file(self.files[name])
 
     def inputs(self, change: str | None = None) -> "list[InputRef]":
         """The four inputs of the benchmark; ``change`` names the one that reads other bytes."""
-        from vcp.artifact.schema import InputRef
+        from mlverify.artifact.schema import InputRef
 
         chosen = {n: self.other[n] if n == change else p for n, p in self.files.items()}
         return [InputRef(name=n, path=str(p)) for n, p in chosen.items()]
@@ -102,8 +102,8 @@ class Bench:
     ) -> "ArtifactSpec":
         """The full job: dataset ``demo``, ``batch`` and the four inputs unless asked otherwise,
         and the authorization ``authorization`` as an input when one is given."""
-        from vcp.artifact.authorization import authorization_input
-        from vcp.artifact.schema import ArtifactSpec
+        from mlverify.artifact.authorization import authorization_input
+        from mlverify.artifact.schema import ArtifactSpec
 
         inputs = self.inputs(change)
         if authorization is not None:
@@ -119,11 +119,11 @@ class Bench:
 
 @pytest.fixture
 def bench(roots, tmp_path) -> Bench:
-    from vcp.artifact.schema import ArtifactSpec
-    from vcp.artifact.writer import ArtifactWriter
-    from vcp.code.scan import scan_root
-    from vcp.code.snapshot import snapshot_json_path, write_snapshot
-    from vcp.core.paths import artifact_dir
+    from mlverify.artifact.schema import ArtifactSpec
+    from mlverify.artifact.writer import ArtifactWriter
+    from mlverify.code.scan import scan_root
+    from mlverify.code.snapshot import snapshot_json_path, write_snapshot
+    from mlverify.core.paths import artifact_dir
 
     def snapshot(name: str, data: bytes) -> Path:
         code = write_file(tmp_path / name / "a.py", data).parent

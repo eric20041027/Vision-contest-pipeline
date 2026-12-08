@@ -1,13 +1,13 @@
-from vcp.core.errors import (
+from mlverify.core.errors import (
     AccessDeniedError,
     GuardrailError,
     IntegrityError,
     InvariantError,
+    MLverifyError,
     PlanMismatchError,
     RegistryError,
     SealedSubsetError,
     ValidationFailed,
-    VcpError,
 )
 
 
@@ -16,10 +16,10 @@ def test_statuses():
     assert IntegrityError("x").status == "FAIL"
     for cls in (RegistryError, PlanMismatchError, InvariantError):
         assert cls("x").status == "ABORT"
-        assert issubclass(cls, VcpError)
+        assert issubclass(cls, MLverifyError)
     assert SealedSubsetError("x").status == "FAIL"
-    assert issubclass(SealedSubsetError, VcpError)
-    assert VcpError("x").status == "ABORT"
+    assert issubclass(SealedSubsetError, MLverifyError)
+    assert MLverifyError("x").status == "ABORT"
 
 
 def test_location_in_message():
@@ -31,7 +31,7 @@ def test_location_in_message():
 
 def test_guardrail_error_is_abort():
     e = GuardrailError("anchor mismatch", location="valA/coco_map")
-    assert isinstance(e, VcpError) and e.status == "ABORT"
+    assert isinstance(e, MLverifyError) and e.status == "ABORT"
     assert "anchor mismatch" in str(e) and "valA/coco_map" in str(e)
 
 

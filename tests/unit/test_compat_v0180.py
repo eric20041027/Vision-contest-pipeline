@@ -31,18 +31,18 @@ from compat_v0180 import (
     UPLOADED_ROW_0180,
 )
 from legacy_names import VERSION_KEYS, as_written, version_field, written_version_key
-from vcp.artifact.authorization import AuthorizationDoc
-from vcp.artifact.schema import ArtifactManifest, SpecRecord
-from vcp.backup.schema import Manifest
-from vcp.code.roots import twin_name
-from vcp.code.schema import TraceDoc
-from vcp.core.legacy import ROOT_LABEL_TWINS
-from vcp.data.access.schema import AccessReceipt
-from vcp.data.source_audit import SourceAudit
-from vcp.fuse.schema import FuseRecord
-from vcp.measure.runs import is_fused, load_run
-from vcp.submit.schema import LedgerRow, Staged
-from vcp.train.schema import EnvSnapshot
+from mlverify.artifact.authorization import AuthorizationDoc
+from mlverify.artifact.schema import ArtifactManifest, SpecRecord
+from mlverify.backup.schema import Manifest
+from mlverify.code.roots import twin_name
+from mlverify.code.schema import TraceDoc
+from mlverify.core.legacy import ROOT_LABEL_TWINS
+from mlverify.data.access.schema import AccessReceipt
+from mlverify.data.source_audit import SourceAudit
+from mlverify.fuse.schema import FuseRecord
+from mlverify.measure.runs import is_fused, load_run
+from mlverify.submit.schema import LedgerRow, Staged
+from mlverify.train.schema import EnvSnapshot
 
 # the nine records that carry a version field, each with the model that reads it
 VERSIONED_0180: dict[str, tuple[type[BaseModel], str]] = {

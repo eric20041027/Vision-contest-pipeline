@@ -1,8 +1,8 @@
 import pytest
 from pydantic import ValidationError
 
-from vcp.core.errors import ValidationFailed
-from vcp.measure.schema import (
+from mlverify.core.errors import ValidationFailed
+from mlverify.measure.schema import (
     Anchor,
     PredBox,
     Prediction,

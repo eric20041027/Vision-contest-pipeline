@@ -7,18 +7,18 @@ import sqlite3
 import pytest
 
 from helpers import det_samples, det_with_runs, make_card
-from vcp.core.config import dump_yaml_model
-from vcp.core.errors import IntegrityError
-from vcp.core.paths import DatasetPaths, provenance_index_path
-from vcp.data.dataset import Dataset
-from vcp.data.source_audit import write_source_audit
-from vcp.provenance.diff import DatasetDiffSpec, create_dataset_diff
-from vcp.provenance.graph import build_graph
-from vcp.provenance.index import ProvenanceIndex
-from vcp.submit.adopt import adopt
-from vcp.submit.ledger import SubmissionLedger
-from vcp.submit.location import shared_ledger
-from vcp.submit.schema import LedgerRow, PlatformProfile
+from mlverify.core.config import dump_yaml_model
+from mlverify.core.errors import IntegrityError
+from mlverify.core.paths import DatasetPaths, provenance_index_path
+from mlverify.data.dataset import Dataset
+from mlverify.data.source_audit import write_source_audit
+from mlverify.provenance.diff import DatasetDiffSpec, create_dataset_diff
+from mlverify.provenance.graph import build_graph
+from mlverify.provenance.index import ProvenanceIndex
+from mlverify.submit.adopt import adopt
+from mlverify.submit.ledger import SubmissionLedger
+from mlverify.submit.location import shared_ledger
+from mlverify.submit.schema import LedgerRow, PlatformProfile
 
 
 def _dataset(roots, name, samples):
@@ -143,7 +143,7 @@ def test_ingest_rechecks_inputs_at_commit_boundary_and_rolls_back(roots, monkeyp
     _diff(roots)
     before = index.normalized()
     samples = roots.data / "datasets" / "idx-old" / "samples.jsonl"
-    from vcp.provenance import index as index_module
+    from mlverify.provenance import index as index_module
 
     original = index_module.compute_statuses_for_entities
     changed = False
@@ -169,7 +169,7 @@ def test_ingest_rehashes_current_diff_source_audit_pin(roots):
     index = ProvenanceIndex(provenance_index_path(roots.data, roots.configs))
     index.rebuild(roots.data, roots.configs)
     diff = _diff(roots)
-    from vcp.artifact import store
+    from mlverify.artifact import store
 
     manifest = store.load_manifest(roots.data, "dataset_diff", diff.artifact_id)
     audit = next(ref for ref in manifest.spec.inputs if ref.name == "from_source_audit")
@@ -226,7 +226,7 @@ def test_rebuild_rejects_append_during_full_replay(roots, monkeypatch):
             stream.write('{"event":"after"}\n')
         return graph
 
-    monkeypatch.setattr("vcp.provenance.index.build_graph", appending_build)
+    monkeypatch.setattr("mlverify.provenance.index.build_graph", appending_build)
     with pytest.raises(IntegrityError, match="changed during provenance rebuild"):
         index.rebuild(roots.data, roots.configs)
     assert not index.path.exists()
@@ -330,7 +330,7 @@ def test_incremental_ingest_never_loads_or_hashes_historical_changes(roots, monk
     index = ProvenanceIndex(provenance_index_path(roots.data, roots.configs))
     index.rebuild(roots.data, roots.configs)
     _diff(roots)
-    from vcp.provenance import index as index_module
+    from mlverify.provenance import index as index_module
 
     original = index_module._load_graph
     calls: list[tuple[bool, bool]] = []

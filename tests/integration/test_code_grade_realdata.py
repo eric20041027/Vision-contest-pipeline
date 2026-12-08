@@ -1,5 +1,5 @@
 """The code grade of every run of a REAL data root (Wave 1c spec 2026-10-31 §10.7): runs made by
-older vcp versions, by ``eval ingest``, by fusion and by ``train run`` all grade without an
+older mlverify versions, by ``eval ingest``, by fusion and by ``train run`` all grade without an
 exception, and grading changes nothing on disk. Strictly read-only: it reads the data root it is
 pointed at and writes nothing, not even a snapshot or an index."""
 
@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from vcp.code.grade import code_info
-from vcp.code.schema import CODE_RANK
-from vcp.data.evidence import IntactMemo
+from mlverify.code.grade import code_info
+from mlverify.code.schema import CODE_RANK
+from mlverify.data.evidence import IntactMemo
 
 pytestmark = pytest.mark.realdata
 

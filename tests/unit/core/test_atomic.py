@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 
 from helpers import full_disk_on_append
-from vcp.core import atomic
-from vcp.core.errors import ValidationFailed, VcpError
+from mlverify.core import atomic
+from mlverify.core.errors import MLverifyError, ValidationFailed
 
 
 def test_write_once_publishes_bytes_and_returns_sha(tmp_path):
@@ -121,7 +121,7 @@ def test_a_failed_replace_keeps_the_old_file_whole_and_no_temp(tmp_path, monkeyp
     monkeypatch.setattr(atomic.os, step, _full)
     with pytest.raises(OSError) as ei:
         atomic.replace_text(target, "new\n")
-    assert ei.value.errno == errno.ENOSPC and not isinstance(ei.value, VcpError)  # C2
+    assert ei.value.errno == errno.ENOSPC and not isinstance(ei.value, MLverifyError)  # C2
     assert target.read_bytes() == b"old\n" and [p.name for p in tmp_path.iterdir()] == ["t.yaml"]
 
 
@@ -420,13 +420,13 @@ def test_an_interrupt_halfway_through_a_line_also_truncates_back(tmp_path, monke
     assert target.read_bytes() == before
 
 
-SRC = Path(__file__).resolve().parents[3] / "src" / "vcp"
+SRC = Path(__file__).resolve().parents[3] / "src" / "mlverify"
 MODE_CHARS = frozenset("rwxabt+")
 # Every stdlib handler that opens its file in append mode (the default of all of them).
 FILE_HANDLERS = frozenset(
     {"FileHandler", "RotatingFileHandler", "TimedRotatingFileHandler", "WatchedFileHandler"}
 )
-# The one module allowed to open a file for appending, by path under src/vcp.
+# The one module allowed to open a file for appending, by path under src/mlverify.
 APPEND_PRIMITIVE = "core/atomic.py"
 
 
@@ -525,7 +525,7 @@ def test_the_append_guard_fires_on_every_append_idiom(source):
         "class WholeLineFileHandler(logging.Handler): ...",
         "WholeLineFileHandler(p)",
         "isinstance(h, logging.FileHandler)",
-        "logging.getLogger('vcp')",
+        "logging.getLogger('mlverify')",
     ],
 )
 def test_the_append_guard_leaves_other_code_alone(source):
@@ -543,5 +543,5 @@ WRITE_ONCE_SITES = (
 @pytest.mark.parametrize("rel", WRITE_ONCE_SITES)
 def test_the_four_write_once_sites_use_the_primitive(rel):
     text = (SRC / rel).read_text(encoding="utf-8")
-    assert "from vcp.core.atomic import write_once_text" in text, rel
+    assert "from mlverify.core.atomic import write_once_text" in text, rel
     assert "write_once_text(" in text, rel

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from vcp.data.dataset import Dataset
+from mlverify.data.dataset import Dataset
 
 
 def load_real(name: str, real_roots) -> Dataset:

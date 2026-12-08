@@ -4,12 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from vcp.backup import dest as destmod
-from vcp.core.errors import PlatformError, ValidationFailed, VcpError
-from vcp.core.hashing import sha256_file
-from vcp.train.checkpoints import mark_final, register
-from vcp.train.schema import TrainRecord
-from vcp.train.upload import NAME_COLLISION, dest_kind, merge_uploads, remote_names, upload
+from mlverify.backup import dest as destmod
+from mlverify.core.errors import MLverifyError, PlatformError, ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.train.checkpoints import mark_final, register
+from mlverify.train.schema import TrainRecord
+from mlverify.train.upload import NAME_COLLISION, dest_kind, merge_uploads, remote_names, upload
 
 
 def _record() -> TrainRecord:
@@ -36,7 +36,7 @@ def _registered(roots):
 @pytest.mark.parametrize(
     "dest, kind",
     [
-        ("gdrive:vcp/weights", "rclone"),
+        ("gdrive:mlverify/weights", "rclone"),
         ("s3-team:bucket/w", "rclone"),
         ("remote:", "rclone"),
         ("C:/vault/weights", "local"),
@@ -208,12 +208,14 @@ class FakeRclone:
 def test_rclone_upload_verifies_via_hashsum(roots):
     rec, w = _registered(roots)
     remote = FakeRclone()
-    out = upload(rec, "gdrive:vcp/weights", data_root=roots.data, runner=remote)
+    out = upload(rec, "gdrive:mlverify/weights", data_root=roots.data, runner=remote)
     assert out.uploaded == 2 and out.skipped == 0 and all(r.verified for r in out.records)
-    assert all(r.kind == "rclone" and r.dest == "gdrive:vcp/weights" for r in out.records)
+    assert all(r.kind == "rclone" and r.dest == "gdrive:mlverify/weights" for r in out.records)
     copy_calls = [c for c in remote.calls if c[1] == "copyto"]
-    assert copy_calls[0][3] == "gdrive:vcp/weights/r1/best.pt" and "--checksum" in copy_calls[0]
-    again = upload(rec, "gdrive:vcp/weights", data_root=roots.data, runner=remote)
+    assert (
+        copy_calls[0][3] == "gdrive:mlverify/weights/r1/best.pt" and "--checksum" in copy_calls[0]
+    )
+    again = upload(rec, "gdrive:mlverify/weights", data_root=roots.data, runner=remote)
     assert again.uploaded == 0 and again.skipped == 2 and all(r.verified for r in again.records)
 
 
@@ -222,14 +224,14 @@ def test_rclone_upload_reports_unverified_and_failures(roots):
     bad = FakeRclone(corrupt="last.pt")
     out = upload(rec, "gdrive:w", data_root=roots.data, runner=bad)
     assert {r.name: r.verified for r in out.records} == {"best.pt": True, "last.pt": False}
-    with pytest.raises(VcpError, match="copyto failed"):
+    with pytest.raises(MLverifyError, match="copyto failed"):
         upload(rec, "gdrive:w", data_root=roots.data, runner=FakeRclone(fail_copy=True))
 
 
 def test_default_runner_requires_rclone(roots, monkeypatch):
     rec, _ = _registered(roots)
     monkeypatch.setattr(destmod.shutil, "which", lambda name, *a, **k: None)
-    with pytest.raises(VcpError, match="rclone_not_found"):
+    with pytest.raises(MLverifyError, match="rclone_not_found"):
         upload(rec, "gdrive:w", data_root=roots.data)
 
 
@@ -260,7 +262,7 @@ def test_rclone_failure_message_is_redacted(roots):
             return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
         return subprocess.CompletedProcess(args, 1, stdout="", stderr=f"copy failed key={secret}")
 
-    with pytest.raises(VcpError, match="copyto failed") as ei:
+    with pytest.raises(MLverifyError, match="copyto failed") as ei:
         upload(rec, "gdrive:w", data_root=roots.data, runner=runner)
     assert secret not in str(ei.value) and "<redacted>" in str(ei.value)
 

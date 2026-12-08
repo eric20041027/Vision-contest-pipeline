@@ -9,11 +9,10 @@ from datetime import timedelta
 
 import pytest
 
-from submit_fixtures import OUTDATED_WARNING
-from vcp.core.errors import PlatformError, PlatformTimeout, ValidationFailed, VcpError
-from vcp.core.proc import default_runner, timed_runner
-from vcp.core.time import parse_stamp, stamp
-from vcp.submit.platforms import (
+from mlverify.core.errors import MLverifyError, PlatformError, PlatformTimeout, ValidationFailed
+from mlverify.core.proc import default_runner, timed_runner
+from mlverify.core.time import parse_stamp, stamp
+from mlverify.submit.platforms import (
     PlatformList,
     PlatformSubmission,
     as_platform_list,
@@ -22,9 +21,10 @@ from vcp.submit.platforms import (
     merge_warnings,
     with_cli_warnings,
 )
-from vcp.submit.platforms.base import redact
-from vcp.submit.platforms.kaggle import parse_date, parse_score, parse_submissions
-from vcp.submit.schema import Artifact, Gate, Pairing, PlatformProfile, Staged
+from mlverify.submit.platforms.base import redact
+from mlverify.submit.platforms.kaggle import parse_date, parse_score, parse_submissions
+from mlverify.submit.schema import Artifact, Gate, Pairing, PlatformProfile, Staged
+from submit_fixtures import OUTDATED_WARNING
 
 SECRET = "fakesecretfakesecretfakesecret1234"
 STAMP = "2026-09-05T00:00:00.000Z"
@@ -119,7 +119,7 @@ def _staged(kind="file"):
         gate=Gate(admission="PASS"),
         profile_sha256="p" * 64,
         staged_at=STAMP,
-        vcp_version="0",
+        mlverify_version="0",
     )
 
 
@@ -286,9 +286,11 @@ OUT_OF_RANGE = {"ref": 1, "fileName": "s.csv", "date": "0001-01-01T00:00:00+01:0
 def test_a_failing_read_back_leaves_the_upload_unconfirmed_instead_of_failing(
     no_wait, answer, caplog, monkeypatch
 ):
-    monkeypatch.setattr(logging.getLogger("vcp"), "propagate", True)  # setup_logging turns it off
+    monkeypatch.setattr(
+        logging.getLogger("mlverify"), "propagate", True
+    )  # setup_logging turns it off
     runner = FakeRunner([(0, KERNEL_REPLY, ""), answer])
-    with caplog.at_level(logging.WARNING, logger="vcp"):
+    with caplog.at_level(logging.WARNING, logger="mlverify"):
         res = _kernel_upload(runner)
     assert (res.confirmed, res.platform_ref, res.readback) == (False, None, "failed")
     assert res.detail == KERNEL_REPLY
@@ -341,7 +343,7 @@ def test_a_file_the_cli_could_not_submit_fails_although_the_cli_exited_0(tmp_pat
 
 
 def test_kaggle_command_must_exist_without_a_runner(tmp_path):
-    with pytest.raises(VcpError, match="kaggle_not_found"):
+    with pytest.raises(MLverifyError, match="kaggle_not_found"):
         get_platform("kaggle").list_submissions(_profile(kaggle_command=["no-such-exe-xyz"]), None)
 
 
@@ -385,12 +387,12 @@ OUTDATED = OUTDATED_WARNING  # what CLI 2.2.4 printed ahead of its JSON (tests/s
 
 def test_warning_lines_ahead_of_the_answer_are_skipped_and_logged(caplog):
     rows = [{"ref": 11, "fileName": "submission.csv", "date": "2026-08-31T21:28:00Z"}]
-    with caplog.at_level(logging.WARNING, logger="vcp"):
+    with caplog.at_level(logging.WARNING, logger="mlverify"):
         subs, token, warnings = parse_submissions(f"{OUTDATED}\n{json.dumps(rows)}\n")
     assert [s.platform_ref for s in subs] == ["11"] and token is None and warnings == (OUTDATED,)
     assert "outdated `kaggle` version" in caplog.text
     two = f"{OUTDATED}\n\n  Warning: {SECRET}\n" + json.dumps({"submissions": rows})
-    with caplog.at_level(logging.WARNING, logger="vcp"):
+    with caplog.at_level(logging.WARNING, logger="mlverify"):
         assert len(parse_submissions(two)[0]) == 1
     assert "Warning: <redacted>" in caplog.text and SECRET not in caplog.text
     assert parse_submissions(f"{OUTDATED}\nNo submissions found\n") == ([], None, (OUTDATED,))
@@ -590,7 +592,7 @@ def test_an_errored_code_submission_as_cli_2_2_4_lists_it():
         ("pending", None, None, False),
         ("", "", "", False),
         (None, "", "", False),  # no status key at all
-        ("SubmissionStatus.CANCELLED", "", "", False),  # a status vcp does not know
+        ("SubmissionStatus.CANCELLED", "", "", False),  # a status mlverify does not know
     ],
 )
 def test_errored_is_set_only_for_error_or_complete_without_a_score(
@@ -806,15 +808,15 @@ def test_a_platform_error_carries_no_warnings_unless_given_some():
     assert PlatformTimeout("t").cli_warnings == ()
 
 
-def test_every_vcp_error_can_carry_cli_warnings_and_with_cli_warnings_never_overrides():
-    """spec 2026-11-01 §4.1: the warning lines ride on any vcp error; ``with_cli_warnings`` merges
-    lines (each once) and sets the count only when the failure has not said one itself."""
-    assert VcpError("x").cli_warnings == ()
+def test_every_mlverify_error_can_carry_cli_warnings_and_with_cli_warnings_never_overrides():
+    """spec 2026-11-01 §4.1: the warning lines ride on any mlverify error; ``with_cli_warnings``
+    merges lines (each once) and sets the count only when the failure has not said one itself."""
+    assert MLverifyError("x").cli_warnings == ()
     assert ValidationFailed("x", cli_warnings=("a",)).cli_warnings == ("a",)
     e = PlatformError("y", fields={"exit_code": 1}, cli_warnings=("b",))
     assert with_cli_warnings(e, ["c", "b"]) is e and e.cli_warnings == ("b", "c")
     assert e.fields == {"exit_code": 1, "cli_warnings": 2}
-    f = VcpError("z", fields={"cli_warnings": 7})
+    f = MLverifyError("z", fields={"cli_warnings": 7})
     assert with_cli_warnings(f, ["d"]).fields["cli_warnings"] == 7 and f.cli_warnings == ("d",)
 
 

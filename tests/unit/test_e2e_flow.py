@@ -9,7 +9,7 @@ from PIL import Image
 from typer.testing import CliRunner
 
 from helpers import write_dicom_study
-from vcp.cli import app
+from mlverify.cli import app
 
 runner = CliRunner()
 

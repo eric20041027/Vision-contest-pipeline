@@ -1,12 +1,12 @@
 """End-to-end quickstart: from raw images to a pre-registered, judged claim.
 
 Runs the whole governance loop on a synthetic 240-image classification dataset, in a
-throwaway data root, in about a minute. Nothing here touches ``VCP_DATA_ROOT``.
+throwaway data root, in about a minute. Nothing here touches ``MLVERIFY_DATA_ROOT``.
 
     uv run python examples/quickstart.py            # temporary directory, cleaned up
     uv run python examples/quickstart.py --root ./qs --keep
 
-The point of steps 9 to 11 is the one vcp exists for: a candidate that looks better
+The point of steps 9 to 11 is the one mlverify exists for: a candidate that looks better
 is not admitted until a claim written down *beforehand* survives a paired bootstrap on at
 least two independent validation subsets. Steps 13 and 14 show the other half of a trustworthy
 result: a training run snapshots the code it ran before it writes anything, and the snapshot
@@ -45,17 +45,17 @@ def run(
     tail: Sequence[str] = (),
     quiet: bool = False,
 ) -> str:
-    """Run one vcp command, echo its output and VERDICT line, and return its stdout.
+    """Run one mlverify command, echo its output and VERDICT line, and return its stdout.
 
     ``tail`` goes after the root options, so a ``-- <command>`` stays last. A command that has no
     ``--configs-root`` (``train status``, ``code verify``) is given ``configs_root=None``.
     ``quiet`` leaves stdout out of the echo: the caller parses a ``--json`` document."""
-    print(f"\n=== {step}\n$ vcp {' '.join([*args, *tail])}")
+    print(f"\n=== {step}\n$ mlverify {' '.join([*args, *tail])}")
     roots = ["--data-root", str(env_root)]
     if configs_root is not None:
         roots += ["--configs-root", str(configs_root)]
     completed = subprocess.run(
-        [sys.executable, "-m", "vcp", *args, *roots, *tail],
+        [sys.executable, "-m", "mlverify", *args, *roots, *tail],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -68,7 +68,7 @@ def run(
             print(f"  {line}")
     if completed.returncode != 0:
         raise SystemExit(
-            f"quickstart step failed: vcp {' '.join(args)} (exit {completed.returncode})"
+            f"quickstart step failed: mlverify {' '.join(args)} (exit {completed.returncode})"
         )
     return completed.stdout or ""
 
@@ -127,7 +127,7 @@ def write_training_project(project: Path) -> None:
 
 def make_training_venv(venv: Path) -> Path:
     """A bare virtualenv for the demo training, and its python. A real one holds your framework.
-    It is not this environment on purpose: an editable vcp here is a code root of its own, and
+    It is not this environment on purpose: an editable mlverify here is a code root of its own, and
     snapshotting the whole checkout is more than a demo needs (a long temporary path can even
     make it too long to write on Windows)."""
     made = subprocess.run(
@@ -182,7 +182,8 @@ def closing_lines(judge_stdout: str) -> list[str]:
 
 
 def check_next(expected_step: str, **roots: Path | None) -> None:
-    """Stop unless ``vcp next`` names ``expected_step`` as the open step of the demo contest."""
+    """Stop unless ``mlverify next`` names ``expected_step`` as the open step of the demo
+    contest."""
     out = run(
         f"next? the open step should be {expected_step}",
         "next",
@@ -210,9 +211,15 @@ def main() -> int:
     args = parser.parse_args()
 
     root = (
-        Path(args.root).resolve() if args.root else Path(tempfile.mkdtemp(prefix="vcp-quickstart-"))
+        Path(args.root).resolve()
+        if args.root
+        else Path(tempfile.mkdtemp(prefix="mlverify-quickstart-"))
     )
-    data_root, configs_root, preds = root / "vcp-data", root / "vcp-configs", root / "preds"
+    data_root, configs_root, preds = (
+        root / "mlverify-data",
+        root / "mlverify-configs",
+        root / "preds",
+    )
     for directory in (data_root, configs_root):
         directory.mkdir(parents=True, exist_ok=True)
     roots = {"env_root": data_root, "configs_root": configs_root}

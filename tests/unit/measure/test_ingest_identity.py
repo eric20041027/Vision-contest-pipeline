@@ -5,15 +5,15 @@ import pytest
 from typer.testing import CliRunner
 
 from helpers import cls_samples, make_card, perfect_predictions, write_images
-from vcp.cli import app
-from vcp.core.errors import ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import Dataset
-from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
-from vcp.measure.ingest import IngestSpec, ingest
-from vcp.measure.predictions import write_predictions
-from vcp.measure.runs import load_run
+from mlverify.cli import app
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import Dataset
+from mlverify.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
+from mlverify.measure.ingest import IngestSpec, ingest
+from mlverify.measure.predictions import write_predictions
+from mlverify.measure.runs import load_run
 
 runner = CliRunner()
 

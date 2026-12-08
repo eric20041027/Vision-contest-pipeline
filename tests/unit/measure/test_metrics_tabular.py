@@ -21,12 +21,12 @@ from helpers import (
     perfect_predictions,
     regression_samples,
 )
-from vcp.core.errors import RegistryError, ValidationFailed
-from vcp.data.schema import Category, Labels, Sample, View
-from vcp.measure.metrics import METRICS, applicable_metrics, get_metric, register_metric
-from vcp.measure.metrics.base import effective_params, params_key
-from vcp.measure.predictions import predictions_by_id
-from vcp.measure.schema import Prediction
+from mlverify.core.errors import RegistryError, ValidationFailed
+from mlverify.data.schema import Category, Labels, Sample, View
+from mlverify.measure.metrics import METRICS, applicable_metrics, get_metric, register_metric
+from mlverify.measure.metrics.base import effective_params, params_key
+from mlverify.measure.predictions import predictions_by_id
+from mlverify.measure.schema import Prediction
 
 
 def _run(metric, samples, card, preds, params=None):
@@ -164,7 +164,7 @@ def test_cls_metrics_match_sklearn_directly():
     scores = np.array([[by_id[s.sample_id].scores[n] for n in names] for s in samples])
     y_pred = scores.argmax(axis=1)
     # 3-14: the cross-check below pins sklearn to `labels=[0, 1, 2]`, which only reproduces
-    # vcp's answer while all three classes are actually present in the gold. A fixture change
+    # mlverify's answer while all three classes are actually present in the gold. A fixture change
     # that dropped one would make macro_f1 and log_loss average over different label sets and
     # the test would compare two different quantities -- silently, if they happened to agree.
     assert sorted(set(y_true.tolist())) == [0, 1, 2]
@@ -175,7 +175,7 @@ def test_cls_metrics_match_sklearn_directly():
     expected_f1 = f1_score(y_true, y_pred, labels=[0, 1, 2], average="macro", zero_division=0)
     assert _run("macro_f1", samples, card, noisy).value == pytest.approx(expected_f1)
 
-    # Literal, not vcp.measure.metrics.tabular.EPS: this cross-check must move independently of
+    # Literal, not mlverify.measure.metrics.tabular.EPS: this cross-check must move independently of
     # the module's own constant, or a change to EPS would silently drag both sides together.
     probs = np.clip(scores, 1e-15, 1.0)
     probs = probs / probs.sum(axis=1, keepdims=True)
@@ -277,7 +277,7 @@ def test_empty_subset_raises_validation_failed_not_nan_or_crash(metric_name):
         _run(metric_name, [], card, [])
 
 
-# F2 (Important): _validate_regression (vcp.data.tasks) rejects an UNKNOWN target name but does
+# F2 (Important): _validate_regression (mlverify.data.tasks) rejects an UNKNOWN target name but does
 # NOT require every declared target to be present in gold -- so a gold sample may legitimately
 # carry only some of a multi-target regression card's targets. rmse/mae guarded the prediction
 # side (`p.targets is None or n not in p.targets`) but indexed the gold side unguarded.

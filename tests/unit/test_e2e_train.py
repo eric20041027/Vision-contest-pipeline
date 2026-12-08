@@ -9,22 +9,23 @@ import sys
 from typer.testing import CliRunner
 
 from helpers import det_samples, make_card, perfect_predictions, write_images
-from vcp.cli import app
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import Dataset
-from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
-from vcp.measure.predictions import write_predictions
-from vcp.measure.runs import load_run
+from mlverify.cli import app
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import Dataset
+from mlverify.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
+from mlverify.measure.predictions import write_predictions
+from mlverify.measure.runs import load_run
 
 runner = CliRunner()
 
 FAKE = """
 import os, sys
 from pathlib import Path
-print("training with seed", os.environ.get("VCP_SEED"), "run", os.environ.get("VCP_RUN_ID"))
+seed, run = os.environ.get("MLVERIFY_SEED"), os.environ.get("MLVERIFY_RUN_ID")
+print("training with seed", seed, "run", run)
 Path("weights").mkdir(exist_ok=True)
-Path("weights/best.pt").write_bytes(b"best-" + os.environ.get("VCP_SEED", "").encode())
+Path("weights/best.pt").write_bytes(b"best-" + os.environ.get("MLVERIFY_SEED", "").encode())
 Path("weights/last.pt").write_bytes(b"last")
 sys.exit(int(sys.argv[1]) if len(sys.argv) > 1 else 0)
 """

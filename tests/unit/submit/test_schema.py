@@ -5,10 +5,10 @@ from zoneinfo import ZoneInfo
 import pytest
 from pydantic import ValidationError
 
-from vcp.core.config import dump_yaml_model, load_yaml_model
-from vcp.core.errors import ValidationFailed
-from vcp.core.paths import DatasetPaths
-from vcp.submit.schema import (
+from mlverify.core.config import dump_yaml_model, load_yaml_model
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.paths import DatasetPaths
+from mlverify.submit.schema import (
     _REQUIRED,
     DEFAULT_SELECTION_WARN_HOURS,
     EVENTS,
@@ -140,7 +140,7 @@ def test_ledger_rows_require_their_event_fields():
         ts=STAMP,
         submission_id="S1",
         at=STAMP,
-        source="vcp",
+        source="mlverify",
         confirmed=True,
         profile_sha256="p" * 64,
     )

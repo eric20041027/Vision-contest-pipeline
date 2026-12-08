@@ -5,24 +5,24 @@ from pathlib import Path
 import pytest
 
 from helpers import det_samples, make_card, write_images
-from vcp.artifact import store
-from vcp.core.config import dump_yaml_model
-from vcp.core.errors import (
+from mlverify.artifact import store
+from mlverify.core.config import dump_yaml_model
+from mlverify.core.errors import (
     AccessDeniedError,
     IntegrityError,
     SealedSubsetError,
     ValidationFailed,
 )
-from vcp.core.hashing import sha256_file, sha256_json, sha256_text
-from vcp.core.paths import DatasetPaths, artifact_dir
-from vcp.data.access.access import DatasetAccess, index_samples
-from vcp.data.access.receipt import read_receipt, standalone_receipt_id
-from vcp.data.access.schema import AccessRef
-from vcp.data.dataset import Dataset
-from vcp.data.schema import sample_json_line
-from vcp.data.source_audit import KIND as AUDIT_KIND
-from vcp.data.source_audit import write_source_audit
-from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
+from mlverify.core.hashing import sha256_file, sha256_json, sha256_text
+from mlverify.core.paths import DatasetPaths, artifact_dir
+from mlverify.data.access.access import DatasetAccess, index_samples
+from mlverify.data.access.receipt import read_receipt, standalone_receipt_id
+from mlverify.data.access.schema import AccessRef
+from mlverify.data.dataset import Dataset
+from mlverify.data.schema import sample_json_line
+from mlverify.data.source_audit import KIND as AUDIT_KIND
+from mlverify.data.source_audit import write_source_audit
+from mlverify.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
 
 SECRET = "fakesecretfakesecretfakesecret1234"
 
@@ -216,7 +216,7 @@ def test_an_unseal_failure_after_the_claim_still_leaves_a_failed_receipt(roots, 
     def _boom(*args, **kwargs):
         raise OSError("disk full")
 
-    monkeypatch.setattr("vcp.data.access.access.append_unseal", _boom)
+    monkeypatch.setattr("mlverify.data.access.access.append_unseal", _boom)
     with pytest.raises(OSError):
         _open(roots, subsets={"holdout"}, unseal_reason="test")
     assert not paths.unseal_jsonl("fixed-v1").is_file()
@@ -409,7 +409,7 @@ def _audit(roots, ds, paths):
 def test_an_audited_open_never_hashes_the_whole_file(roots, monkeypatch):
     ds, plan, paths = _seed(roots)
     res = _audit(roots, ds, paths)
-    import vcp.data.access.access as access_module
+    import mlverify.data.access.access as access_module
 
     def no_full_pass(path):
         raise AssertionError(f"whole-file pass over {path}")
@@ -524,7 +524,7 @@ def test_standalone_receipt_ids_do_not_collide_within_one_second(monkeypatch):
     from datetime import UTC, datetime
 
     frozen = datetime(2026, 9, 20, 20, 47, 13, tzinfo=UTC)
-    monkeypatch.setattr("vcp.data.access.receipt.utc_now", lambda: frozen)
+    monkeypatch.setattr("mlverify.data.access.receipt.utc_now", lambda: frozen)
     ids = {standalone_receipt_id("submit", "beach-test", "all-v1") for _ in range(3000)}
     assert len(ids) == 3000
     sample = next(iter(ids))

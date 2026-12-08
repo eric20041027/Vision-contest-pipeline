@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from vcp.core.hashing import sha256_text
-from vcp.provenance.graph import ProvenanceGraph, dataset_version_id, entity_id
-from vcp.provenance.schema import (
+from mlverify.core.hashing import sha256_text
+from mlverify.provenance.graph import ProvenanceGraph, dataset_version_id, entity_id
+from mlverify.provenance.schema import (
     ChangeDomain,
     ChangeType,
     EntityStatus,
@@ -20,7 +20,7 @@ from vcp.provenance.schema import (
     StatusRecord,
     make_change_id,
 )
-from vcp.provenance.views import compute_statuses, compute_statuses_for_entities
+from mlverify.provenance.views import compute_statuses, compute_statuses_for_entities
 
 # A handful of whole-graph passes is fine; one pass per run or reading is the defect.
 MAX_ENTITY_SCANS = 6

@@ -1,6 +1,17 @@
 import pytest
 
 from helpers import noisy_predictions
+from mlverify.core.config import dump_yaml_model
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.fuse.schema import FuseRecord, MemberRecord
+from mlverify.measure.judge import JudgeSpec, judge_prereg
+from mlverify.measure.ledger import JUDGEMENTS_LEDGER, READINGS_LEDGER, ReadingsLedger, append_row
+from mlverify.measure.measure import MeasureSpec, measure_run
+from mlverify.measure.prereg import PreregLogEntry, create_prereg, prereg_path, registered_claims
+from mlverify.measure.runs import load_run
+from mlverify.measure.schema import Judgement, PreRegistration
+from mlverify.submit.gate import admit, failed_claims, latest_judgements, unjudged_claims
 from submit_fixtures import (
     EVAL,
     STAMP,
@@ -9,17 +20,6 @@ from submit_fixtures import (
     seed_eval_runs,
     seed_judgements,
 )
-from vcp.core.config import dump_yaml_model
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.fuse.schema import FuseRecord, MemberRecord
-from vcp.measure.judge import JudgeSpec, judge_prereg
-from vcp.measure.ledger import JUDGEMENTS_LEDGER, READINGS_LEDGER, ReadingsLedger, append_row
-from vcp.measure.measure import MeasureSpec, measure_run
-from vcp.measure.prereg import PreregLogEntry, create_prereg, prereg_path, registered_claims
-from vcp.measure.runs import load_run
-from vcp.measure.schema import Judgement, PreRegistration
-from vcp.submit.gate import admit, failed_claims, latest_judgements, unjudged_claims
 
 
 def test_candidate_needs_a_pass_judgement(pair):
@@ -150,7 +150,7 @@ def test_fusion_candidate_needs_every_member_admitted(pair):
             MemberRecord(run="good", weight=1.0, trained_on=["train"]),
             MemberRecord(run="bad", weight=1.0, trained_on=["train"]),
         ],
-        vcp_version="0",
+        mlverify_version="0",
     )
     ledger = pair.eval_paths.measure_dir / JUDGEMENTS_LEDGER
     _prereg(pair, "r-admit-good", "good", "fused")
@@ -256,7 +256,7 @@ def test_a_measured_candidate_that_was_never_judged_cannot_be_a_baseline(pair):
         _as_baseline(pair, "bad")
     message = str(ei.value)
     assert ei.value.fields == {"run": "bad"}
-    assert "['p-bad']" in message and "vcp eval judge" in message and "--kind probe" in message
+    assert "['p-bad']" in message and "mlverify eval judge" in message and "--kind probe" in message
     bad = load_run(pair.roots.data, "bad")
     gate = admit(pair.roots.data, pair.eval_paths, bad, None, "probe", "look")
     assert gate.admission == "waived"

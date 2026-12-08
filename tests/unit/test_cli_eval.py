@@ -15,25 +15,25 @@ from helpers import (
     write_coco_results,
     write_images,
 )
-from vcp.cli import app
-from vcp.cli_eval import load_plugins
-from vcp.code.scan import scan_root
-from vcp.code.snapshot import write_snapshot
-from vcp.core import atomic
-from vcp.core.errors import VcpError
-from vcp.core.paths import DatasetPaths
-from vcp.core.time import stamp
-from vcp.data.access.access import DatasetAccess
-from vcp.data.dataset import Dataset
-from vcp.data.schema import Box, Labels, Sample, View
-from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
-from vcp.fuse.build import write_record
-from vcp.fuse.schema import FuseRecord, MemberRecord
-from vcp.measure.ingest import IngestSpec, ingest
-from vcp.measure.ledger import ReadingsLedger
-from vcp.measure.predictions import write_predictions
-from vcp.measure.runs import FUSE_FRAMEWORK, load_run, save_run
-from vcp.measure.schema import RunCard, RunSource
+from mlverify.cli import app
+from mlverify.cli_eval import load_plugins
+from mlverify.code.scan import scan_root
+from mlverify.code.snapshot import write_snapshot
+from mlverify.core import atomic
+from mlverify.core.errors import MLverifyError
+from mlverify.core.paths import DatasetPaths
+from mlverify.core.time import stamp
+from mlverify.data.access.access import DatasetAccess
+from mlverify.data.dataset import Dataset
+from mlverify.data.schema import Box, Labels, Sample, View
+from mlverify.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
+from mlverify.fuse.build import write_record
+from mlverify.fuse.schema import FuseRecord, MemberRecord
+from mlverify.measure.ingest import IngestSpec, ingest
+from mlverify.measure.ledger import ReadingsLedger
+from mlverify.measure.predictions import write_predictions
+from mlverify.measure.runs import FUSE_FRAMEWORK, load_run, save_run
+from mlverify.measure.schema import RunCard, RunSource
 
 runner = CliRunner()
 
@@ -190,9 +190,9 @@ def test_ingest_that_cannot_write_run_yaml_aborts_with_the_oserror_text(
 def test_eval_ingest_coco_results_against_a_real_coco_export_cli(roots, tmp_path):
     """spec 13.1: each of the four formats succeeds once, end to end.
 
-    ``coco_results`` was the one that had never been driven through ``vcp eval ingest`` at all
+    ``coco_results`` was the one that had never been driven through ``mlverify eval ingest`` at all
     -- only its converter, called directly -- so nothing pinned the seam between a real
-    ``vcp data export --format coco`` directory (which is where the image ids come from) and
+    ``mlverify data export --format coco`` directory (which is where the image ids come from) and
     the run card the command writes. A detector's results file names only the images it found
     something in, so ``predicted=`` and ``empty=`` split the subset between them.
     """
@@ -418,18 +418,18 @@ def test_eval_ingest_export_manifest_wrong_directory_fails(roots, tmp_path):
 
 def test_eval_ingest_plugin_registers_a_contest_converter(roots, tmp_path, monkeypatch):
     """F2: --plugin is the only route by which a projects/<contest>/ converter reaches
-    vcp eval ingest, so the wiring is pinned at the CLI level: a throwaway module registers a
+    mlverify eval ingest, so the wiring is pinned at the CLI level: a throwaway module registers a
     converter under a unique name and the command must find it through the registry."""
     import sys
 
-    from vcp.measure.converters import CONVERTERS
+    from mlverify.measure.converters import CONVERTERS
 
     ds, plan, paths = seed_det(roots)
-    module = "vcp_test_plug_ingest"
+    module = "mlverify_test_plug_ingest"
     (tmp_path / f"{module}.py").write_text(
         "\n".join(
             [
-                "from vcp.measure.converters import get_converter, register_converter",
+                "from mlverify.measure.converters import get_converter, register_converter",
                 "",
                 "",
                 "class PlugJsonl:",
@@ -523,19 +523,19 @@ def test_eval_measure_and_anchor_cli(roots, tmp_path):
     unseal = ["--unseal", "--reason", "final read"]
     r = runner.invoke(app, ["eval", "measure", "--run", "m1", "--subsets", "holdout", *unseal])
     assert r.exit_code == 0 and "readings=1" in _last_verdict(r.output)
-    assert '"caller": "vcp eval measure"' in paths.unseal_jsonl("fixed-v1").read_text(
+    assert '"caller": "mlverify eval measure"' in paths.unseal_jsonl("fixed-v1").read_text(
         encoding="utf-8"
     )
     assert (paths.measure_dir / "anchors.json").is_file()
 
 
 def test_eval_measure_plugin_registers_a_contest_metric(roots, tmp_path, monkeypatch):
-    """spec 13.7: a contest's official scorer reaches `vcp eval measure` only through --plugin,
+    """spec 13.7: a contest's official scorer reaches `mlverify eval measure` only through --plugin,
     so the wiring is pinned at the CLI level -- a throwaway module registers a metric under a
     unique name and `--metrics` must find it through the registry."""
     import sys
 
-    from vcp.measure.metrics import METRICS, applicable_metrics
+    from mlverify.measure.metrics import METRICS, applicable_metrics
 
     # Task 12 ruling 2: METRICS is process-global, so this test must leave it exactly as it
     # found it -- a leaked det metric breaks every later exact-equality assertion about it.
@@ -546,8 +546,8 @@ def test_eval_measure_plugin_registers_a_contest_metric(roots, tmp_path, monkeyp
     (tmp_path / f"{module}.py").write_text(
         "\n".join(
             [
-                "from vcp.measure.metrics import register_metric",
-                "from vcp.measure.schema import MetricResult",
+                "from mlverify.measure.metrics import register_metric",
+                "from mlverify.measure.schema import MetricResult",
                 "",
                 "",
                 "class One:",
@@ -726,7 +726,7 @@ def test_eval_measure_and_anchor_failures_cli(roots, tmp_path):
         (
             ["eval", "anchor", "--run", "m1", "--subset", "valA", "--metric", "coco_map"],
             1,
-            "run `vcp eval measure` first",
+            "run `mlverify eval measure` first",
         ),
     ]
     for args, code, needle in cases:
@@ -755,8 +755,8 @@ def test_eval_anchor_rejects_bad_tolerance_cli(roots, tmp_path):
 
 
 def test_eval_measure_with_corrupt_anchors_json_fails_located(roots, tmp_path):
-    """I2: anchors.json is rewritten whole on every `vcp eval anchor`, so a crash partway (or any
-    other corruption) is a real failure mode -- it must be a located FAIL, never a bare pydantic
+    """I2: anchors.json is rewritten whole on every `mlverify eval anchor`, so a crash partway (or
+    any other corruption) is a real failure mode -- it must be a located FAIL, never a bare pydantic
     error escaping as an ABORT (blanket G)."""
     ds, plan, paths = seed_det(roots)
     assert ingest_perfect(roots, tmp_path, ds, plan, "m1", "valA").exit_code == 0
@@ -895,18 +895,18 @@ def test_eval_sigma_cli(roots):
 
 def test_eval_sigma_plugin_registers_a_contest_sigma_method(roots, tmp_path, monkeypatch):
     """spec 2.1 lists the sigma_p method as an extension axis, so a contest's own estimator must
-    reach `vcp eval sigma` exactly the way a contest metric reaches `vcp eval measure`: through
-    --plugin and a public registration call, with no edit inside src/vcp."""
+    reach `mlverify eval sigma` exactly the way a contest metric reaches `mlverify eval measure`:
+    through --plugin and a public registration call, with no edit inside src/mlverify."""
     import sys
 
-    from vcp.measure.sigma import SIGMA_ESTIMATORS
+    from mlverify.measure.sigma import SIGMA_ESTIMATORS
 
     seed_det(roots)
     module = "myplug_sigma_cli"
     (tmp_path / f"{module}.py").write_text(
         "\n".join(
             [
-                "from vcp.measure.sigma import SigmaContext, register_sigma_method",
+                "from mlverify.measure.sigma import SigmaContext, register_sigma_method",
                 "",
                 "",
                 "def constant_quarter(ctx: SigmaContext):",
@@ -1048,7 +1048,7 @@ def test_load_plugins_returns_loaded_names_and_raises_on_bad_module():
     """Ruling Task5#1: load_plugins returns the loaded module names (final signature)."""
     assert load_plugins(None) == []
     assert load_plugins(["json"]) == ["json"]
-    with pytest.raises(VcpError, match="cannot import plugin"):
+    with pytest.raises(MLverifyError, match="cannot import plugin"):
         load_plugins(["definitely_not_a_real_module_xyz"])
 
 
@@ -1225,7 +1225,7 @@ def test_eval_judge_unseal_and_reason_cli(roots, tmp_path):
     assert r.exit_code == 0, r.output
     assert "verdict=PASS" in _last_verdict(r.output)
     after = unseal_log.read_text(encoding="utf-8").splitlines()
-    assert len(after) == len(before) + 1 and '"caller": "vcp eval judge"' in after[-1]
+    assert len(after) == len(before) + 1 and '"caller": "mlverify eval judge"' in after[-1]
 
 
 def test_eval_status_warns_about_an_orphan_prereg_and_shows_sigma_cli(roots):
@@ -1338,7 +1338,7 @@ def test_eval_status_warns_when_a_fused_runs_member_cannot_be_read(roots, tmp_pa
                 MemberRecord(run="perfect", weight=1.0, trained_on=["train"]),
                 MemberRecord(run="gone", weight=1.0, trained_on=["train"]),
             ],
-            vcp_version="0",
+            mlverify_version="0",
         ),
     )
     r = runner.invoke(app, ["eval", "status", "--dataset", "tiny"])

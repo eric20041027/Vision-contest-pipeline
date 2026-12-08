@@ -1,4 +1,4 @@
-"""``vcp artifact`` through the CLI: VERDICT lines, exit codes, --json."""
+"""``mlverify artifact`` through the CLI: VERDICT lines, exit codes, --json."""
 
 import json
 import sys
@@ -6,12 +6,12 @@ import sys
 from typer.testing import CliRunner
 
 from helpers import seed_train
-from vcp.artifact.authorization import AuthorizeSpec, authorize
-from vcp.cli import app
-from vcp.code.scan import scan_root
-from vcp.code.snapshot import snapshot_json_path, write_snapshot
-from vcp.core.paths import artifact_dir
-from vcp.train.run import RunSpec, train_run
+from mlverify.artifact.authorization import AuthorizeSpec, authorize
+from mlverify.cli import app
+from mlverify.code.scan import scan_root
+from mlverify.code.snapshot import snapshot_json_path, write_snapshot
+from mlverify.core.paths import artifact_dir
+from mlverify.train.run import RunSpec, train_run
 
 runner = CliRunner()
 
@@ -209,7 +209,7 @@ def test_status_and_clean(roots, tmp_path):
             {
                 "spec": {"kind": "receipt", "id": "half"},
                 "opened_at": "2026-09-01T00:00:00.000Z",
-                "vcp_version": "t",
+                "mlverify_version": "t",
             }
         ),
         encoding="utf-8",
@@ -453,7 +453,7 @@ def test_artifact_authorize_cli_needs_a_configs_root_only_for_a_run_basis(
 ):
     """An artifact basis reads nothing under the configs root, so a machine without one can
     authorize it; a run basis reads its plan file there, and says so when there is none."""
-    monkeypatch.delenv("VCP_CONFIGS_ROOT")
+    monkeypatch.delenv("MLVERIFY_CONFIGS_ROOT")
     monkeypatch.chdir(tmp_path)  # no pyproject.toml beside a configs/ above it either
     base = ["--for", "artifact", "--target-kind", "features", "--reason", "b"]
     r = _run(*_authorize_args("a1", *base))

@@ -10,17 +10,17 @@ from pathlib import Path
 
 import pytest
 
-import vcp
-from vcp.core.errors import ValidationFailed
-from vcp.core.paths import DatasetPaths
-from vcp.fuse.build import load_record as load_fuse_record
-from vcp.fuse.recipes import load_recipe
-from vcp.measure.predictions import read_predictions
-from vcp.train.records import load_record as load_train_record
+import mlverify
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.paths import DatasetPaths
+from mlverify.fuse.build import load_record as load_fuse_record
+from mlverify.fuse.recipes import load_recipe
+from mlverify.measure.predictions import read_predictions
+from mlverify.train.records import load_record as load_train_record
 
-SRC = Path(vcp.__file__).parent
+SRC = Path(mlverify.__file__).parent
 
-# Not a missing vcp file or record: the executable `train run` was asked to start. The 1.0 spec
+# Not a missing mlverify file or record: the executable `train run` was asked to start. The 1.0 spec
 # keeps this message as it is (appendix A, plan5:115).
 KEPT = ("command not found:",)
 

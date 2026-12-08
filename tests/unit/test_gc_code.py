@@ -16,11 +16,11 @@ from backup_fixtures import (
     attach_trace,
     make_world,
 )
+from mlverify.artifact import store
+from mlverify.core.paths import artifact_dir
+from mlverify.gc.references import collect_references, path_key
+from mlverify.gc.scan import check_roots, scan
 from submit_fixtures import code_snapshot
-from vcp.artifact import store
-from vcp.core.paths import artifact_dir
-from vcp.gc.references import collect_references, path_key
-from vcp.gc.scan import check_roots, scan
 
 
 @pytest.fixture
@@ -39,7 +39,7 @@ def coded(world) -> SimpleNamespace:
 
 def _artifact_files(world, kind: str, artifact_id: str) -> list:
     """What the artifact's manifest vouches for: ``manifest.json`` and the files it lists (the
-    ``spec.json`` written at open is vcp's own record of the job, not one of them)."""
+    ``spec.json`` written at open is mlverify's own record of the job, not one of them)."""
     adir = artifact_dir(world.roots.data, kind, artifact_id)
     manifest = store.load_manifest(world.roots.data, kind, artifact_id)
     return [adir / "manifest.json", *(adir / f.name for f in manifest.files)]

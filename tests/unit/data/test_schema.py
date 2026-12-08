@@ -4,7 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from helpers import make_card
-from vcp.data.schema import (
+from mlverify.data.schema import (
     Box,
     Category,
     DatasetCard,

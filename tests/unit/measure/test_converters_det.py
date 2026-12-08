@@ -12,14 +12,14 @@ from helpers import (
     write_images,
     write_yolo_txt,
 )
-from vcp.core.errors import ValidationFailed
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import Dataset
-from vcp.data.exporters.base import ExportSpec, export_subset
-from vcp.data.schema import Box, Labels, Sample, View
-from vcp.data.split import build_plan, parse_subsets, save_plan
-from vcp.measure.converters import get_converter
-from vcp.measure.converters.base import ConvertContext
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import Dataset
+from mlverify.data.exporters.base import ExportSpec, export_subset
+from mlverify.data.schema import Box, Labels, Sample, View
+from mlverify.data.split import build_plan, parse_subsets, save_plan
+from mlverify.measure.converters import get_converter
+from mlverify.measure.converters.base import ConvertContext
 
 # A sample whose view lives in a subdirectory, so the YOLO exporter's flattening
 # (`sub/dir/x.jpg` -> `sub__dir__x.jpg`, label `sub__dir__x.txt`) is exercised by a real export
@@ -335,13 +335,13 @@ def test_coco_results_bad_export_manifest(det_export, tmp_path):
         ),
         encoding="utf-8",
     )
-    with pytest.raises(ValidationFailed, match="re-export with the current vcp"):
+    with pytest.raises(ValidationFailed, match="re-export with the current mlverify"):
         get_converter("coco_results").convert(tmp_path / "results.json", _ctx(ds, stock))
 
     no_images = tmp_path / "no_images"
     no_images.mkdir()
     (no_images / "instances.json").write_text(json.dumps({"annotations": []}), encoding="utf-8")
-    with pytest.raises(ValidationFailed, match="re-export with the current vcp"):
+    with pytest.raises(ValidationFailed, match="re-export with the current mlverify"):
         get_converter("coco_results").convert(tmp_path / "results.json", _ctx(ds, no_images))
 
     not_dicts = tmp_path / "not_dicts"
@@ -349,7 +349,7 @@ def test_coco_results_bad_export_manifest(det_export, tmp_path):
     (not_dicts / "instances.json").write_text(
         json.dumps({"images": ["a.jpg", "b.jpg"]}), encoding="utf-8"
     )
-    with pytest.raises(ValidationFailed, match="re-export with the current vcp"):
+    with pytest.raises(ValidationFailed, match="re-export with the current mlverify"):
         get_converter("coco_results").convert(tmp_path / "results.json", _ctx(ds, not_dicts))
 
     corrupt = tmp_path / "corrupt"
@@ -430,7 +430,7 @@ def test_yolo_txt_bad_export_manifest(det_export, tmp_path):
         json.dumps({"images": {"x.jpg": "s0000"}, "categories": [{"id": 0, "name": "cat"}]}),
         encoding="utf-8",
     )
-    with pytest.raises(ValidationFailed, match="re-export with the current vcp"):
+    with pytest.raises(ValidationFailed, match="re-export with the current mlverify"):
         get_converter("yolo_txt").convert(pred_dir, _ctx(ds, bad_cats))
 
 

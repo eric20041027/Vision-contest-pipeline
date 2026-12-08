@@ -12,14 +12,14 @@ import sys
 import pytest
 from typer.testing import CliRunner
 
+from mlverify.cli import app
+from mlverify.core.time import utc_now
+from mlverify.submit.ledger import SubmissionLedger
+from mlverify.submit.location import shared_ledger
+from mlverify.submit.platforms import kaggle
+from mlverify.submit.profile import init_profile
+from mlverify.submit.schema import PlatformProfile, Quota
 from submit_fixtures import make_pair, seed_eval_runs, seed_judgements, seed_test_runs
-from vcp.cli import app
-from vcp.core.time import utc_now
-from vcp.submit.ledger import SubmissionLedger
-from vcp.submit.location import shared_ledger
-from vcp.submit.platforms import kaggle
-from vcp.submit.profile import init_profile
-from vcp.submit.schema import PlatformProfile, Quota
 
 runner = CliRunner()
 STAMP = "2026-09-05T00:00:00.000Z"

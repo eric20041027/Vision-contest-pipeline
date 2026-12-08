@@ -10,11 +10,11 @@ from pathlib import Path
 
 import pytest
 
-import vcp
+import mlverify
 from compat_v0170 import ENV_JSON_0100, ENV_JSON_0170
 from helpers import git_repo
-from vcp.code import roots as code_roots
-from vcp.code.roots import (
+from mlverify.code import roots as code_roots
+from mlverify.code.roots import (
     _DISTRIBUTIONS_SRC,
     canonical_name,
     distribution_record,
@@ -22,13 +22,13 @@ from vcp.code.roots import (
     local_distributions,
     plan_roots,
 )
-from vcp.code.schema import CodeRoot, CodeSection, DirectUrl, Distribution, EnvIdentity
-from vcp.core.build import build_string
-from vcp.core.errors import VcpError
-from vcp.core.hashing import sha256_file
-from vcp.core.legacy import DISTRIBUTION_RENAMED
-from vcp.train import env as envmod
-from vcp.train.env import (
+from mlverify.code.schema import CodeRoot, CodeSection, DirectUrl, Distribution, EnvIdentity
+from mlverify.core.build import build_string
+from mlverify.core.errors import MLverifyError
+from mlverify.core.hashing import sha256_file
+from mlverify.core.legacy import DISTRIBUTION_RENAMED
+from mlverify.train import env as envmod
+from mlverify.train.env import (
     PROBE,
     EnvSections,
     ProbeReport,
@@ -39,7 +39,7 @@ from vcp.train.env import (
     snapshot,
     venv_python,
 )
-from vcp.train.schema import EnvSnapshot, GitInfo
+from mlverify.train.schema import EnvSnapshot, GitInfo
 
 REPO = Path(__file__).resolve().parents[3]
 IDENTITY_PYTHON = (
@@ -77,7 +77,7 @@ def test_snapshot_uses_current_interpreter_and_repo_git(monkeypatch):
         lambda name, *a, **k: None if name == "nvidia-smi" else real_which(name),
     )
     snap = snapshot(None, REPO)
-    assert snap.vcp_version == build_string() and snap.taken_at.endswith("Z")
+    assert snap.mlverify_version == build_string() and snap.taken_at.endswith("Z")
     assert snap.gpus == [] and snap.nvidia_driver is None
     assert snap.git is not None and len(snap.git.commit) == 40 and isinstance(snap.git.dirty, bool)
     assert snap.git.status_sha256 is not None and len(snap.git.status_sha256) == 64
@@ -140,7 +140,7 @@ def test_gpus_when_tool_missing_or_failing(monkeypatch):
 
 def test_venv_python_resolution(tmp_path):
     venv = tmp_path / "venv"
-    with pytest.raises(VcpError, match="no python"):
+    with pytest.raises(MLverifyError, match="no python"):
         venv_python(venv)
     (venv / "Scripts").mkdir(parents=True)
     (venv / "Scripts" / "python.exe").write_bytes(b"")
@@ -153,15 +153,15 @@ def test_venv_python_resolution(tmp_path):
 
 def test_probe_failures_are_aborts(monkeypatch, tmp_path):
     monkeypatch.setattr(envmod, "PROBE", "import sys; sys.stderr.write('bad venv'); sys.exit(3)")
-    with pytest.raises(VcpError, match="exit 3.*bad venv"):
+    with pytest.raises(MLverifyError, match="exit 3.*bad venv"):
         snapshot(None, tmp_path)
     monkeypatch.setattr(envmod, "PROBE", "print('not json')")
-    with pytest.raises(VcpError, match="no JSON"):
+    with pytest.raises(MLverifyError, match="no JSON"):
         snapshot(None, tmp_path)
     # 5-9: valid JSON that is not an object would reach EnvSnapshot(**data) as a TypeError deep
     # inside pydantic; the probe's contract is checked where the probe is read.
     monkeypatch.setattr(envmod, "PROBE", "print('[1, 2]')")
-    with pytest.raises(VcpError, match="no JSON object"):
+    with pytest.raises(MLverifyError, match="no JSON object"):
         snapshot(None, tmp_path)
 
 
@@ -202,10 +202,10 @@ def _code_section() -> CodeSection:
                 excluded_paths=["certs/server.pem", "link"],
             ),
             CodeRoot(
-                label="dist-vcp",
+                label="dist-mlverify",
                 source="editable",
                 kind="dir",
-                path="src/vcp",
+                path="src/mlverify",
                 commit=None,
                 snapshot=None,
                 reason="too_large",
@@ -235,10 +235,10 @@ def _snapshot_with_code() -> EnvSnapshot:
             "distributions": [
                 Distribution(name="numpy", version="2.1.0", record_sha256="e" * 64),
                 Distribution(
-                    name="vcp",
+                    name="mlverify",
                     version="0.18.0",
                     record_sha256=None,
-                    direct_url=DirectUrl(url="file:///src/vcp", editable=True),
+                    direct_url=DirectUrl(url="file:///src/mlverify", editable=True),
                 ),
             ],
             "identity": _identity(),
@@ -255,7 +255,7 @@ def test_old_env_snapshots_have_no_code_sections():
 def test_an_env_snapshot_with_code_round_trips():
     snap = EnvSnapshot.model_validate(_snapshot_with_code().model_dump(mode="json"))
     assert snap.code == _code_section() and snap.identity == _identity()
-    assert [d.name for d in snap.distributions or []] == ["numpy", "vcp"]
+    assert [d.name for d in snap.distributions or []] == ["numpy", "mlverify"]
     assert snap.distributions[1].direct_url.editable is True
     again = EnvSnapshot.model_validate_json(snap.model_dump_json())
     assert again == snap
@@ -377,8 +377,8 @@ def test_probe_reports_distributions_and_identity(this_probe):
     assert r.identity.python == IDENTITY_PYTHON
     pyd = next(d for d in r.distributions if canonical_name(d.name) == "pydantic")
     assert re.fullmatch(r"[0-9a-f]{64}", pyd.record_sha256) and r.child_tool == (
-        "vcp",
-        vcp.__version__,
+        "mlverify",
+        mlverify.__version__,
     )
     assert re.fullmatch(r"[0-9a-f]{64}", r.identity.packages_sha256)
     assert r.identity.gpus == ",".join(r.gpus)
@@ -395,7 +395,8 @@ def test_the_probe_embeds_the_one_distribution_reader():
 
 
 def test_the_distribution_reader_needs_nothing_but_the_standard_library():
-    """Run on its own with no site-packages and no environment: the training venv has no vcp."""
+    """Run on its own with no site-packages and no environment: the training venv has no
+    mlverify."""
     src = _DISTRIBUTIONS_SRC + "\nimport json\nprint(json.dumps(installed_distributions()))\n"
     out = subprocess.run(
         [sys.executable, "-I", "-S", "-c", src], capture_output=True, text=True, check=True
@@ -404,7 +405,7 @@ def test_the_distribution_reader_needs_nothing_but_the_standard_library():
 
 
 def test_the_probe_records_no_environment_variable(monkeypatch, tmp_path):
-    monkeypatch.setenv("VCP_PROBE_SECRET", "s3cr3t-value-for-the-probe-test")
+    monkeypatch.setenv("MLVERIFY_PROBE_SECRET", "s3cr3t-value-for-the-probe-test")
     report = probe(None)
     assert "s3cr3t-value" not in json.dumps(report.data)
     assert "s3cr3t-value" not in snapshot(None, tmp_path, report=report).model_dump_json()
@@ -501,9 +502,9 @@ def test_probe_and_local_distributions_agree(tmp_path, monkeypatch):
 
 def _shadowing_egg_infos(directory: Path) -> Path:
     """``*.egg-info`` directories that would shadow the environment's own ``pydantic`` and
-    ``vcp`` (and add a ``ghost-pkg``) if ``directory`` were on the path: a stale build left in
+    ``mlverify`` (and add a ``ghost-pkg``) if ``directory`` were on the path: a stale build left in
     the directory a command was typed in."""
-    for name in ("pydantic", "vcp", "ghost_pkg"):
+    for name in ("pydantic", "mlverify", "ghost_pkg"):
         info = directory / f"{name}.egg-info"
         info.mkdir(parents=True)
         pkg_info = f"Metadata-Version: 2.1\nName: {name}\nVersion: 0.0.1\n"
@@ -513,8 +514,8 @@ def _shadowing_egg_infos(directory: Path) -> Path:
 
 def test_the_probe_does_not_depend_on_the_working_directory(tmp_path, monkeypatch):
     """``python -c`` puts ``''`` first on ``sys.path``: an egg-info in the wrapper's cwd must not
-    become the environment's distribution, its identity, its editables or its vcp (final review,
-    Important 2)."""
+    become the environment's distribution, its identity, its editables or its mlverify (final
+    review, Important 2)."""
     monkeypatch.setattr(code_roots, "editables_of", editables_of)  # the real reader
     clean = tmp_path / "clean"
     clean.mkdir()
@@ -527,7 +528,7 @@ def test_the_probe_does_not_depend_on_the_working_directory(tmp_path, monkeypatc
     assert there.data["packages"] == here.data["packages"]
     assert "ghost_pkg" not in there.data["packages"]
     assert there.identity == here.identity and there.editables == here.editables
-    assert there.child_tool == here.child_tool == ("vcp", vcp.__version__)
+    assert there.child_tool == here.child_tool == ("mlverify", mlverify.__version__)
 
 
 def test_the_probe_does_not_import_torch_from_the_working_directory(tmp_path, monkeypatch):
@@ -671,7 +672,7 @@ def test_child_tool_prefers_the_new_name(monkeypatch):
 def test_a_probe_that_reports_no_usable_distributions_is_an_abort(monkeypatch):
     base = {"python": "3", "executable": "x", "platform": "p", "hostname": "h", "packages": {}}
     monkeypatch.setattr(envmod, "PROBE", _printing(base))
-    with pytest.raises(VcpError, match="distributions"):
+    with pytest.raises(MLverifyError, match="distributions"):
         probe(None)
     row = {"name": "a", "version": "1", "record_sha256": 5}  # a hash that is not a string
     for broken in (
@@ -681,5 +682,5 @@ def test_a_probe_that_reports_no_usable_distributions_is_an_abort(monkeypatch):
         {**base, "distributions": [row], "identity_python": "x"},
     ):
         monkeypatch.setattr(envmod, "PROBE", _printing(broken))
-        with pytest.raises(VcpError, match="environment probe"):
+        with pytest.raises(MLverifyError, match="environment probe"):
             probe(None)

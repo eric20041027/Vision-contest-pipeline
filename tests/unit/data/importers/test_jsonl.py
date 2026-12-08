@@ -4,15 +4,15 @@ from pathlib import Path
 import pytest
 
 from helpers import CATS, det_samples
-from vcp.core.errors import RegistryError, ValidationFailed
-from vcp.core.hashing import dir_manifest, manifest_hash
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import Dataset, write_samples_jsonl
-from vcp.data.importers import IMPORTERS, get_importer, register_importer
-from vcp.data.importers.base import ImportSpec
-from vcp.data.importers.jsonl import load_categories
-from vcp.data.schema import Box, Labels
-from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
+from mlverify.core.errors import RegistryError, ValidationFailed
+from mlverify.core.hashing import dir_manifest, manifest_hash
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import Dataset, write_samples_jsonl
+from mlverify.data.importers import IMPORTERS, get_importer, register_importer
+from mlverify.data.importers.base import ImportSpec
+from mlverify.data.importers.jsonl import load_categories
+from mlverify.data.schema import Box, Labels
+from mlverify.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
 
 
 def _spec(roots, src, **opts):

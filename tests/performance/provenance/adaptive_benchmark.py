@@ -34,15 +34,15 @@ from typing import Any
 from unittest.mock import patch
 from uuid import uuid4
 
-from vcp.core.atomic import write_once_text
-from vcp.core.errors import ValidationFailed, VcpError
-from vcp.core.hashing import sha256_file, sha256_text
-from vcp.core.time import stamp
-from vcp.provenance.backend import BackendConfig, BackendName, SQLiteBackend
-from vcp.provenance.graph import ProvenanceGraph, build_graph
-from vcp.provenance.index import ProvenanceIndex, dataset_heads, graph_hash
-from vcp.provenance.strategy import BENCHMARK_SCHEMA_VERSION
-from vcp.provenance.views import compute_statuses, explain, impact
+from mlverify.core.atomic import write_once_text
+from mlverify.core.errors import MLverifyError, ValidationFailed
+from mlverify.core.hashing import sha256_file, sha256_text
+from mlverify.core.time import stamp
+from mlverify.provenance.backend import BackendConfig, BackendName, SQLiteBackend
+from mlverify.provenance.graph import ProvenanceGraph, build_graph
+from mlverify.provenance.index import ProvenanceIndex, dataset_heads, graph_hash
+from mlverify.provenance.strategy import BENCHMARK_SCHEMA_VERSION
+from mlverify.provenance.views import compute_statuses, explain, impact
 
 if __package__:
     from .workloads import RATIOS, SCALES, Scenario, Workload, build_scenario, scenario_matrix
@@ -81,7 +81,7 @@ DECISION_FIELDS = (
 NOT_CONFIGURED = "PostgreSQL benchmark service is not configured"
 # followups 2026-10-09 ruling 10: a fully redacted failure hid even the exception class, so a
 # fail-closed record check read like a lost database. A summary names the class, plus the
-# reason only when it cannot carry a path, a credential or free text: a vcp error's reason
+# reason only when it cannot carry a path, a credential or free text: a mlverify error's reason
 # token, or another error's message when it is a plain lowercase phrase.
 _SAFE_REASON = re.compile(r"[a-z][a-z_ -]{2,80}")
 _CHILD_FAILURE = re.compile(
@@ -104,7 +104,7 @@ def error_summary(error: BaseException) -> str:
     if isinstance(error, ScenarioChildFailed):
         return f"{name}: {error.detail}" if error.detail else name
     text = str(error)
-    if isinstance(error, VcpError):
+    if isinstance(error, MLverifyError):
         text = text.split(":", 1)[0]
     if _SAFE_REASON.fullmatch(text) and not any(word in text for word in _SENSITIVE_TEXT):
         return f"{name}: {text}"
@@ -169,7 +169,7 @@ CHECKPOINT_SCHEMA_VERSION = 1
 EXECUTION_IDENTITY_SCHEMA_VERSION = 1
 SOURCE_TREE_SCHEMA_VERSION = 1
 _SOURCE_TREE_DIRECTORIES = (
-    "src/vcp",
+    "src/mlverify",
     "tests/performance/provenance",
 )
 _SOURCE_TREE_FILES = (
@@ -190,7 +190,7 @@ _RUNTIME_IDENTITY_FIELDS = (
     "disk_path",
     "disk_total_bytes",
     "sqlite_version",
-    "vcp_commit",
+    "mlverify_commit",
 )
 
 
@@ -275,7 +275,7 @@ def _without_source_paths(contract):
     """``contract`` for the secret-safe check, without the source snapshot's paths.
 
     A repository-relative module path is not a secret, but the generic text filter reads it as
-    one: ``src/vcp/artifact/authorization.py`` (0.18.0) made every contract unsafe. The paths
+    one: ``src/mlverify/artifact/authorization.py`` (0.18.0) made every contract unsafe. The paths
     are checked by shape here instead; everything else still goes through the filter.
     """
     try:
@@ -452,8 +452,8 @@ class CheckpointStore:
 
 
 def _deployment_evidence() -> dict[str, str | None]:
-    kind = os.environ.get("VCP_TEST_PG_DEPLOYMENT_KIND", "native_portable")
-    declared = os.environ.get("VCP_TEST_PG_IMAGE_DIGEST")
+    kind = os.environ.get("MLVERIFY_TEST_PG_DEPLOYMENT_KIND", "native_portable")
+    declared = os.environ.get("MLVERIFY_TEST_PG_IMAGE_DIGEST")
     if kind not in {"native_portable", "container"}:
         raise ValueError("invalid PostgreSQL deployment evidence")
     if declared is not None and not re.fullmatch(r"sha256:[0-9a-f]{64}", declared):
@@ -618,7 +618,7 @@ def runtime_environment(storage_path: Path | None = None) -> dict[str, Any]:
         "disk_total_bytes": disk.total,
         "disk_free_bytes": disk.free,
         "sqlite_version": sqlite3.sqlite_version,
-        "vcp_commit": commit,
+        "mlverify_commit": commit,
     }
 
 
@@ -666,13 +666,13 @@ def _execution_identity(environment: dict[str, Any], storage_path: Path) -> dict
 
 def postgres_preflight():
     """Explicit opt-in only. Never read credential files or libpq secret variables."""
-    service = os.environ.get("VCP_TEST_PG_SERVICE")
+    service = os.environ.get("MLVERIFY_TEST_PG_SERVICE")
     if not service or any(
         not os.environ.get(key) or not Path(os.environ[key]).is_file()
         for key in ("PGSERVICEFILE", "PGPASSFILE")
     ):
         raise RuntimeError(NOT_CONFIGURED)
-    from vcp.provenance.postgres import validate_pg_service
+    from mlverify.provenance.postgres import validate_pg_service
 
     try:
         validate_pg_service(service)
@@ -701,11 +701,11 @@ def fresh_backend(method: str, data: Path, *, pg_runtime=None, owned_database=No
         return
     if method not in KNOWN_METHODS:
         raise ValueError("unknown benchmark method")
-    from vcp.provenance import postgres
+    from mlverify.provenance import postgres
 
     driver, service = pg_runtime if pg_runtime is not None else postgres_preflight()
-    database = owned_database or ("vcp_bench_" + uuid4().hex)
-    if not re.fullmatch(r"vcp_bench_[0-9a-f]{32}", database):
+    database = owned_database or ("mlverify_bench_" + uuid4().hex)
+    if not re.fullmatch(r"mlverify_bench_[0-9a-f]{32}", database):
         raise ValueError("invalid owned benchmark database")
 
     @contextmanager
@@ -907,7 +907,7 @@ def capture_explain_rollback(connection, method: str, action: Callable) -> list[
     """
     if method not in KNOWN_METHODS or not method.startswith("postgres_"):
         raise ValueError("EXPLAIN instrumentation requires a PostgreSQL method")
-    from vcp.provenance import postgres
+    from mlverify.provenance import postgres
 
     observed = _ExplainConnection(connection)
     with postgres._database_operation(postgres._load_psycopg(), connection.rollback):
@@ -987,8 +987,8 @@ def _materialized_status_heads(state, method, actual_status_heads) -> set[str]:
             connection.close()
     with state.connect() as connection:
         rows = connection.execute(
-            "SELECT DISTINCT s.head_id FROM vcp_provenance.entity_status s "
-            "JOIN vcp_provenance.active_generation a ON a.singleton=TRUE "
+            "SELECT DISTINCT s.head_id FROM mlverify_provenance.entity_status s "
+            "JOIN mlverify_provenance.active_generation a ON a.singleton=TRUE "
             "AND a.generation_id=s.generation_id ORDER BY s.head_id"
         )
         return {str(row[0]) for row in rows}
@@ -1018,19 +1018,19 @@ def _storage(state, method) -> dict[str, int | str | None]:
         relation_bytes = connection.execute(
             "SELECT coalesce(sum(pg_total_relation_size(c.oid)),0)::bigint "
             "FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
-            "WHERE n.nspname='vcp_provenance' AND c.relkind='r'"
+            "WHERE n.nspname='mlverify_provenance' AND c.relkind='r'"
         ).fetchone()[0]
         index_bytes = connection.execute(
             "SELECT coalesce(sum(pg_indexes_size(c.oid)),0)::bigint "
             "FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
-            "WHERE n.nspname='vcp_provenance' AND c.relkind='r'"
+            "WHERE n.nspname='mlverify_provenance' AND c.relkind='r'"
         ).fetchone()[0]
     return {
         "database_bytes": int(database_bytes),
         "provenance_total_relation_bytes": int(relation_bytes),
         "index_bytes": int(index_bytes),
         "storage_measurement": (
-            "PostgreSQL pg_database_size plus vcp_provenance total relation and index bytes"
+            "PostgreSQL pg_database_size plus mlverify_provenance total relation and index bytes"
         ),
     }
 
@@ -1187,7 +1187,7 @@ def run_method(
     phase = "benchmark_operation_failed"
     try:
         for _ in range(repetitions):
-            with tempfile.TemporaryDirectory(prefix="vcp-adaptive-sample-") as temporary:
+            with tempfile.TemporaryDirectory(prefix="mlverify-adaptive-sample-") as temporary:
                 data, configs = workload.clone(Path(temporary))
                 with fresh_backend(
                     method, data, pg_runtime=pg_runtime, owned_database=owned_database
@@ -1263,14 +1263,14 @@ def run_method(
                         raise RuntimeError("benchmark parity failed")
         if method.startswith("postgres_") and capture_explain:
             phase = "benchmark_instrumentation_failed"
-            with tempfile.TemporaryDirectory(prefix="vcp-adaptive-explain-") as temporary:
+            with tempfile.TemporaryDirectory(prefix="mlverify-adaptive-explain-") as temporary:
                 data, configs = workload.clone(Path(temporary))
                 with fresh_backend(
                     method, data, pg_runtime=pg_runtime, owned_database=owned_database
                 ) as state:
                     state.backend.rebuild(data, configs)
                     workload.publish(data)
-                    from vcp.provenance import postgres
+                    from mlverify.provenance import postgres
 
                     def instrument(observed):
                         with patch.object(
@@ -1305,7 +1305,7 @@ def run_explain_only(
     failure = None
     environment = runtime_environment(workload.data)
     try:
-        with tempfile.TemporaryDirectory(prefix="vcp-adaptive-explain-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="mlverify-adaptive-explain-") as temporary:
             data, configs = workload.clone(Path(temporary))
             with fresh_backend(
                 method, data, pg_runtime=pg_runtime, owned_database=owned_database
@@ -1313,7 +1313,7 @@ def run_explain_only(
                 environment.update(state.environment)
                 state.backend.rebuild(data, configs)
                 workload.publish(data)
-                from vcp.provenance import postgres
+                from mlverify.provenance import postgres
 
                 def instrument(observed):
                     with patch.object(
@@ -1340,7 +1340,7 @@ def run_explain_only(
 
 def _owned_database(contract_sha256: str, key: SpoolKey) -> str:
     digest = sha256_text(contract_sha256 + _json_text(asdict(key)))[:32]
-    return "vcp_bench_" + digest
+    return "mlverify_bench_" + digest
 
 
 def _merge_repetition_rows(rows, explain_record):
@@ -1428,7 +1428,7 @@ def _checkpoint_contract(
         "environment_fingerprint": environment["environment_fingerprint"],
         "postgresql_major": environment["postgresql_major"],
         "backend_schema_version": environment["backend_schema_version"],
-        "vcp_commit": execution_identity["runtime"]["vcp_commit"],
+        "mlverify_commit": execution_identity["runtime"]["mlverify_commit"],
         "execution_identity": execution_identity,
         "execution_identity_sha256": sha256_text(_json_text(execution_identity)),
     }
@@ -1463,7 +1463,7 @@ def require_policy_environment(pg_runtime, *policies) -> None:
     """
     if not policies:
         return
-    with tempfile.TemporaryDirectory(prefix="vcp-policy-environment-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="mlverify-policy-environment-") as temporary:
         environment = _checkpoint_environment(Path(temporary) / "preflight", pg_runtime)
     for policy in policies:
         for attribute, key, name in _POLICY_ENVIRONMENT_FIELDS:
@@ -1473,9 +1473,9 @@ def require_policy_environment(pg_runtime, *policies) -> None:
 
 def _drop_owned_database(pg_runtime, database: str) -> None:
     driver, service = pg_runtime
-    if not re.fullmatch(r"vcp_bench_[0-9a-f]{32}", database):
+    if not re.fullmatch(r"mlverify_bench_[0-9a-f]{32}", database):
         raise ValueError("invalid owned benchmark database")
-    from vcp.provenance import postgres
+    from mlverify.provenance import postgres
 
     with postgres.connection_lifecycle(
         lambda: driver.connect(service=service, autocommit=True, connect_timeout=5), driver
@@ -1690,7 +1690,7 @@ def run_matrix(
     rows = []
     for scenario in scenarios:
         root.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="vcp-scenario-", dir=root) as temporary:
+        with tempfile.TemporaryDirectory(prefix="mlverify-scenario-", dir=root) as temporary:
             workload = build_scenario(Path(temporary) / scenario.scenario_id, scenario)
             workload = prepare_policy_workload(workload, policy, evidence)
             for method in METHODS:

@@ -3,6 +3,25 @@ from datetime import timedelta
 import pytest
 
 from helpers import noisy_predictions
+from mlverify.code.snapshot import KIND
+from mlverify.core.config import dump_yaml_model
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.core.paths import artifact_dir
+from mlverify.core.time import parse_stamp, stamp, utc_now
+from mlverify.data.access.access import DatasetAccess
+from mlverify.measure.ledger import JUDGEMENTS_LEDGER, append_row
+from mlverify.measure.measure import MeasureSpec, measure_run
+from mlverify.measure.prereg import prereg_path
+from mlverify.measure.provenance import attach_receipts
+from mlverify.measure.runs import load_run, save_run
+from mlverify.submit import kernel
+from mlverify.submit.actions import record, score
+from mlverify.submit.final import count_unseals, final, lock, next_step_hint, rank_key, unlock
+from mlverify.submit.gate import latest_judgements
+from mlverify.submit.ledger import SubmissionLedger
+from mlverify.submit.profile import init_profile
+from mlverify.submit.schema import FinalEntry, LedgerRow, PlatformProfile
+from mlverify.submit.stage import StageSpec, load_staged, stage
 from submit_fixtures import (
     EVAL,
     STAMP,
@@ -16,25 +35,6 @@ from submit_fixtures import (
     selected_row,
     tie_code,
 )
-from vcp.code.snapshot import KIND
-from vcp.core.config import dump_yaml_model
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.core.paths import artifact_dir
-from vcp.core.time import parse_stamp, stamp, utc_now
-from vcp.data.access.access import DatasetAccess
-from vcp.measure.ledger import JUDGEMENTS_LEDGER, append_row
-from vcp.measure.measure import MeasureSpec, measure_run
-from vcp.measure.prereg import prereg_path
-from vcp.measure.provenance import attach_receipts
-from vcp.measure.runs import load_run, save_run
-from vcp.submit import kernel
-from vcp.submit.actions import record, score
-from vcp.submit.final import count_unseals, final, lock, next_step_hint, rank_key, unlock
-from vcp.submit.gate import latest_judgements
-from vcp.submit.ledger import SubmissionLedger
-from vcp.submit.profile import init_profile
-from vcp.submit.schema import FinalEntry, LedgerRow, PlatformProfile
-from vcp.submit.stage import StageSpec, load_staged, stage
 
 
 def _profile(**over) -> PlatformProfile:
@@ -405,10 +405,8 @@ def test_final_on_best_prints_next_and_warns_only_when_the_recorded_selection_di
     _best(uploaded)
     dry = final(TEST, dry_run=True, **_kw(uploaded))
     assert dry.selection is None and dry.recorded is None
-    assert (
-        dry.next_step
-        == "select S1 on the platform, then: vcp submit select --dataset beach-test --record S1"
-    )
+    command = "mlverify submit select --dataset beach-test --record S1"
+    assert dry.next_step == f"select S1 on the platform, then: {command}"
     led = SubmissionLedger(uploaded.test_paths.submissions_log)
     led.append(selected_row(["S2"]))
     res = final(TEST, dry_run=True, **_kw(uploaded))
@@ -466,7 +464,7 @@ def test_final_on_last_has_no_next_step_and_no_selection(uploaded):
 def test_next_step_hint_joins_every_chosen_id():
     assert (
         next_step_hint(_profile(board_rule="best"), ["S1", "S2"])
-        == "select S1,S2 on the platform, then: vcp submit select --dataset beach-test "
+        == "select S1,S2 on the platform, then: mlverify submit select --dataset beach-test "
         "--record S1,S2"
     )
 

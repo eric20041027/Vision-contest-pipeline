@@ -11,12 +11,12 @@ from helpers import (
     perfect_predictions,
     seg_samples,
 )
-from vcp.core.errors import ValidationFailed, VcpError
-from vcp.data.schema import Labels, Sample, View
-from vcp.measure.metrics import METRICS, get_metric, register_metric
-from vcp.measure.predictions import predictions_by_id
-from vcp.measure.schema import MetricResult, Prediction
-from vcp.measure.stats import bootstrap_sd, paired_bootstrap, resample_indexes
+from mlverify.core.errors import MLverifyError, ValidationFailed
+from mlverify.data.schema import Labels, Sample, View
+from mlverify.measure.metrics import METRICS, get_metric, register_metric
+from mlverify.measure.predictions import predictions_by_id
+from mlverify.measure.schema import MetricResult, Prediction
+from mlverify.measure.stats import bootstrap_sd, paired_bootstrap, resample_indexes
 
 # Pinned from a fresh process (see the task report). Any change to how the resample indexes are
 # drawn -- another RNG, another draw order, an unsorted sample list -- moves these. The two
@@ -276,7 +276,7 @@ def test_a_plugin_exception_inside_a_resample_is_wrapped_with_its_location():
     metric = _FlakyMetric()
     register_metric(metric)
     try:
-        with pytest.raises(VcpError) as excinfo:
+        with pytest.raises(MLverifyError) as excinfo:
             # base = 2 calls (preds_b, preds_a), then resample 0's preds_b is the 3rd call.
             paired_bootstrap(samples, {}, {}, get_metric("flaky"), card, {}, resamples=5, seed=0)
     finally:

@@ -1,11 +1,11 @@
-"""The report of `vcp next`: seven gates, every pending item in gate order."""
+"""The report of `mlverify next`: seven gates, every pending item in gate order."""
 
 from __future__ import annotations
 
-from vcp.gates.report import build_report
-from vcp.measure.anchors import anchor_key, set_anchor
-from vcp.measure.metrics import params_key
-from vcp.measure.schema import Anchor
+from mlverify.gates.report import build_report
+from mlverify.measure.anchors import anchor_key, set_anchor
+from mlverify.measure.metrics import params_key
+from mlverify.measure.schema import Anchor
 
 from .builders import (
     TS,

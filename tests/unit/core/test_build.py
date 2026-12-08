@@ -1,4 +1,4 @@
-"""Build identity: the ``vcp_version`` every artifact records must resolve to code, not to a
+"""Build identity: the ``mlverify_version`` every artifact records must resolve to code, not to a
 label. Run from a checkout it carries the commit (and a dirty marker); installed without git it
 is the bare version, which then names a tagged release or nothing."""
 
@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-import vcp
-from vcp.core import build as buildmod
-from vcp.core.build import (
+import mlverify
+from mlverify.core import build as buildmod
+from mlverify.core.build import (
     RELEASE_VERSION,
     BuildInfo,
     build_info,
@@ -30,18 +30,18 @@ def _git(cwd: Path, *args: str) -> str:
 
 @pytest.fixture
 def repo(tmp_path):
-    """A throwaway repository whose tracked ``src/vcp`` stands in for the real package."""
-    pkg = tmp_path / "src" / "vcp"
+    """A throwaway repository whose tracked ``src/mlverify`` stands in for the real package."""
+    pkg = tmp_path / "src" / "mlverify"
     pkg.mkdir(parents=True)
     (pkg / "__init__.py").write_text('__version__ = "9.9.9"\n', encoding="utf-8")
     _git(tmp_path, "init", "-q")
-    _git(tmp_path, "add", "src/vcp/__init__.py")
+    _git(tmp_path, "add", "src/mlverify/__init__.py")
     _git(tmp_path, "commit", "-q", "-m", "init")
     return tmp_path, pkg
 
 
 def test_version_is_semver() -> None:
-    assert RELEASE_VERSION.match(vcp.__version__), vcp.__version__
+    assert RELEASE_VERSION.match(mlverify.__version__), mlverify.__version__
 
 
 def test_only_build_strings_accept_a_trailing_newline() -> None:
@@ -53,10 +53,10 @@ def test_only_build_strings_accept_a_trailing_newline() -> None:
 def test_probe_from_a_clean_tracked_checkout(repo):
     root, pkg = repo
     info = probe_build(pkg)
-    assert info.version == vcp.__version__  # the running package's version, not the stand-in's
+    assert info.version == mlverify.__version__  # the running package's version, not the stand-in's
     assert info.commit == _git(root, "rev-parse", "HEAD") and len(info.commit) == 40
     assert info.dirty is False
-    assert build_string(info) == f"{vcp.__version__}+g{info.commit}"
+    assert build_string(info) == f"{mlverify.__version__}+g{info.commit}"
 
 
 def test_probe_reports_a_dirty_tree(repo):
@@ -67,28 +67,28 @@ def test_probe_reports_a_dirty_tree(repo):
 
 
 def test_probe_of_an_untracked_directory_is_the_bare_version(tmp_path, monkeypatch):
-    pkg = tmp_path / "vcp"
+    pkg = tmp_path / "mlverify"
     pkg.mkdir()
     (pkg / "__init__.py").write_text("", encoding="utf-8")
-    assert probe_build(pkg) == BuildInfo(vcp.__version__, None, None)
-    assert build_string(probe_build(pkg)) == vcp.__version__
+    assert probe_build(pkg) == BuildInfo(mlverify.__version__, None, None)
+    assert build_string(probe_build(pkg)) == mlverify.__version__
     monkeypatch.setattr(buildmod.shutil, "which", lambda *a, **k: None)  # and without git at all
-    assert probe_build(pkg) == BuildInfo(vcp.__version__, None, None)
+    assert probe_build(pkg) == BuildInfo(mlverify.__version__, None, None)
 
 
 def test_a_copy_installed_inside_someone_elses_repo_is_not_claimed(repo):
     """A wheel unpacked into a venv that lives inside a git repository must not borrow that
-    repository's commit: only a directory git TRACKS is a checkout of vcp."""
+    repository's commit: only a directory git TRACKS is a checkout of mlverify."""
     root, _ = repo
-    venv_pkg = root / ".venv" / "site-packages" / "vcp"
+    venv_pkg = root / ".venv" / "site-packages" / "mlverify"
     venv_pkg.mkdir(parents=True)
     (venv_pkg / "__init__.py").write_text("", encoding="utf-8")
-    assert probe_build(venv_pkg) == BuildInfo(vcp.__version__, None, None)
+    assert probe_build(venv_pkg) == BuildInfo(mlverify.__version__, None, None)
 
 
-def test_vcp_version_ignores_a_git_dir_pointing_elsewhere(repo, tmp_path, monkeypatch):
-    """A ``GIT_DIR`` left by a git hook or a shell must not make ``vcp_version`` name another
-    repository's commit: the build is read from vcp's own repository."""
+def test_mlverify_version_ignores_a_git_dir_pointing_elsewhere(repo, tmp_path, monkeypatch):
+    """A ``GIT_DIR`` left by a git hook or a shell must not make ``mlverify_version`` name another
+    repository's commit: the build is read from mlverify's own repository."""
     root, pkg = repo
     other = tmp_path / "other"
     other.mkdir()
@@ -114,7 +114,7 @@ def test_git_head_names_the_enclosing_repository(repo, monkeypatch):
 
 def test_build_info_is_probed_once_and_describes_this_checkout():
     info = build_info()
-    assert info is build_info() and info.version == vcp.__version__
+    assert info is build_info() and info.version == mlverify.__version__
     if info.commit is not None:  # the test suite runs from a checkout; a wheel would give None
         assert len(info.commit) == 40 and isinstance(info.dirty, bool)
     assert build_string() == build_string(info)

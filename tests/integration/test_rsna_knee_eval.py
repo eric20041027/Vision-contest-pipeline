@@ -12,9 +12,9 @@ import random
 import pytest
 
 from integration_helpers import load_real
-from vcp.measure.metrics import get_metric
-from vcp.measure.predictions import predictions_by_id
-from vcp.measure.schema import Prediction
+from mlverify.measure.metrics import get_metric
+from mlverify.measure.predictions import predictions_by_id
+from mlverify.measure.schema import Prediction
 
 pytestmark = pytest.mark.realdata
 

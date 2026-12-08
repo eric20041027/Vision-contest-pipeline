@@ -1,11 +1,11 @@
-"""Fixtures shared by the `vcp next` tests."""
+"""Fixtures shared by the `mlverify next` tests."""
 
 from __future__ import annotations
 
 import pytest
 
-from vcp.measure.metrics import METRICS, register_metric
-from vcp.measure.schema import MetricResult
+from mlverify.measure.metrics import METRICS, register_metric
+from mlverify.measure.schema import MetricResult
 
 PARAM_METRIC = "cls_param"
 

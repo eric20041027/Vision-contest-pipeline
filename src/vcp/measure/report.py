@@ -60,7 +60,7 @@ class StatusResult:
     code: dict[str, str] = field(default_factory=dict)  # run id -> code grade
 
 
-def _runs_for(paths: DatasetPaths) -> tuple[list[RunCard], list[str]]:
+def runs_for(paths: DatasetPaths) -> tuple[list[RunCard], list[str]]:
     """Run cards of this dataset, and the run cards that could not be read.
 
     Runs are stored per data root, not per dataset, so this has to open every card under the
@@ -108,7 +108,7 @@ def status(paths: DatasetPaths, *, max_age_hours: int = 48, now: str | None = No
             and current - parse_stamp(ts) > timedelta(hours=max_age_hours)
         ):
             orphans.append(pid)
-    cards, unreadable = _runs_for(paths)
+    cards, unreadable = runs_for(paths)
     grades: dict[str, str] = {}
     labels: dict[str, str] = {}
     observed: dict[str, list[str]] = {}
@@ -185,7 +185,7 @@ def report_rows(
 def _plan_of_run(paths: DatasetPaths, run_id: str) -> str | None:
     """The plan a run was ingested against, from its card; ``None`` when it cannot be read.
 
-    A read-only view never dies on one unreadable file (the same discipline ``_runs_for`` keeps),
+    A read-only view never dies on one unreadable file (the same discipline ``runs_for`` keeps),
     so a missing or mangled run card simply contributes no plan.
     """
     try:

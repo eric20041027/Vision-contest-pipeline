@@ -181,6 +181,19 @@ def closing_lines(judge_stdout: str) -> list[str]:
     return [f"Done. The judge verdict of step 11 is {verdict or 'missing'}. {snapshot}"]
 
 
+def check_next(expected_step: str, **roots: Path | None) -> None:
+    """Stop unless ``vcp next`` names ``expected_step`` as the open step of the demo contest."""
+    out = run(
+        f"next? the open step should be {expected_step}",
+        "next",
+        "--dataset",
+        "demo",
+        quiet=True,
+        **roots,
+    )
+    expect(out, "next", f"step={expected_step}")
+
+
 def pinned_snapshot(status_json: str) -> str:
     """The code snapshot a run pinned: the ``code.cwd`` row of ``train status --json``."""
     doc = json.loads(status_json.splitlines()[0])
@@ -235,6 +248,7 @@ def main() -> int:
             "demo",
             **roots,
         )
+        check_next("audit", **roots)
         run(
             "4. split: one immutable plan, two independent eval subsets",
             "data",
@@ -247,6 +261,7 @@ def main() -> int:
             "train:train:0.5,valA:eval:0.25,valB:eval:0.25",
             **roots,
         )
+        check_next("baseline", **roots)
 
         print("\n=== 5. two models' predictions")
         write_predictions(data_root, configs_root, preds)
@@ -274,6 +289,7 @@ def main() -> int:
                     "train",
                     **roots,
                 )
+        check_next("baseline", **roots)
         run(
             "7. measure the baseline: guardrails first, then one reading per subset x metric",
             "eval",
@@ -284,6 +300,7 @@ def main() -> int:
             "accuracy",
             **roots,
         )
+        check_next("baseline", **roots)
         run(
             "8. anchor: freeze this reading as the guardrail every later run is checked against",
             "eval",
@@ -296,6 +313,7 @@ def main() -> int:
             "accuracy",
             **roots,
         )
+        check_next("claim", **roots)
         run(
             "9. preregister: the claim is written down BEFORE the candidate is measured",
             "eval",
@@ -318,6 +336,7 @@ def main() -> int:
             "accuracy",
             **roots,
         )
+        check_next("judge", **roots)
         run(
             "10. measure the candidate",
             "eval",
@@ -328,6 +347,7 @@ def main() -> int:
             "accuracy",
             **roots,
         )
+        check_next("judge", **roots)
         judged = run(
             "11. judge: paired bootstrap on every base; admission needs"
             " t >= 2.0 on at least 2 of them",
@@ -339,6 +359,8 @@ def main() -> int:
             "p1",
             **roots,
         )
+        passed = "verdict=PASS" in verdict_fields(judged, "eval.judge")
+        check_next("stage" if passed else "claim", **roots)
         run("12. the ledger", "eval", "report", "--dataset", "demo", **roots)
 
         print("\n=== a training run keeps the code that ran")
@@ -374,6 +396,7 @@ def main() -> int:
             **roots,
         )
         expect(trained, "train.run", "code=snapshot")
+        check_next("claim", **roots)
         status = run(
             "14a. train status: which snapshot the run pinned",
             "train",
@@ -396,6 +419,8 @@ def main() -> int:
             configs_root=None,
         )
         expect(verified, "code.verify", "status=OK")
+
+        run("15. next: where the contest stands", "next", "--dataset", "demo", **roots)
 
         print("\n" + "\n".join(closing_lines(judged)))
         return 0

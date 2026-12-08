@@ -73,7 +73,7 @@ python quickstart.py
 各步驟會印出它們的 `VERDICT`。下面幾行取自實際輸出：
 
 ```text
-VERDICT cmd=data.split status=OK plan=fixed-v1 train=120 valA=60 valB=60 seed=42
+VERDICT cmd=data.split status=OK dataset=demo plan=fixed-v1 train=120 valA=60 valB=60 seed=42
 VERDICT cmd=eval.preregister status=OK dataset=demo prereg=p1 candidate=candidate baseline=baseline metric=accuracy subsets=valA,valB …
 valA  baseline=0.6833333333333333 candidate=0.8833333333333333 delta=0.19999999999999996 t=2.98
 valB  baseline=0.6833333333333333 candidate=0.9333333333333333 delta=0.25 t=4.01

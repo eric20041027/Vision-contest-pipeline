@@ -1,27 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="424" viewBox="0 0 1200 424" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="380" viewBox="0 0 1200 380" role="img" aria-labelledby="title desc">
   <title id="title">MLverify：你的 agent 負責訓練，哪個分數算數由 MLverify 決定</title>
-  <desc id="desc">MLverify 是給影像辨識比賽用的命令列工具，有沒有 coding agent 都能用。範例終端機裡，agent 回報候選在兩個驗證子集都贏了；mlverify eval judge 顯示分數從 0.683 升到 0.733 和 0.800，t 只有 0.60 和 1.46，兩個都沒到預登記的 2.0，所以判決 verdict=FAIL。</desc>
-  <rect width="1200" height="424" rx="24" fill="#F4F6FA"/>
+  <desc id="desc">MLverify 是給影像辨識比賽用的命令列工具，有沒有 coding agent 都能用。範例裡，agent 回報候選在兩個驗證子集都贏了；mlverify eval judge 顯示分數從 0.683 升到 0.733 和 0.800，t 只有 0.60 和 1.46，兩個都沒到預登記的 2.0，所以判決 verdict=FAIL。</desc>
   <g id="title-block" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif">
-    <text x="64" y="68" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Microsoft JhengHei', monospace" font-size="18" fill="#52607A" letter-spacing="1.6">CLI · 影像辨識比賽</text>
-    <text x="58" y="172" font-size="104" font-weight="800" fill="#14213D">MLverify</text>
-    <text x="64" y="236" font-size="32" font-weight="700" fill="#14213D">你的 agent 負責訓練。</text>
-    <text x="64" y="278" font-size="32" font-weight="700" fill="#1F5FBF">哪個分數算數，由 MLverify 決定。</text>
-    <text x="64" y="320" font-size="20" fill="#52607A">給影像辨識比賽用，有沒有 agent 都能用。</text>
+    <text x="0" y="28" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Microsoft JhengHei', monospace" font-size="18" fill="#52607A" letter-spacing="1.6">CLI · 影像辨識比賽</text>
+    <text x="-4" y="140" font-size="104" font-weight="800" fill="#14213D">MLverify</text>
+    <text x="0" y="204" font-size="32" font-weight="700" fill="#14213D">你的 agent 負責訓練。</text>
+    <text x="0" y="246" font-size="32" font-weight="700" fill="#1F5FBF">哪個分數算數，由 MLverify 決定。</text>
+    <text x="0" y="288" font-size="20" fill="#52607A">給影像辨識比賽用，有沒有 agent 都能用。</text>
   </g>
-  <g id="project-proof" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Microsoft JhengHei', monospace" font-size="18">
-    <rect x="681" y="41" width="462" height="286" rx="16" fill="#FFFFFF" stroke="#D5DBE5" stroke-width="2"/>
-    <text x="704" y="74" font-size="16" fill="#52607A">範例 · quickstart.py 調成 0.80</text>
-    <path d="M680 90H1144" stroke="#D5DBE5" stroke-width="2"/>
-    <text x="704" y="124"><tspan fill="#14213D" font-weight="700">agent</tspan><tspan fill="#14213D">  候選在 valA、valB 都贏了</tspan></text>
-    <text x="704" y="166"><tspan fill="#52607A">$ </tspan><tspan fill="#14213D">mlverify eval judge --prereg p1</tspan></text>
-    <text x="704" y="194"><tspan fill="#52607A">valA  0.683 → 0.733  t=0.60</tspan></text>
-    <text x="704" y="222"><tspan fill="#52607A">valB  0.683 → 0.800  t=1.46</tspan></text>
-    <text x="704" y="250"><tspan fill="#14213D">VERDICT … </tspan><tspan fill="#14213D" font-weight="700">verdict=FAIL</tspan></text>
-    <text x="704" y="292" fill="#52607A">兩個 t 都沒到 2.0：不准通過</text>
+  <g id="project-proof" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Microsoft JhengHei', monospace" font-size="20">
+    <text x="772" y="28" font-size="18" fill="#52607A">範例 · quickstart.py 調成 0.80</text>
+    <path d="M772 46H1200" stroke="#D5DBE5" stroke-width="2"/>
+    <text x="772" y="88"><tspan fill="#14213D" font-weight="700">agent</tspan><tspan fill="#14213D"> 候選在 valA、valB 都贏了</tspan></text>
+    <text x="772" y="130"><tspan fill="#52607A">$ </tspan><tspan fill="#14213D">mlverify eval judge --prereg p1</tspan></text>
+    <text x="772" y="160" fill="#52607A">valA 0.683 → 0.733 t=0.60</text>
+    <text x="772" y="190" fill="#52607A">valB 0.683 → 0.800 t=1.46</text>
+    <text x="772" y="220"><tspan fill="#14213D">VERDICT … </tspan><tspan fill="#14213D" font-weight="700">verdict=FAIL</tspan></text>
+    <path d="M772 246H1200" stroke="#D5DBE5" stroke-width="2"/>
+    <text x="772" y="288" fill="#52607A">兩個 t 都沒到 2.0：不准通過</text>
   </g>
-  <path d="M64 352H1136" stroke="#D5DBE5" stroke-width="2"/>
-  <g id="process" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Microsoft JhengHei', monospace" font-size="18">
-    <text x="64" y="394"><tspan fill="#52607A">稽核 → 切分 → 訓練 → </tspan><tspan fill="#14213D" font-weight="700">主張 → 判決</tspan><tspan fill="#52607A"> → 提交 → 備份</tspan></text>
+  <path d="M0 322H1200" stroke="#D5DBE5" stroke-width="2"/>
+  <g id="process" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Microsoft JhengHei', monospace" font-size="20">
+    <text x="0" y="362"><tspan fill="#52607A">稽核 → 切分 → 訓練 → </tspan><tspan fill="#14213D" font-weight="700">主張 → 判決</tspan><tspan fill="#52607A"> → 提交 → 備份</tspan></text>
   </g>
 </svg>

@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/assets/readme/zh-TW/hero.svg" width="100%" alt="MLverify。你的 agent 負責訓練，哪個分數算數，由 MLverify 決定。給影像辨識比賽用，有沒有 agent 都能用。範例終端機裡，agent 回報候選在兩個驗證子集都贏了，mlverify eval judge 卻判 verdict=FAIL，因為兩個進步幅度都沒過預登記的門檻。">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/zh-TW/hero-dark.svg">
+    <img src="docs/assets/readme/zh-TW/hero.svg" width="100%" alt="MLverify。你的 agent 負責訓練，哪個分數算數，由 MLverify 決定。給影像辨識比賽用，有沒有 agent 都能用。範例裡，agent 回報候選在兩個驗證子集都贏了，mlverify eval judge 卻判 verdict=FAIL，因為兩個進步幅度都沒過預登記的門檻。">
+  </picture>
 </p>
 
 [![CI](https://github.com/eric20041027/Vision-contest-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/eric20041027/Vision-contest-pipeline/actions/workflows/ci.yml)
@@ -45,7 +48,10 @@ MLverify 目前處理的是影像資料。表格和文字資料排在 2.0，見[
 - [文件](#文件)
 
 <p align="center">
-  <img src="docs/assets/readme/zh-TW/section-01-see-it.svg" width="100%" alt="01 實際跑一次。看起來比較好，還不夠：t=1.46 低於 2.0，判決是 FAIL。">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/zh-TW/section-01-see-it-dark.svg">
+    <img src="docs/assets/readme/zh-TW/section-01-see-it.svg" width="100%" alt="01 實際跑一次。看起來比較好，還不夠：t=1.46 低於 2.0，判決是 FAIL。">
+  </picture>
 </p>
 
 ## 兩分鐘試用
@@ -107,7 +113,10 @@ uv run python examples/quickstart.py
 ```
 
 <p align="center">
-  <img src="docs/assets/readme/zh-TW/section-02-agent.svg" width="100%" alt="02 搭配 agent。agent 問下一步是什麼：mlverify next 回答 step=claim。">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/zh-TW/section-02-agent-dark.svg">
+    <img src="docs/assets/readme/zh-TW/section-02-agent.svg" width="100%" alt="02 搭配 agent。agent 問下一步是什麼：mlverify next 回答 step=claim。">
+  </picture>
 </p>
 
 ## 搭配 coding agent 使用
@@ -146,7 +155,10 @@ claude plugin install mlverify@mlverify
 [docs/guides/AGENT_SKILLS.md](docs/guides/AGENT_SKILLS.md)（英文）列出每個 skill、它的觸發時機、它擋掉 agent 的哪種錯，以及委派整場比賽用的 prompt。
 
 <p align="center">
-  <img src="docs/assets/readme/zh-TW/section-03-why.svg" width="100%" alt="03 為什麼。每條規則都來自一次真實的失誤：private 分數掉了 0.0108。">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/zh-TW/section-03-why-dark.svg">
+    <img src="docs/assets/readme/zh-TW/section-03-why.svg" width="100%" alt="03 為什麼。每條規則都來自一次真實的失誤：private 分數掉了 0.0108。">
+  </picture>
 </p>
 
 ## MLverify 為什麼存在
@@ -163,7 +175,10 @@ MLverify 來自一份賽後報告。在 2026 AIdea 海洋廢棄物偵測比賽�
 | **證據散掉。** 一週後沒有人重建得出那個分數。隊友或 agent 接手時，看不出什麼是用什麼訓練的。 | 每個命令都把證據留在磁碟上。備份清單從一個結果反向產生，並逐份驗證副本。主辦方改了資料時，`mlverify provenance stale` 標出哪些 run 因此失效。 |
 
 <p align="center">
-  <img src="docs/assets/readme/zh-TW/section-04-how.svg" width="100%" alt="04 怎麼運作。每個命令都以判決收尾：OK、WARN、FAIL 或 ABORT。">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/zh-TW/section-04-how-dark.svg">
+    <img src="docs/assets/readme/zh-TW/section-04-how.svg" width="100%" alt="04 怎麼運作。每個命令都以判決收尾：OK、WARN、FAIL 或 ABORT。">
+  </picture>
 </p>
 
 ## 它怎麼運作
@@ -266,7 +281,10 @@ COCO mAP、mIoU 和 Dice 需要 `eval` 這組額外相依，DICOM 匯入器需�
 - **保管憑證。** Kaggle CLI、rclone 和資料庫連線都在 MLverify 之外設定。MLverify 只用命令、remote 或 service 的名稱指到它們，從不讀它們的憑證或金鑰。
 
 <p align="center">
-  <img src="docs/assets/readme/zh-TW/section-05-use.svg" width="100%" alt="05 用在真實比賽。訓練的程式還是你自己的：mlverify train run -- python train.py。">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/zh-TW/section-05-use-dark.svg">
+    <img src="docs/assets/readme/zh-TW/section-05-use.svg" width="100%" alt="05 用在真實比賽。訓練的程式還是你自己的：mlverify train run -- python train.py。">
+  </picture>
 </p>
 
 ## 用在真實比賽

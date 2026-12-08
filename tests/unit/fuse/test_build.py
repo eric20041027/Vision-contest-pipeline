@@ -10,6 +10,7 @@ from helpers import (
     noisy_predictions,
     perfect_predictions,
 )
+from legacy_names import fuse_under_the_other_name
 from vcp.core.build import build_string
 from vcp.core.errors import IntegrityError, PlanMismatchError, ValidationFailed
 from vcp.core.hashing import sha256_file
@@ -492,3 +493,12 @@ def test_mean_build_on_multilabel(roots, tmp_path):
     for p in fused:
         for k, v in p.scores.items():
             assert v == pytest.approx((a[p.sample_id].scores[k] + b[p.sample_id].scores[k]) / 2)
+
+
+def test_build_replace_accepts_a_run_fused_under_the_other_name(roots, tmp_path):
+    ds, plan, paths = det_with_runs(roots, tmp_path)
+    _recipe(paths)
+    _build(roots)
+    fuse_under_the_other_name(run_dir(roots.data, "fuse-r1") / "run.yaml")
+    res = _build(roots, replace=True)
+    assert res.built + res.cached == 2

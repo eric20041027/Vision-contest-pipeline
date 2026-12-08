@@ -26,14 +26,15 @@ def test_the_low_code_layer_never_imports_the_training_layer(module):
     assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
-def test_the_schema_imports_nothing_of_vcp():
+def test_the_schema_imports_nothing_of_vcp_but_the_legacy_names_leaf():
     src = (
         "import sys\n"
         "before = set(sys.modules)\n"
         "import vcp.code.schema\n"
         "new = sorted(m for m in set(sys.modules) - before if m.startswith('vcp.'))\n"
         "print(new)\n"
-        "sys.exit(0 if new == ['vcp.code', 'vcp.code.schema'] else 1)\n"
+        "ok = ['vcp.code', 'vcp.code.schema', 'vcp.core', 'vcp.core.legacy']\n"
+        "sys.exit(0 if new == ok else 1)\n"
     )
     proc = subprocess.run([sys.executable, "-I", "-c", src], capture_output=True, text=True)
     assert proc.returncode == 0, proc.stdout + proc.stderr

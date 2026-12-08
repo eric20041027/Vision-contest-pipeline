@@ -19,6 +19,7 @@ from pydantic import (
 )
 
 from vcp.code.schema import CodeGrade
+from vcp.core.legacy import VERSION_FIELD_ALIASES
 from vcp.core.time import parse_stamp
 from vcp.data.access.schema import Grade
 
@@ -291,7 +292,7 @@ class Staged(_Strict):
     gate: Gate
     profile_sha256: str
     staged_at: str
-    vcp_version: str
+    vcp_version: str = Field(validation_alias=VERSION_FIELD_ALIASES)
     provenance: Grade | None = None
     # the lowest code grade of the runs the submission rests on, as ``stage`` read it (spec
     # 2026-10-31 §4.7); absent in a ``stage.json`` written before 0.18 and then not written back

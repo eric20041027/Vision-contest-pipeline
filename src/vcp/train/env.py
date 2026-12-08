@@ -8,6 +8,7 @@ from outside -- GPUs via nvidia-smi, the git commit of the working directory, it
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -22,11 +23,15 @@ from vcp.code.roots import _DISTRIBUTIONS_SRC  # the one reader, shared with loc
 from vcp.code.schema import CodeSection, Distribution, EnvIdentity
 from vcp.core.build import build_string
 from vcp.core.errors import VcpError
+from vcp.core.legacy import DISTRIBUTION_RENAMED, LEGACY_DISTRIBUTION_MAJOR_BELOW
 from vcp.core.time import stamp
 from vcp.train.gitstate import record as git_record
 from vcp.train.schema import DiskCheck, EnvSnapshot, GitInfo
 
 _ModelT = TypeVar("_ModelT", bound=BaseModel)
+
+TOOL_DISTRIBUTION = "vcp"  # this tool's distribution name; the rename script changes it
+VERSION_HEAD = re.compile(r"^(\d+)\.(\d+)")  # MAJOR.MINOR at the start of a version
 
 # Standard library only, and it prints nothing from the environment. The distributions come from
 # the reader ``local_distributions`` runs too; the identity's python string is built here because
@@ -136,11 +141,24 @@ class ProbeReport:
     driver: str | None
 
     @property
-    def child_vcp(self) -> str | None:
-        """The version of the ``vcp`` distribution the environment has; None when it has none."""
+    def child_tool(self) -> tuple[str, str] | None:
+        """The ``(name, version)`` of this tool's distribution in the environment: the current
+        name first, else the old name when its version is below ``LEGACY_DISTRIBUTION_MAJOR_BELOW``
+        (a later ``vcp`` is somebody else's package, and a version that does not parse is not
+        ours). None when it has neither."""
+        current = roots.canonical_name(TOOL_DISTRIBUTION)
         for dist in self.distributions:
-            if roots.canonical_name(dist.name) == "vcp":
-                return dist.version
+            if roots.canonical_name(dist.name) == current:
+                return dist.name, dist.version
+        old = DISTRIBUTION_RENAMED.get(TOOL_DISTRIBUTION)
+        if old is None:
+            return None
+        for dist in self.distributions:
+            if roots.canonical_name(dist.name) != roots.canonical_name(old):
+                continue
+            head = VERSION_HEAD.match(dist.version)
+            if head and int(head[1]) < LEGACY_DISTRIBUTION_MAJOR_BELOW:
+                return dist.name, dist.version
         return None
 
 

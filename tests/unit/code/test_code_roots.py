@@ -26,10 +26,12 @@ from vcp.code.roots import (
     repo_top,
     script_of,
     skip_dirs_for,
+    twin_name,
 )
 from vcp.code.scan import root_kind, scan_root
 from vcp.code.schema import DirectUrl, Distribution, EnvIdentity
 from vcp.core.hashing import sha256_text
+from vcp.core.legacy import ROOT_LABEL_TWINS
 
 pytestmark = pytest.mark.usefixtures("isolated_git")
 
@@ -636,3 +638,22 @@ def test_local_distributions_are_the_rows_of_this_process():
     assert re.fullmatch(r"[0-9a-f]{64}", pydantic["record_sha256"])
     # every row is something a Distribution can hold
     assert [distribution_record(r).name for r in rows] == [r["name"] for r in rows]
+
+
+NEW_LABEL = "dist-mlverify"
+OLD_LABEL = ROOT_LABEL_TWINS[NEW_LABEL]
+
+
+@pytest.mark.parametrize(
+    ("name", "twin"),
+    [
+        (f"input:code_snapshot.{OLD_LABEL}", f"input:code_snapshot.{NEW_LABEL}"),
+        (f"code.{NEW_LABEL}", f"code.{OLD_LABEL}"),
+        (OLD_LABEL, NEW_LABEL),
+        ("code.cwd", None),
+        (f"{OLD_LABEL}x", None),
+        (f"{NEW_LABEL}x", None),
+    ],
+)
+def test_twin_name(name, twin):
+    assert twin_name(name) == twin

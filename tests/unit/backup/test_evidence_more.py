@@ -10,6 +10,7 @@ from vcp.backup.ledger import BackupLedger
 from vcp.backup.manifest import load_manifest
 from vcp.cli import app
 from vcp.core.errors import ValidationFailed
+from vcp.core.legacy import COMMAND_LOG_GLOBS
 from vcp.core.paths import DatasetPaths, logs_dir
 
 
@@ -134,3 +135,18 @@ def test_build_manifest_writes_file_and_ledger_row(world):
         )
     with pytest.raises(ValidationFailed, match="not_found"):
         build_manifest("nope", "all", data_root=world.roots.data, configs_root=world.roots.configs)
+
+
+def test_backup_collects_command_logs_under_both_names(world):
+    logs = logs_dir(world.roots.data)
+    logs.mkdir(parents=True, exist_ok=True)
+    # one day's log under each name the table lists (the old and the new spelling)
+    names = [pattern.replace("*", "2026-11-20") for pattern in COMMAND_LOG_GLOBS]
+    assert len(set(names)) == 2
+    for name in names:
+        (logs / name).write_bytes(b'{"ts": "2026-11-20T00:00:00.000Z"}\n')
+    col = Collector(world.roots.data, world.roots.configs)
+
+    col.walk_all(_paths(world, EVAL))
+
+    assert _roles(col.files_of())["logs"] == sorted(f"logs/{name}" for name in names)

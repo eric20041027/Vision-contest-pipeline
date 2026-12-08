@@ -14,7 +14,9 @@ import pytest
 from vcp.code import generated, trace
 from vcp.code.generated import generated_locations, register_generated
 from vcp.code.trace import TracedRoot, classify_file, classify_modules, site_dirs, stdlib_dirs
+from vcp.core.errors import ValidationFailed
 from vcp.core.hashing import sha256_file
+from vcp.core.legacy import ENV_RENAMED
 from vcp.core.paths import path_key
 
 
@@ -301,6 +303,29 @@ def test_arm_skips_the_off_switch_and_other_ranks(monkeypatch, env):
     trace.arm(SESSION)
     trace.arm(SESSION)  # once per process
     assert calls == [(trace._at_exit, "r", Path("data"), 2, os.getpid())]
+
+
+def test_arm_raises_renamed_for_the_trace_variable(monkeypatch):
+    calls = _armable(monkeypatch)
+    new = "MLVERIFY_CODE_TRACE"
+    monkeypatch.setattr(trace, "ENV_CODE_TRACE", new)  # what the rename makes it
+    monkeypatch.delenv(new, raising=False)
+    monkeypatch.setenv(ENV_RENAMED[new], "0")
+    with pytest.raises(ValidationFailed, match="^renamed:"):
+        trace.arm(SESSION)
+    assert calls == []
+
+
+def test_arm_still_skips_an_unrelated_failure(monkeypatch, capsys):
+    calls = _armable(monkeypatch)
+
+    def broken():
+        raise ValidationFailed("invalid: something else")
+
+    monkeypatch.setattr(trace, "_warm", broken)
+    trace.arm(SESSION)  # no raise
+    assert calls == []
+    assert "code trace skipped" in capsys.readouterr().err
 
 
 def test_arm_skips_a_worker(monkeypatch):

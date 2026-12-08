@@ -46,7 +46,7 @@ from vcp.code.snapshot import load_index, snapshot_json_path
 from vcp.core.build import build_string
 from vcp.core.errors import ValidationFailed
 from vcp.core.hashing import sha256_file
-from vcp.core.paths import key_within, resolve_stored_path
+from vcp.core.paths import is_renamed, key_within, read_env, resolve_stored_path
 from vcp.core.time import stamp
 from vcp.data.evidence import artifact_ref
 from vcp.data.evidence_ref import CODE_TRACE_ROLE, current
@@ -96,6 +96,7 @@ MAX_SEQ_TRIES = 100  # trace ids tried, from the attempt's next seq, before givi
 _WINDOWS = os.name == "nt"
 _EXTENDED = "\\\\?\\"  # the prefix of a Windows extended-length path
 _UNC = "UNC\\"
+ENV_CODE_TRACE = "VCP_CODE_TRACE"
 _ARMED = False  # one atexit per process
 
 
@@ -482,7 +483,7 @@ def _skipped(error: BaseException) -> None:
 def _wanted() -> bool:
     """Not with ``VCP_CODE_TRACE=0``, not in a ``multiprocessing`` worker (a DataLoader's), not on
     a rank other than 0 (torchrun's other processes would rewrite ``train.yaml`` at once)."""
-    if os.environ.get("VCP_CODE_TRACE") == "0":
+    if read_env(ENV_CODE_TRACE) == "0":
         return False
     if multiprocessing.parent_process() is not None:
         return False
@@ -502,7 +503,9 @@ def _warm() -> None:
 
 
 def arm(session: Session) -> None:
-    """Register the exit-time trace of this process, once (spec §5.2). Never raises."""
+    """Register the exit-time trace of this process, once (spec §5.2). Every failure is one stderr
+    line and the process carries on, except a ``renamed:`` ``ValidationFailed`` (the trace
+    variable kept its old name): that is the command's FAIL and propagates."""
     global _ARMED
     try:
         if _ARMED or not _wanted():
@@ -511,6 +514,8 @@ def arm(session: Session) -> None:
         atexit.register(_at_exit, session.run_id, session.data_root, session.attempt, os.getpid())
         _ARMED = True
     except Exception as e:
+        if is_renamed(e):
+            raise
         _skipped(e)
 
 

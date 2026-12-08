@@ -8,6 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from vcp.core.legacy import VERSION_FIELD_ALIASES
+
 Purpose = Literal["train", "export", "measure", "submit", "custom"]
 Binding = Literal["session", "manual"]
 Grade = Literal["receipt", "export", "declared"]
@@ -68,7 +70,7 @@ class AccessReceipt(_Strict):
     exception: str | None = None
     started_at: str
     finished_at: str
-    vcp_version: str
+    vcp_version: str = Field(validation_alias=VERSION_FIELD_ALIASES)
     notes: str = ""
 
     @model_validator(mode="after")

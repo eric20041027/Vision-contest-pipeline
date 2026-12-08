@@ -28,7 +28,7 @@ from vcp.core.errors import VcpError
 from vcp.core.paths import artifact_dir
 from vcp.data.evidence import IntactMemo, Verifier
 from vcp.data.evidence_ref import CODE_ROLE, CODE_TRACE_ROLE, EvidenceRef, current
-from vcp.measure.runs import FUSE_FRAMEWORK, load_run, run_dir
+from vcp.measure.runs import is_fused, load_run, run_dir
 from vcp.train.env import EnvSections, read_sections
 from vcp.train.records import events_path, has_record, load_record
 from vcp.train.schema import GitInfo, TrainRecord
@@ -250,7 +250,7 @@ def _fused_members(data_root: Path, run_id: str) -> list[str] | None:
         card = load_run(data_root, run_id)
     except VcpError:
         return None
-    if card.source.framework != FUSE_FRAMEWORK or not record_path(data_root, run_id).is_file():
+    if not is_fused(card) or not record_path(data_root, run_id).is_file():
         return None
     return [m.run for m in load_fusion(data_root, run_id).members]
 

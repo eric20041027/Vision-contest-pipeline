@@ -12,7 +12,7 @@ from vcp.core.hashing import sha256_file
 from vcp.core.paths import DatasetPaths
 from vcp.data.access.receipt import read_receipt
 from vcp.data.access.schema import GRADE_RANK, AccessRef, Grade
-from vcp.measure.runs import FUSE_FRAMEWORK, load_run
+from vcp.measure.runs import is_fused, load_run
 from vcp.measure.schema import RunCard
 
 
@@ -29,7 +29,7 @@ def _fused(card: RunCard, data_root: Path, configs_root: Path | None) -> Provena
     observation (lazy import: the fusion layer imports this layer)."""
     from vcp.fuse.build import load_record, record_path
 
-    if card.source.framework != FUSE_FRAMEWORK or not record_path(data_root, card.run_id).is_file():
+    if not is_fused(card) or not record_path(data_root, card.run_id).is_file():
         return None
     infos = [
         provenance(load_run(data_root, m.run), data_root=data_root, configs_root=configs_root)

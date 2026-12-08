@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePath, PureWindowsPath
 
 from vcp.core.errors import ValidationFailed
+from vcp.core.legacy import GRAPH_MARKERS
 from vcp.provenance.render import ARTIFACT_KIND, GraphView, ViewEdge, ViewNode
 from vcp.provenance.schema import EntityStatus
 
@@ -35,7 +36,11 @@ HTML_LIMITS = (20_000, 5_000_000)
 _MARKER_WINDOW = 4096
 _HIDDEN_ROWS = 50
 # How each writer opens its file (md, html, mmd); only such a file may be replaced.
-_SIGNATURES = (f"<!-- {MARKER}", f"<!doctype html>\n<!-- {MARKER}", f"%% {MARKER}")
+_SIGNATURES = tuple(
+    opening
+    for marker in GRAPH_MARKERS
+    for opening in (f"<!-- {marker}", f"<!doctype html>\n<!-- {marker}", f"%% {marker}")
+)
 
 _SHAPES = {
     "dataset": ('[("', '")]'),

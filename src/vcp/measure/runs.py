@@ -10,6 +10,7 @@ from vcp.core.atomic import append_whole_line
 from vcp.core.config import dump_yaml_model, load_yaml_model
 from vcp.core.errors import IntegrityError, PlanMismatchError, ValidationFailed
 from vcp.core.hashing import sha256_file
+from vcp.core.legacy import FUSE_FRAMEWORKS
 from vcp.core.paths import run_path, validate_name
 from vcp.core.time import stamp
 from vcp.data.schema import DatasetCard
@@ -18,6 +19,11 @@ from vcp.measure.schema import RunCard
 # The `source.framework` a run card carries when `vcp fuse build` wrote it. Owned here, not by
 # the fusion layer: the measurement layer must recognise a fused run without importing fusion.
 FUSE_FRAMEWORK = "vcp.fuse"
+
+
+def is_fused(card: RunCard) -> bool:
+    """True for a run card `fuse build` wrote, under either the current or the pre-rename name."""
+    return card.source.framework in FUSE_FRAMEWORKS
 
 
 def run_dir(data_root: Path, run_id: str) -> Path:

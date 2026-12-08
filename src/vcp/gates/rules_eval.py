@@ -19,7 +19,7 @@ from vcp.gates.model import Item
 from vcp.measure.anchors import anchor_key
 from vcp.measure.measure import default_subsets
 from vcp.measure.metrics import params_key
-from vcp.measure.runs import FUSE_FRAMEWORK
+from vcp.measure.runs import is_fused
 from vcp.measure.schema import Reading, RunCard
 
 PLACEHOLDER_CANDIDATE = "<candidate-run>"
@@ -165,7 +165,7 @@ def _member_note(member: str, run: str, lacks: str) -> str:
 def _predictions(
     inputs: GateInputs, card: RunCard, subset: str, seen: frozenset[str]
 ) -> tuple[str, str]:
-    if card.source.framework != FUSE_FRAMEWORK:
+    if not is_fused(card):
         return ingest_command(inputs, card.run_id, subset, existing=True), ""
     record = inputs.fuse_records.get(card.run_id)
     if record is not None and card.run_id not in seen:
@@ -324,7 +324,7 @@ def claim_items(inputs: GateInputs) -> list[Item]:
     for card in inputs.runs:
         if card.run_id in measured or card.run_id in named:
             continue
-        if card.source.framework == FUSE_FRAMEWORK:
+        if is_fused(card):
             item = _ablate_item(inputs, card, metric)
             if item is not None:
                 items.append(item)

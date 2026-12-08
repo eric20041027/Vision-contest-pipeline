@@ -30,6 +30,7 @@ from vcp.code.roots import Editable, canonical_name
 from vcp.code.schema import Distribution
 from vcp.code.snapshot import SnapshotOutcome, load_index
 from vcp.core.errors import IntegrityError, ValidationFailed, VcpError
+from vcp.core.legacy import DISTRIBUTION_RENAMED
 from vcp.core.paths import artifact_dir, store_path
 from vcp.measure.runs import load_run, run_dir
 from vcp.train import coderun
@@ -319,6 +320,21 @@ def test_the_child_vcp_must_share_the_minor(roots, work, tmp_path, monkeypatch):
     same = f"{major}.{minor}.999"
     monkeypatch.setattr(run_module, "probe", lambda python: _with_vcp(real, same))
     assert train_run(_spec(roots, work, run_id="r2", venv=venv)).attempt.status == "finished"
+
+
+def test_the_old_name_in_the_venv_is_a_mismatch(monkeypatch, tmp_path):
+    new = "mlverify"
+    old = DISTRIBUTION_RENAMED[new]  # the table's: the rename leaves it as it is
+    monkeypatch.setattr(envmod, "TOOL_DISTRIBUTION", new)  # what the rename makes it
+    monkeypatch.setattr(vcp, "__version__", "1.0.0")
+    report = replace(
+        envmod.probe(None),
+        distributions=[Distribution(name=old, version="0.18.0", record_sha256=None)],
+    )
+    assert report.child_tool == (old, "0.18.0")
+    with pytest.raises(ValidationFailed, match="^vcp_mismatch:") as ei:
+        coderun.check_child_vcp(report, tmp_path)
+    assert f"{old} 0.18.0" in str(ei.value) and ei.value.fields["child_vcp"] == "0.18.0"
 
 
 def test_a_failing_probe_aborts_before_any_write(roots, work, monkeypatch):

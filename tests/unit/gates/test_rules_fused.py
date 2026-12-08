@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from legacy_names import fuse_under_the_other_name
 from vcp.fuse.build import record_path
 from vcp.gates.rules_eval import claim_items
 from vcp.gates.rules_final import final_items
@@ -217,3 +218,13 @@ def test_a_run_that_is_a_claims_baseline_is_not_a_new_candidate(roots):
     write_run(roots, "newer")
     write_prereg(paths, "p1", baseline="older", candidate="newer")
     assert claim_items(inputs_for(roots)) == []
+
+
+def test_next_treats_a_run_fused_under_the_other_name_as_fused(roots):
+    from vcp.measure.runs import run_dir
+
+    _members(roots)
+    write_fused_run(roots, "ens", ["a", "b"])
+    before = claim_items(inputs_for(roots))
+    fuse_under_the_other_name(run_dir(roots.data, "fuse-ens") / "run.yaml")
+    assert claim_items(inputs_for(roots)) == before

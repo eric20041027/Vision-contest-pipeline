@@ -15,6 +15,7 @@ from compat_v0170 import (
     SUBMIT_YAML_0170,
     TRAIN_YAML_0170,
 )
+from legacy_names import as_written
 from vcp.core.config import dump_yaml_model, load_yaml_model
 from vcp.measure.schema import RunCard
 from vcp.submit.schema import PlatformProfile, Staged
@@ -60,7 +61,11 @@ def test_a_0170_submit_yaml_keeps_its_bytes(tmp_path):
 )
 def test_a_0170_stage_json_keeps_its_bytes(text):
     """A ``stage.json`` without ``code`` / ``code_snapshot`` loads, and the serializer ``stage``
-    writes it with (the two keys are left out when they are None) gives the same text back."""
+    writes it with (the two keys are left out when they are None) gives the same text back but for
+    the name of the version key: the current one, which after the rename is not the one 0.17
+    wrote. Renamed back, the bytes are the record's; the dump reads back as the same record."""
     staged = Staged.model_validate_json(text)
-    again = json.dumps(staged.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n"
-    assert again == text
+    dump = staged.model_dump(mode="json")
+    as_0170 = as_written(dump, Staged, json.loads(text))
+    assert json.dumps(as_0170, ensure_ascii=False, indent=2) + "\n" == text
+    assert Staged.model_validate(dump) == staged

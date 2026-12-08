@@ -10,7 +10,6 @@ augments, batches or depends on a training framework.
 
 from __future__ import annotations
 
-import os
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,14 +19,14 @@ from PIL import Image
 
 from vcp.core.errors import AccessDeniedError, IntegrityError, ValidationFailed
 from vcp.core.hashing import sha256_file
-from vcp.core.paths import DatasetPaths
+from vcp.core.paths import DatasetPaths, read_env
 from vcp.data.access.access import DatasetAccess
 from vcp.data.access.schema import Purpose
 from vcp.data.dataset import Dataset
 from vcp.data.materialize.manifest import ManifestRow, read_manifest
 from vcp.data.schema import DatasetCard, Labels, Sample
 from vcp.train.records import load_record
-from vcp.train.session import Session
+from vcp.train.session import ENV_RUN_ID, Session
 
 
 @dataclass(frozen=True)
@@ -71,7 +70,7 @@ class MaterializedReader:
         rows: dict[str, list[ManifestRow]] = {}
         for row in read_manifest(manifest).values():
             rows.setdefault(row.sample_id, []).append(row)
-        under_run = bool(os.environ.get("VCP_RUN_ID"))
+        under_run = bool(read_env(ENV_RUN_ID))
         self.access: DatasetAccess | None = None
         self._owns_access = False
         self.card: DatasetCard

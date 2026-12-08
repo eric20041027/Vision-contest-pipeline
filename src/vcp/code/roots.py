@@ -32,6 +32,7 @@ from vcp.code.generated import generated_locations
 from vcp.code.scan import RootKind, nearest_dot_git, root_kind
 from vcp.code.schema import DirectUrl, Distribution, EnvIdentity, RootSource
 from vcp.core.hashing import sha256_text
+from vcp.core.legacy import ROOT_LABEL_TWINS
 from vcp.core.paths import is_under, key_within, path_key
 from vcp.core.proc import git_environment, redact
 
@@ -51,6 +52,7 @@ __all__ = [
     "repo_top",
     "script_of",
     "skip_dirs_for",
+    "twin_name",
 ]
 
 _WILDCARDS = frozenset("*?[")
@@ -140,6 +142,15 @@ class Editable:
 def canonical_name(name: str) -> str:
     """The PEP 503 normalised name: runs of ``-``, ``_`` and ``.`` become one ``-``, lowercase."""
     return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def twin_name(name: str) -> str | None:
+    """``name`` with its root label swapped for the other name of the same root (``dist-vcp`` and
+    ``dist-mlverify``), or None when the last dotted part is no such label. Fits
+    ``input:code_snapshot.dist-vcp``, ``code.dist-vcp`` and a bare ``dist-vcp``."""
+    prefix, sep, label = name.rpartition(".")
+    twin = ROOT_LABEL_TWINS.get(label)
+    return None if twin is None else prefix + sep + twin
 
 
 def clean_url(url: str) -> str:

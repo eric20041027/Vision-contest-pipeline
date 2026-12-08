@@ -17,11 +17,13 @@ from pathlib import Path
 import pytest
 
 from code_fixtures import write_file
+from legacy_names import other_name
 from vcp.code import bundle, rules, scan
 from vcp.code.bundle import VCP_CODE_DIR, ExportResult, VerifyDirResult, export, verify_dir
 from vcp.code.scan import identity_sha256, scan_root, snapshot_json_bytes
 from vcp.code.snapshot import FILES_DIR, INDEX_FILE, SNAPSHOT_FILE, parse_index, write_snapshot
 from vcp.core.errors import IntegrityError, ValidationFailed, VcpError
+from vcp.core.legacy import CODE_EXPORT_DIRS
 from vcp.core.paths import artifact_dir
 
 # One byte more than a capped snapshot keeps.
@@ -482,3 +484,41 @@ def test_what_the_link_check_calls_a_link_is_never_hashed(roots, tmp_path, monke
     seen = _read_log(monkeypatch)
     assert verify_dir(out) == _clean(sid, mismatch=["a.py"])
     assert seen and not any(path.endswith("/a.py") for path in seen)
+
+
+# -- the export directory under either name -------------------------------------------------------
+
+# ``export`` writes VCP_CODE_DIR; the other spelling of it comes from the table (before the rename
+# that is the new name, after it the old one, and either has to read)
+OTHER_CODE_DIR = other_name(CODE_EXPORT_DIRS, VCP_CODE_DIR)
+
+
+def test_verify_dir_reads_an_export_under_the_other_name(roots, tmp_path):
+    sid, out = _exported(roots, tmp_path)
+    before = verify_dir(out)
+    (out / VCP_CODE_DIR).rename(out / OTHER_CODE_DIR)
+    assert not (out / VCP_CODE_DIR).exists()
+
+    assert verify_dir(out) == before == _clean(sid)
+
+
+def test_verify_dir_names_the_directory_it_found_in_a_mismatch(roots, tmp_path):
+    _sid, out = _exported(roots, tmp_path)
+    (out / VCP_CODE_DIR).rename(out / OTHER_CODE_DIR)
+    (out / OTHER_CODE_DIR / SNAPSHOT_FILE).write_bytes(b"{}\n")
+
+    assert verify_dir(out).mismatch == [f"{OTHER_CODE_DIR}/{SNAPSHOT_FILE}"]
+
+
+def test_verify_dir_refuses_both_export_dirs(roots, tmp_path):
+    _sid, out = _exported(roots, tmp_path)
+    shutil.copytree(out / VCP_CODE_DIR, out / OTHER_CODE_DIR)
+
+    with pytest.raises(ValidationFailed, match="invalid:") as caught:
+        verify_dir(out)
+    assert VCP_CODE_DIR in str(caught.value) and OTHER_CODE_DIR in str(caught.value)
+
+
+def test_verify_dir_with_neither_export_dir_is_not_found(tmp_path):
+    with pytest.raises(ValidationFailed, match="not_found:"):
+        verify_dir(tmp_path)

@@ -17,7 +17,6 @@ reads the import traces the child's ``Session`` left on the attempt (§5.3).
 from __future__ import annotations
 
 import hashlib
-import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -56,7 +55,7 @@ from vcp.data.evidence_ref import (
 )
 from vcp.data.labels import LABEL_SET_KIND
 from vcp.train.authorize import train_claims
-from vcp.train.env import ProbeReport
+from vcp.train.env import VERSION_HEAD, ProbeReport
 from vcp.train.records import bind_ref
 from vcp.train.schema import TrainRecord
 
@@ -89,7 +88,7 @@ TraceState = Literal["complete", "incomplete", "none"]
 COMMAND = "train.run"  # who holds a snapshot's lock, as the lock file says
 NOTICE_PATHS = 5  # untracked paths the line before the child names; the count stays exact
 CHANGED_PATHS = 5  # changed paths the code_changed note lists; the count stays exact
-_MINOR = re.compile(r"^(\d+)\.(\d+)")
+_MINOR = VERSION_HEAD
 
 
 @dataclass(frozen=True)
@@ -138,13 +137,14 @@ def check_child_vcp(report: ProbeReport, venv: Path | None) -> None:
     """spec §5.1 step 3: a training venv whose vcp is another MINOR cannot read what this vcp
     writes (its ``Session`` would fail at the first checkpoint), so the run stops here. Only with
     ``--venv``: without it the child runs in this environment, this vcp."""
-    child = report.child_vcp
-    if venv is None or child is None:
+    found = report.child_tool
+    if venv is None or found is None:
         return
+    name, child = found
     ours = vcp.__version__
     if _minor(child) != _minor(ours):
         raise ValidationFailed(
-            f"vcp_mismatch: the training venv has vcp {child}, this vcp is {ours}; "
+            f"vcp_mismatch: the training venv has {name} {child}, this vcp is {ours}; "
             f"install the same MINOR in {venv}",
             fields={"child_vcp": child},
         )

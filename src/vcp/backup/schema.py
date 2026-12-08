@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from vcp.core.legacy import VERSION_FIELD_ALIASES
 from vcp.core.paths import check_relative_path
 
 Root = Literal["data", "configs", "external"]
@@ -181,7 +182,7 @@ class Manifest(_Strict):
     dataset: str
     conclusion: str
     created_at: str
-    vcp_version: str
+    vcp_version: str = Field(validation_alias=VERSION_FIELD_ALIASES)
     data_root: str
     files: list[FileEntry]
 

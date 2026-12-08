@@ -14,6 +14,7 @@ from vcp.cli import app, parse_opts, render_table
 from vcp.cli_common import CmdResult, run_command
 from vcp.core.build import build_info, build_string
 from vcp.core.errors import ValidationFailed
+from vcp.core.legacy import ENV_RENAMED
 from vcp.data.dataset import write_samples_jsonl
 from vcp.data.exporters import EXPORTERS, ExportOutput, register_exporter
 from vcp.data.importers import IMPORTERS, get_importer, register_importer
@@ -932,3 +933,14 @@ def test_export_verdict_reports_identity_and_missing_audit(roots, tmp_path):
     v = _last_verdict(r.output)
     assert r.exit_code == 0 and "status=WARN" in v
     assert "identity=full_hash" in v and "source_audit=missing" in v
+
+
+def test_renamed_env_is_a_fail_verdict(monkeypatch, tmp_path):
+    new = "MLVERIFY_DATA_ROOT"
+    monkeypatch.setattr("vcp.core.paths.ENV_DATA_ROOT", new)  # what the rename makes it
+    monkeypatch.delenv(new, raising=False)
+    monkeypatch.setenv(ENV_RENAMED[new], str(tmp_path))
+    r = runner.invoke(app, ["eval", "status", "--dataset", "d"])
+    assert r.exit_code == 1
+    verdict = _last_verdict(r.output)
+    assert "status=FAIL" in verdict and "renamed:" in verdict

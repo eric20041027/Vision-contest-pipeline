@@ -1,15 +1,18 @@
 """Pydantic models of the code layer (spec 2026-10-31 §4.3): what a run records of the code it ran
 and of the distributions it ran on.
 
-This module imports no other part of vcp -- not ``vcp.code.roots``, not ``vcp.train`` -- because the
-training layer's schema imports it.
+The only part of vcp this module imports is ``vcp.core.legacy``, a constants-only leaf, so no cycle
+can form -- it never imports ``vcp.code.roots`` or ``vcp.train``, because the training layer's
+schema imports it.
 """
 
 from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+from vcp.core.legacy import VERSION_FIELD_ALIASES
 
 # Where a code root came from (spec §5.1 step 4): the working directory's repository, the
 # command's script, an editable distribution, or ``--code-root``.
@@ -110,4 +113,4 @@ class TraceDoc(_Strict):
     changed: list[str]
     complete: bool
     taken_at: str
-    vcp_version: str
+    vcp_version: str = Field(validation_alias=VERSION_FIELD_ALIASES)

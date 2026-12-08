@@ -109,10 +109,12 @@ def _never_touch(monkeypatch, names):
     monkeypatch.setattr(os, "lstat", guarded(real_lstat))
 
 
-def _with_vcp(report, version):
-    """``report`` whose environment has the vcp distribution at ``version``."""
-    others = [d for d in report.distributions if canonical_name(d.name) != "vcp"]
-    vcp_row = Distribution(name="vcp", version=version, record_sha256=None)
+def _with_vcp(report: envmod.ProbeReport, version: str) -> envmod.ProbeReport:
+    """``report`` whose environment has this tool's distribution at ``version``."""
+    name = envmod.TOOL_DISTRIBUTION
+    canonical = canonical_name(name)
+    others = [d for d in report.distributions if canonical_name(d.name) != canonical]
+    vcp_row = Distribution(name=name, version=version, record_sha256=None)
     return replace(report, distributions=[*others, vcp_row])
 
 
@@ -320,6 +322,22 @@ def test_the_child_vcp_must_share_the_minor(roots, work, tmp_path, monkeypatch):
     same = f"{major}.{minor}.999"
     monkeypatch.setattr(run_module, "probe", lambda python: _with_vcp(real, same))
     assert train_run(_spec(roots, work, run_id="r2", venv=venv)).attempt.status == "finished"
+
+
+def test_a_release_candidate_checks_the_child_vcp_minor(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(vcp, "__version__", "1.0.0rc1")
+    report = envmod.probe(None)
+    matching = _with_vcp(report, "1.0.0")
+    assert matching.child_tool == (envmod.TOOL_DISTRIBUTION, "1.0.0")
+    coderun.check_child_vcp(matching, tmp_path)
+
+    mismatching = _with_vcp(report, "0.18.0")
+    assert mismatching.child_tool == (envmod.TOOL_DISTRIBUTION, "0.18.0")
+    with pytest.raises(ValidationFailed, match="^vcp_mismatch:") as ei:
+        coderun.check_child_vcp(mismatching, tmp_path)
+    assert ei.value.fields["child_vcp"] == "0.18.0"
 
 
 def test_the_old_name_in_the_venv_is_a_mismatch(monkeypatch, tmp_path):

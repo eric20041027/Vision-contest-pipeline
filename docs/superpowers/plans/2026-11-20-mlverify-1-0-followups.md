@@ -212,3 +212,53 @@ Windows 的全套沒有在本機重跑，由 CI 的三個 Windows job 驗。
 - `.vcp-code` 與 `.mlverify-code` 的判斷只看 `index.jsonl` 在不在；兩邊各缺一半的混合目錄沒有測試。
 - `MaterializedReader` 與 `Session.current` 改名後只設了舊 run id 會 FAIL，不再當成「不在 run 底下」；舊版 0.18 的父程序配新版的子程序也會在子程序裡失敗（照 spec）。
 - 任務審查留下、最終審查判為可以等的小項目：`test_compat_v0180.py` 的註解；`coderun.py` 的 `_MINOR` 別名；`evidence.py` 重用變數名 `name`；`_is_runtime_name` 只認 `VCP_` 前綴（W6 後自然變成 `MLVERIFY_`）；`fuse` 比對的 AST 守門只抓 `==` / `!=`；`twin_name` 反方向與 `got=none` 沒有 consume 層級的測試。
+
+## W5 候選版、發行檔與 PyPI workflow
+
+計畫：`docs/superpowers/plans/2026-11-21-mlverify-1-0-w5-pypi-release.md`。分支 `build/pypi-release`，疊在 `feat/legacy-name-reading`（79b1693）上：W5 改的 `ci.yml` 與 `pyproject.toml` 是 W1 改寫過的，push 也照 W1 到 W5 的順序。
+
+### 各版本的全套測試結果
+
+最終審查的修正之後（2026-11-21，commit `ffa872d`；數字取自 pytest 的摘要列）：
+
+| 版本 | passed | skipped | failed | 時間 |
+|---|---|---|---|---|
+| 3.12（`.venv`） | 4176 | 98 | 0 | 20 分 40 秒 |
+| 3.11（`--isolated`） | 4176 | 98 | 0 | 20 分 27 秒 |
+| 3.13（`--isolated`） | 4176 | 98 | 0 | 20 分 19 秒 |
+| 3.14（`--isolated`） | 4176 | 98 | 0 | 20 分 40 秒 |
+
+四組是兩兩同時跑的，時間比單獨跑長。
+
+修正前（`d0b765e`）3.12 與 3.11 各是 4148 passed、98 skipped、0 failed。W4 結束時是 4091 passed。都在 Windows 上跑；Linux 與 CI 的 `package` job 要等 12/7 之後。
+
+### 執行期的裁決
+
+- 實作交給 Codex CLI，它只改檔：它的沙箱裡 venv 的 Python 在啟動時就失敗（給了 `disk-full-read-access` 也一樣），沒有 `uv`、沒有網路，也不能寫 git index 與 `.agents/`。所以每個 task 由一個 Claude 代理補鏡射、跑測試與 ruff、實際建置，再 commit；之後才是任務審查。沒有在寫程式之前先跑「紅燈」那一步，由審查者判斷每個新測試在修改前會不會失敗。
+- `rcN` 的 `N` 從 1 起、不帶前導零。PEP 440 會把 `rc01`、`RC1`、`-rc1`、`.rc1` 正規化成別的字串，安裝的 metadata 就會跟 `__version__` 對不上，所以這些都拒絕；測試用 `packaging` 對照「收下的字串已經是 PEP 440 的正規形式」與排序。`_BUILD` 結尾的 `$` 沒改（收緊會拒絕舊紀錄可能有的值），新的 `RELEASE_VERSION` 用 `\Z`。CHANGELOG 寫明：優先順序照 SemVer，寫法照 PEP 440。
+- PyPI 上的 README 在建置時由 hatch-fancy-pypi-readme 換成絕對網址：Markdown 圖片與 `<img src>` 換成 `raw.githubusercontent.com/.../main/`，其他相對連結換成 `github.com/.../blob/main/`，都指向 `main` 而不是 tag（外掛不能插入版本號）。`href`、`srcset`、單引號的 `src` 與參考式連結不換，但 `check_dist.py` 會拒絕它們，建置會失敗而不是上傳壞掉的頁面。檢查規則與替換規則是分開寫的；最初兩者用同一組正規式，最終審查指出那樣什麼也檢查不出來。
+- sdist 只放 `src`、`README.md`、`LICENSE`、`CHANGELOG.md`（hatchling 另外會放 `PKG-INFO`、`pyproject.toml`、`.gitignore`），實際 520 KB。`docs/` 有 139 MB，超過 PyPI 單檔 100 MB 的上限。sdist 裡沒有測試。
+- 安裝試跑用 `uv pip install`，不是 pip。
+- 發行流程：推 `v*` tag → `build`（發行名必須是 `mlverify`、tag 必須是 `v<__version__>`、試跑 3.11 與 3.14、twine）→ `pypi` environment 等人核准 → 上傳。OIDC token 只給上傳的 job；publish.yml 的每個 action 都釘在 commit（checkout v4.4.0、setup-uv v6.8.0、upload-artifact v4.6.2、download-artifact v4.3.0、pypi-publish v1.14.3，2026-11-21 用 GitHub API 對過）；release 的建置不讀 uv 快取（CI 在 main 上的 job 能寫那份快取）。沒有檢查 tag 的 commit 在不在 main 上，靠 environment 只允許 `v*` tag 加上核准者把關。
+- `plugin.json` 可以寫 `1.0.0rc1`：2026-11-21 `claude plugin validate` 對 `1.0.0rc1` 與 `1.0.0-rc.1` 都通過。
+- 安裝說明（`pip install mlverify`、`uv tool install mlverify`）放在 W7 改寫 README 時一起寫。
+
+### W6 與 W9 要接手的事
+
+- W6：CHANGELOG 表頭裡 W5 新寫的句子（`vcp.core.build.release_key`、`vcp version`、`parse_build_string`）不是歷史條目，W6 的不碰清單要把表頭和條目分開。
+- W6 或 W9：`pyproject.toml` 兩條 README 替換規則的網址與 `[project.urls]` 都含 repo 名 `Vision-contest-pipeline`，`vcp` → `mlverify` 的替換碰不到。repo 若改名，這幾處要手改。
+- W5 合併之後、W6 之前推的任何 `v*` tag，`Publish` 都會在發行名檢查失敗，什麼都不上傳；這是設計如此。W6 之後檢查會放行，tag 推上去、核准之後就會真的上傳。
+- W9 前，使用者自己做的一次性設定（對外動作）：PyPI 的 pending publisher（project `mlverify`、owner、屆時的 repo 名、workflow `publish.yml`、environment `pypi`）；GitHub 的 `pypi` environment，設必要的核准者、只允許 `v*` tag。要在 W6 之後第一個 `v*` tag 之前建好：job 第一次用到不存在的 environment 時，GitHub 會自動建一個沒有保護的。
+- W9：建置相依沒有釘版本（`hatchling>=1.27`、`hatch-fancy-pypi-readme>=25.1`），rc1 與 1.0.0 可能由不同的 hatchling 建出來；可以考慮 `uv build --build-constraint`。
+- W9：rc1 上傳後看一次 PyPI 頁面上的 SVG 有沒有顯示（raw.githubusercontent.com 的圖片經過 PyPI 的圖片代理）。
+- push 之後：branch protection 的必要檢查要不要加 `Package (ubuntu-latest)`、`Package (windows-latest)`，跟改名後的 job 名稱一起問使用者。
+
+### 開放待辦
+
+- sdist 的 `PKG-INFO` 沒有檢查（同一個外掛產生、twine 會渲染它）。
+- 沒有壞掉的 zip / tar、安裝失敗、`--help` 失敗的測試；`main()` 有一個測試（兩個 wheel 時 FAIL、靜態檢查失敗時不試跑）。
+- `_BUILD` 仍接受結尾的換行；收緊屬於 W2「要決定」那一類。
+- 沒有 `1.0.0rc1` 對 `1.0.0rc2`、`1.0.1` 的子程序版本測試（比對只看開頭的 `X.Y`，多測無益）。
+- `packaging` 只經由 pytest 的相依進來（`uv.lock` 鎖在 26.3）。
+- 沒有引號的 `src=` 不檢查（README 沒有）。
+- `ci.yml` 的 action 仍是 tag 釘法，只有 publish.yml 釘在 commit。

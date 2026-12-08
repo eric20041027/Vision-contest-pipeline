@@ -2,7 +2,6 @@
 label. Run from a checkout it carries the commit (and a dirty marker); installed without git it
 is the bare version, which then names a tagged release or nothing."""
 
-import re
 import subprocess
 from pathlib import Path
 
@@ -11,15 +10,16 @@ import pytest
 import vcp
 from vcp.core import build as buildmod
 from vcp.core.build import (
+    RELEASE_VERSION,
     BuildInfo,
     build_info,
     build_string,
     git_head,
     parse_build_string,
     probe_build,
+    release_key,
 )
 
-SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 SHA = "0123456789abcdef" * 2 + "01234567"
 
 
@@ -40,8 +40,14 @@ def repo(tmp_path):
     return tmp_path, pkg
 
 
-def test_version_is_semver():
-    assert SEMVER.match(vcp.__version__), vcp.__version__
+def test_version_is_semver() -> None:
+    assert RELEASE_VERSION.match(vcp.__version__), vcp.__version__
+
+
+def test_only_build_strings_accept_a_trailing_newline() -> None:
+    assert RELEASE_VERSION.match("1.0.0rc1\n") is None
+    assert RELEASE_VERSION.match("1.0.0rc1")
+    assert parse_build_string("1.0.0rc1\n") == BuildInfo("1.0.0rc1", None, None)
 
 
 def test_probe_from_a_clean_tracked_checkout(repo):
@@ -120,13 +126,74 @@ def test_build_info_is_probed_once_and_describes_this_checkout():
         ("0.2.0", BuildInfo("0.2.0", None, None)),
         (f"0.2.0+g{SHA}", BuildInfo("0.2.0", SHA, False)),
         (f"0.2.0+g{SHA}.dirty", BuildInfo("0.2.0", SHA, True)),
+        ("1.0.0rc1", BuildInfo("1.0.0rc1", None, None)),
+        (f"1.0.0rc2+g{'a' * 40}", BuildInfo("1.0.0rc2", "a" * 40, False)),
+        (f"1.0.0rc12+g{'b' * 40}.dirty", BuildInfo("1.0.0rc12", "b" * 40, True)),
     ],
 )
-def test_build_string_round_trips(text, expected):
+def test_build_string_round_trips(text: str, expected: BuildInfo) -> None:
     assert parse_build_string(text) == expected and build_string(expected) == text
 
 
-@pytest.mark.parametrize("bad", ["", "0.2", "0.2.0+banana", f"0.2.0+g{SHA[:7]}", f"0.2.0-g{SHA}"])
-def test_parse_rejects_anything_that_is_not_a_build_string(bad):
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "",
+        "0.2",
+        "0.2.0+banana",
+        f"0.2.0+g{SHA[:7]}",
+        f"0.2.0-g{SHA}",
+        "1.0.0a1",
+        "1.0.0b1",
+        "1.0.0.dev1",
+        "1.0.0.post1",
+        "1.0.0rc",
+        "1.0.0rc0",
+        "1.0.0rc01",
+        "1.0.0-rc1",
+        "1.0.0.rc1",
+        "1.0.0RC1",
+        "1.0.0rc1.dirty",
+        f"1.0.0+g{'a' * 40}rc1",
+    ],
+)
+def test_parse_rejects_anything_that_is_not_a_build_string(bad: str) -> None:
     with pytest.raises(ValueError, match="build string"):
         parse_build_string(bad)
+
+
+def test_release_key_orders_candidates_before_their_release() -> None:
+    versions = ["1.0.0", "1.0.0rc2", "0.18.0", "1.0.0rc1", "1.0.0rc10", "1.0.1rc1", "0.9.9"]
+    assert sorted(versions, key=release_key) == [
+        "0.9.9",
+        "0.18.0",
+        "1.0.0rc1",
+        "1.0.0rc2",
+        "1.0.0rc10",
+        "1.0.0",
+        "1.0.1rc1",
+    ]
+
+
+@pytest.mark.parametrize("bad", ["1.0.0rc0", "1.0.0a1", f"1.0.0+g{'a' * 40}", "", "1.0"])
+def test_release_key_takes_a_version_not_a_build_string(bad: str) -> None:
+    with pytest.raises(ValueError):
+        release_key(bad)
+
+
+@pytest.mark.parametrize(
+    "version", ["0.18.0", "1.0.0rc1", "1.0.0rc2", "1.0.0rc10", "1.0.0", "2.3.4rc7"]
+)
+def test_every_accepted_version_is_already_pep_440_canonical(version: str) -> None:
+    """hatchling writes the normalized form into the installed metadata; a version PEP 440 would
+    rewrite could never equal ``__version__`` there."""
+    from packaging.version import Version
+
+    assert str(Version(version)) == version
+
+
+def test_release_key_agrees_with_pep_440_ordering() -> None:
+    from packaging.version import Version
+
+    versions = ["1.0.0", "1.0.0rc2", "0.18.0", "1.0.0rc1", "1.0.0rc10", "1.0.1rc1"]
+    assert sorted(versions, key=release_key) == sorted(versions, key=Version)

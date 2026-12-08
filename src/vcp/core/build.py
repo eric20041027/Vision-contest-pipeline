@@ -24,8 +24,10 @@ from pathlib import Path
 import vcp
 from vcp.core.proc import git_environment
 
+RELEASE_PATTERN = r"\d+\.\d+\.\d+(?:rc[1-9]\d*)?"
+RELEASE_VERSION: re.Pattern[str] = re.compile(rf"^{RELEASE_PATTERN}\Z")
 _BUILD = re.compile(
-    r"^(?P<version>\d+\.\d+\.\d+)(?:\+g(?P<commit>[0-9a-f]{40})(?P<dirty>\.dirty)?)?$"
+    rf"^(?P<version>{RELEASE_PATTERN})(?:\+g(?P<commit>[0-9a-f]{{40}})(?P<dirty>\.dirty)?)?$"
 )
 
 
@@ -92,3 +94,14 @@ def parse_build_string(text: str) -> BuildInfo:
     commit = m.group("commit")
     dirty = (m.group("dirty") is not None) if commit is not None else None
     return BuildInfo(m.group("version"), commit, dirty)
+
+
+def release_key(version: str) -> tuple[int, int, int, int, int]:
+    """Sort candidates numerically before the corresponding final release."""
+    if RELEASE_VERSION.fullmatch(version) is None:
+        raise ValueError(f"not a vcp release version: {version!r}")
+    release, _, candidate = version.partition("rc")
+    major, minor, patch = map(int, release.split("."))
+    if candidate:
+        return major, minor, patch, 0, int(candidate)
+    return major, minor, patch, 1, 0

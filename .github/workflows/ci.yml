@@ -65,3 +65,24 @@ jobs:
       # The README's headline example must keep working; it uses a temporary root.
       - name: Quickstart example
         run: uv run python examples/quickstart.py
+
+  package:
+    name: Package (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.6"
+          enable-cache: true
+      - run: uv build
+      - run: uv run --no-project --python 3.12 scripts/check_dist.py dist --smoke 3.11 --smoke 3.12 --smoke 3.13 --smoke 3.14
+      - run: uvx twine@7.0.0 check --strict dist/*

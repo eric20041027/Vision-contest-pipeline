@@ -4,18 +4,21 @@ import tomllib
 from pathlib import Path
 
 import vcp
+from vcp.core.build import RELEASE_PATTERN, RELEASE_VERSION
 
 ROOT = Path(__file__).resolve().parents[2]
-SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
+CHANGELOG_HEAD = re.compile(rf"^## \[({RELEASE_PATTERN})\]", re.M)
 EXPECTED_CANDIDATE_VERSION = "0.18.0"
 
 
-def test_version_is_semver_and_single_sourced():
+def test_version_is_semver_and_single_sourced() -> None:
     """``__version__`` is the one declaration: pyproject reads it (hatchling dynamic version) and
     the installed distribution reports the same string."""
-    assert SEMVER.match(vcp.__version__), vcp.__version__
+    assert RELEASE_VERSION.match(vcp.__version__), vcp.__version__
     doc = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    assert "version" not in doc["project"] and doc["project"]["dynamic"] == ["version"]
+    assert "version" not in doc["project"]
+    assert "readme" not in doc["project"]
+    assert set(doc["project"]["dynamic"]) == {"version", "readme"}
     assert doc["tool"]["hatch"]["version"]["path"] == "src/vcp/__init__.py"
     assert importlib.metadata.version("vcp") == vcp.__version__
 
@@ -40,11 +43,16 @@ def test_postgres_extra_is_explicitly_available_in_dev():
     assert set(postgres) <= set(doc["dependency-groups"]["dev"])
 
 
-def test_changelog_leads_with_the_current_version():
+def test_changelog_leads_with_the_current_version() -> None:
     """A bump is three edits that must agree: ``__version__``, the newest CHANGELOG entry, and the
     tag cut from that commit. The first two are checked here; the tag is the release step."""
     text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    heads = re.findall(r"^## \[(\d+\.\d+\.\d+)\]", text, flags=re.M)
-    assert heads, "CHANGELOG.md has no `## [x.y.z]` entry"
+    heads = CHANGELOG_HEAD.findall(text)
+    assert heads, "CHANGELOG.md has no `## [X.Y.Z]` or `## [X.Y.ZrcN]` entry"
     assert heads[0] == vcp.__version__, f"newest CHANGELOG entry {heads[0]} != {vcp.__version__}"
     assert heads[0] == EXPECTED_CANDIDATE_VERSION
+
+
+def test_changelog_head_matches_release_candidates_and_releases() -> None:
+    text = "## [1.0.0rc1] - 2026-12-20\n## [0.18.0] - 2026-11-09\n"
+    assert CHANGELOG_HEAD.findall(text) == ["1.0.0rc1", "0.18.0"]

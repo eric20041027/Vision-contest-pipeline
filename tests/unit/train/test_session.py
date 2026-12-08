@@ -6,22 +6,22 @@ from pathlib import Path
 import pytest
 
 from helpers import det_samples, make_card, make_label_set, seed_tiny, write_images
-from vcp.core.errors import ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.core.legacy import ENV_RENAMED
-from vcp.core.paths import DatasetPaths
-from vcp.data.access.receipt import read_receipt
-from vcp.data.dataset import Dataset
-from vcp.data.evidence import RunScope, attach_evidence
-from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
-from vcp.measure.runs import run_dir, save_run
-from vcp.measure.schema import RunCard, RunSource
-from vcp.train import Session
-from vcp.train import checkpoints as ckptmod
-from vcp.train import session as sessionmod
-from vcp.train.records import load_record, read_events, save_record
-from vcp.train.schema import Attempt, TrainRecord
-from vcp.train.session import SessionBinding
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.legacy import ENV_RENAMED
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.access.receipt import read_receipt
+from mlverify.data.dataset import Dataset
+from mlverify.data.evidence import RunScope, attach_evidence
+from mlverify.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
+from mlverify.measure.runs import run_dir, save_run
+from mlverify.measure.schema import RunCard, RunSource
+from mlverify.train import Session
+from mlverify.train import checkpoints as ckptmod
+from mlverify.train import session as sessionmod
+from mlverify.train.records import load_record, read_events, save_record
+from mlverify.train.schema import Attempt, TrainRecord
+from mlverify.train.session import SessionBinding
 
 STAMP = "2026-09-05T00:00:00.000Z"
 
@@ -42,10 +42,10 @@ def _running(roots):
 
 
 def test_current_requires_the_wrapper_env(roots, monkeypatch):
-    monkeypatch.delenv("VCP_RUN_ID", raising=False)
-    with pytest.raises(ValidationFailed, match="VCP_RUN_ID"):
+    monkeypatch.delenv("MLVERIFY_RUN_ID", raising=False)
+    with pytest.raises(ValidationFailed, match="MLVERIFY_RUN_ID"):
         Session.current()
-    monkeypatch.setenv("VCP_RUN_ID", "ghost")
+    monkeypatch.setenv("MLVERIFY_RUN_ID", "ghost")
     with pytest.raises(ValidationFailed, match="no training record"):
         Session.current(roots.data)
 
@@ -53,33 +53,33 @@ def test_current_requires_the_wrapper_env(roots, monkeypatch):
 def test_current_survives_a_trace_module_that_cannot_be_imported(roots, monkeypatch, capsys):
     """Spec 2026-10-31 §5.2: the whole trace is inside the guard, its import included -- a trace
     that cannot even load is one stderr line, never a ``Session.current()`` that raises."""
-    import vcp.code
+    import mlverify.code
 
     _running(roots)
-    monkeypatch.setenv("VCP_RUN_ID", "r1")
-    monkeypatch.delattr(vcp.code, "trace", raising=False)
-    monkeypatch.setitem(sys.modules, "vcp.code.trace", None)  # the import raises
+    monkeypatch.setenv("MLVERIFY_RUN_ID", "r1")
+    monkeypatch.delattr(mlverify.code, "trace", raising=False)
+    monkeypatch.setitem(sys.modules, "mlverify.code.trace", None)  # the import raises
     s = Session.current(roots.data)
     assert (s.run_id, s.data_root) == ("r1", roots.data)
     err = capsys.readouterr().err
-    assert err.startswith("[vcp] code trace skipped: ModuleNotFoundError: ")
+    assert err.startswith("[mlverify] code trace skipped: ModuleNotFoundError: ")
     assert err.count("\n") == 1
 
 
 def test_attempt_is_the_exported_one_or_else_the_records(roots, monkeypatch):
     """VCP-043: a public, read-only attempt number (the contest had to call ``_attempt()``)."""
     _running(roots)  # the record's current attempt is 2
-    monkeypatch.setenv("VCP_RUN_ID", "r1")
-    monkeypatch.delenv("VCP_ATTEMPT", raising=False)
+    monkeypatch.setenv("MLVERIFY_RUN_ID", "r1")
+    monkeypatch.delenv("MLVERIFY_ATTEMPT", raising=False)
     s = Session("r1", roots.data)
     assert s.attempt == 2
-    monkeypatch.setenv("VCP_ATTEMPT", "3")  # what `vcp train run` exported wins ...
+    monkeypatch.setenv("MLVERIFY_ATTEMPT", "3")  # what `mlverify train run` exported wins ...
     assert s.attempt == 3
-    monkeypatch.setenv("VCP_RUN_ID", "other")  # ... for the run it was exported for only
+    monkeypatch.setenv("MLVERIFY_RUN_ID", "other")  # ... for the run it was exported for only
     assert s.attempt == 2
-    monkeypatch.setenv("VCP_RUN_ID", "r1")
+    monkeypatch.setenv("MLVERIFY_RUN_ID", "r1")
     for junk in ("", "0", "two", "-1", " 3", chr(0x663)):  # the last is an Arabic-Indic 3
-        monkeypatch.setenv("VCP_ATTEMPT", junk)
+        monkeypatch.setenv("MLVERIFY_ATTEMPT", junk)
         assert s.attempt == 2, junk
     with pytest.raises(AttributeError):
         s.attempt = 5
@@ -87,8 +87,8 @@ def test_attempt_is_the_exported_one_or_else_the_records(roots, monkeypatch):
 
 def test_register_and_note_in_process(roots, monkeypatch, tmp_path):
     _running(roots)
-    monkeypatch.setenv("VCP_RUN_ID", "r1")
-    monkeypatch.setenv("VCP_DATA_ROOT", str(roots.data))
+    monkeypatch.setenv("MLVERIFY_RUN_ID", "r1")
+    monkeypatch.setenv("MLVERIFY_DATA_ROOT", str(roots.data))
     ckpt = tmp_path / "epoch3.pt"
     ckpt.write_bytes(b"e3")
     s = Session.current()
@@ -161,10 +161,10 @@ def test_session_from_a_child_process(roots, tmp_path):
     ckpt = tmp_path / "child.pt"
     ckpt.write_bytes(b"child")
     code = (
-        "from vcp.train import Session; import sys; "
+        "from mlverify.train import Session; import sys; "
         "s = Session.current(); s.register_checkpoint(sys.argv[1], final=True); s.note('epoch', 1)"
     )
-    env = {**os.environ, "VCP_RUN_ID": "r1", "VCP_DATA_ROOT": str(roots.data)}
+    env = {**os.environ, "MLVERIFY_RUN_ID": "r1", "MLVERIFY_DATA_ROOT": str(roots.data)}
     proc = subprocess.run(
         [sys.executable, "-c", code, str(ckpt)], capture_output=True, text=True, env=env
     )
@@ -188,7 +188,7 @@ def _dataset(roots):
 def test_session_access_binds_receipts_to_the_current_attempt(roots, monkeypatch):
     plan = _dataset(roots)
     _running(roots)  # attempt 2 is running
-    monkeypatch.setenv("VCP_RUN_ID", "r1")
+    monkeypatch.setenv("MLVERIFY_RUN_ID", "r1")
     session = Session.current(roots.data)
     binding = SessionBinding(session)
     assert (binding.run_id, binding.attempt, binding.next_seq()) == ("r1", 2, 1)
@@ -228,8 +228,8 @@ def test_attach_evidence_and_labels_in_process(roots, monkeypatch, tmp_path):
             created_at=STAMP,
         ),
     )
-    monkeypatch.setenv("VCP_RUN_ID", "r1")
-    monkeypatch.delenv("VCP_ATTEMPT", raising=False)
+    monkeypatch.setenv("MLVERIFY_RUN_ID", "r1")
+    monkeypatch.delenv("MLVERIFY_ATTEMPT", raising=False)
     s = Session("r1", roots.data)
     teacher = tmp_path / "teacher.jsonl"
     teacher.write_text("t", encoding="utf-8")
@@ -273,7 +273,7 @@ def test_attach_labels_checks_the_name_against_run_yaml_too(roots, monkeypatch, 
     save_run(roots.data, _card(ds, [ingested]))
     train_yaml = run_dir(roots.data, "r1") / "train.yaml"
     before = train_yaml.read_bytes()
-    monkeypatch.setenv("VCP_RUN_ID", "r1")
+    monkeypatch.setenv("MLVERIFY_RUN_ID", "r1")
     with pytest.raises(ValidationFailed, match="evidence_conflict") as ei:
         Session("r1", roots.data).attach_labels("pseudo-v1")
     assert ei.value.fields == {"evidence_name": "pseudo-v1"}
@@ -286,8 +286,8 @@ def test_a_conflicting_attach_evidence_copies_nothing(roots, monkeypatch, tmp_pa
     ds, _ = seed_tiny(roots)
     _running(roots)
     save_run(roots.data, _card(ds))
-    monkeypatch.setenv("VCP_RUN_ID", "r1")
-    monkeypatch.delenv("VCP_ATTEMPT", raising=False)
+    monkeypatch.setenv("MLVERIFY_RUN_ID", "r1")
+    monkeypatch.delenv("MLVERIFY_ATTEMPT", raising=False)
     s = Session("r1", roots.data)
     first = tmp_path / "teacher.jsonl"
     first.write_text("v1", encoding="utf-8")
@@ -308,13 +308,13 @@ def test_a_conflicting_attach_evidence_copies_nothing(roots, monkeypatch, tmp_pa
     [("code.cwd", None), ("code_trace.a2.1", None), ("authorization", None), ("x", "code")],
 )
 def test_session_attach_evidence_refuses_a_reserved_name(roots, monkeypatch, tmp_path, name, role):
-    """The code layer's refs are written by vcp itself; a loop cannot claim their names or
+    """The code layer's refs are written by mlverify itself; a loop cannot claim their names or
     roles, and nothing is copied or recorded when it tries."""
     ds, _ = seed_tiny(roots)
     _running(roots)
     save_run(roots.data, _card(ds))
-    monkeypatch.setenv("VCP_RUN_ID", "r1")
-    monkeypatch.delenv("VCP_ATTEMPT", raising=False)
+    monkeypatch.setenv("MLVERIFY_RUN_ID", "r1")
+    monkeypatch.delenv("MLVERIFY_ATTEMPT", raising=False)
     train_yaml = run_dir(roots.data, "r1") / "train.yaml"
     before = train_yaml.read_bytes()
     f = tmp_path / "teacher.jsonl"

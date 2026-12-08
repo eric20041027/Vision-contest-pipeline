@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from vcp.provenance.policy import classify_rows, register_impact_policy
-from vcp.provenance.schema import (
+from mlverify.provenance.policy import classify_rows, register_impact_policy
+from mlverify.provenance.schema import (
     ChangeDomain,
     ChangeType,
     SemanticEffect,

@@ -2,13 +2,13 @@ import json
 
 import pytest
 
-from vcp.artifact import store
-from vcp.artifact.ledger import read_supersession, supersession_log, supersession_of
-from vcp.artifact.lineage import head, lineage, list_manifests
-from vcp.artifact.schema import ArtifactSpec
-from vcp.artifact.writer import ArtifactWriter
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.core.hashing import sha256_file
+from mlverify.artifact import store
+from mlverify.artifact.ledger import read_supersession, supersession_log, supersession_of
+from mlverify.artifact.lineage import head, lineage, list_manifests
+from mlverify.artifact.schema import ArtifactSpec
+from mlverify.artifact.writer import ArtifactWriter
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.core.hashing import sha256_file
 
 
 def _commit(roots, artifact_id, **over):

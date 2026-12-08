@@ -9,9 +9,9 @@ import pytest
 
 from helpers import make_card
 from legacy_names import other_name
-from vcp.core import paths
-from vcp.core.errors import ValidationFailed
-from vcp.core.legacy import DATA_ROOT_RENAMED, ENV_RENAMED
+from mlverify.core import paths
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.legacy import DATA_ROOT_RENAMED, ENV_RENAMED
 
 # New names are spelled out (the rename leaves them as they are); each old one comes from the table.
 NEW_DATA_ROOT_ENV = "MLVERIFY_DATA_ROOT"
@@ -101,7 +101,7 @@ def test_configs_root_errors_when_not_found(monkeypatch, tmp_path):
     lonely = tmp_path / "lonely"
     lonely.mkdir()
     monkeypatch.chdir(lonely)
-    with pytest.raises(ValidationFailed, match="VCP_CONFIGS_ROOT"):
+    with pytest.raises(ValidationFailed, match="MLVERIFY_CONFIGS_ROOT"):
         paths.resolve_configs_root()
 
 
@@ -291,7 +291,7 @@ def _env_read_sites(tree: ast.AST) -> list[tuple[int, str | None]]:
 
 
 def _is_runtime_name(name: str | None) -> bool:
-    return name is not None and (name.startswith("VCP_") or re.fullmatch(r"ENV_[A-Z_]+", name))
+    return name is not None and (name.startswith("MLVERIFY_") or re.fullmatch(r"ENV_[A-Z_]+", name))
 
 
 def test_every_runtime_reader_goes_through_read_env():

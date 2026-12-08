@@ -10,16 +10,16 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from vcp.core.atomic import write_once_text
-from vcp.core.errors import ValidationFailed
-from vcp.core.paths import artifact_dir, provenance_index_path
-from vcp.core.time import stamp
-from vcp.data.dataset import Dataset
-from vcp.measure.runs import load_run
-from vcp.provenance.diff import DatasetDiffSpec, create_dataset_diff
-from vcp.provenance.graph import build_graph
-from vcp.provenance.index import ProvenanceIndex, dataset_heads
-from vcp.provenance.views import compute_statuses
+from mlverify.core.atomic import write_once_text
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.paths import artifact_dir, provenance_index_path
+from mlverify.core.time import stamp
+from mlverify.data.dataset import Dataset
+from mlverify.measure.runs import load_run
+from mlverify.provenance.diff import DatasetDiffSpec, create_dataset_diff
+from mlverify.provenance.graph import build_graph
+from mlverify.provenance.index import ProvenanceIndex, dataset_heads
+from mlverify.provenance.views import compute_statuses
 
 if __package__:
     from .workloads import Scenario, Workload, finish_workload
@@ -102,7 +102,7 @@ def build_real_scenario(
                 configs_root=configs,
             )
         )
-    from vcp.provenance.diff import compare_dataset_versions
+    from mlverify.provenance.diff import compare_dataset_versions
 
     comparison = compare_dataset_versions(
         DatasetDiffSpec(
@@ -210,7 +210,7 @@ def validate(
         require_policy_environment(
             runtime, *((policy,) if comparison is None else (policy, comparison))
         )
-    with tempfile.TemporaryDirectory(prefix="vcp-real-provenance-") as directory:
+    with tempfile.TemporaryDirectory(prefix="mlverify-real-provenance-") as directory:
         root = Path(directory)
         data = root / "data"
         configs = root / "configs"

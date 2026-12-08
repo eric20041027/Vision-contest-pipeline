@@ -3,10 +3,10 @@ from contextlib import contextmanager
 
 import pytest
 
-from vcp.core.errors import IntegrityError
-from vcp.core.legacy import PG_SCHEMA_RENAMED
-from vcp.provenance import postgres_schema
-from vcp.provenance.postgres_schema import (
+from mlverify.core.errors import IntegrityError
+from mlverify.core.legacy import PG_SCHEMA_RENAMED
+from mlverify.provenance import postgres_schema
+from mlverify.provenance.postgres_schema import (
     POSTGRES_DDL,
     POSTGRES_SCHEMA_VERSION,
     SCHEMA_NAME,
@@ -72,7 +72,7 @@ class _Connection:
 def test_schema_declares_every_normalized_table_and_no_trigger():
     sql = "\n".join(POSTGRES_DDL)
     for table in EXPECTED_TABLES:
-        assert f"CREATE TABLE IF NOT EXISTS vcp_provenance.{table}" in sql
+        assert f"CREATE TABLE IF NOT EXISTS mlverify_provenance.{table}" in sql
     assert "JSONB" in sql
     assert "change_ids_json" not in sql
     assert "CREATE TRIGGER" not in sql
@@ -175,16 +175,18 @@ def test_schema_declares_every_hash_and_numeric_constraint():
 def test_schema_declares_generation_and_normalized_join_foreign_keys():
     sql = "\n".join(POSTGRES_DDL)
     assert "singleton IS TRUE" in sql
-    assert "REFERENCES vcp_provenance.generations(generation_id) ON DELETE CASCADE" in sql
-    assert "REFERENCES vcp_provenance.dataset_edges(generation_id, source_id, target_id)" in sql
-    assert "REFERENCES vcp_provenance.sample_changes(generation_id, change_id)" in sql
+    assert "REFERENCES mlverify_provenance.generations(generation_id) ON DELETE CASCADE" in sql
+    assert (
+        "REFERENCES mlverify_provenance.dataset_edges(generation_id, source_id, target_id)" in sql
+    )
+    assert "REFERENCES mlverify_provenance.sample_changes(generation_id, change_id)" in sql
 
 
 def test_every_foreign_key_has_a_leading_supporting_index():
     """Inventory all inline/composite FKs, including PK and UNIQUE backing indexes."""
     tables = {}
     for statement in POSTGRES_DDL:
-        table = re.match(r"CREATE TABLE IF NOT EXISTS vcp_provenance\.(\w+) \(", statement)
+        table = re.match(r"CREATE TABLE IF NOT EXISTS mlverify_provenance\.(\w+) \(", statement)
         if table:
             tables[table[1]] = statement
     missing = []
@@ -205,7 +207,7 @@ def test_every_foreign_key_has_a_leading_supporting_index():
             for column in re.findall(r"^\s*(\w+) \w+ (?:PRIMARY KEY|UNIQUE)", ddl, re.MULTILINE)
         ]
         for statement in POSTGRES_DDL:
-            found = re.search(rf"ON vcp_provenance\.{table}\(([^)]+)\)", statement)
+            found = re.search(rf"ON mlverify_provenance\.{table}\(([^)]+)\)", statement)
             if found:
                 indexes.append(split(found[1]))
         foreign_key_count += len(foreign_keys)
@@ -233,10 +235,10 @@ def test_install_creates_and_marks_a_new_schema_in_one_transaction():
     assert statements == [LOCK, *OLD_PROBE, EXISTS, *POSTGRES_DDL]
     assert statements[-1].startswith("COMMENT ON SCHEMA")
     assert POSTGRES_SCHEMA_VERSION == 1
-    assert SCHEMA_NAME == "vcp_provenance"
+    assert SCHEMA_NAME == "mlverify_provenance"
 
 
-@pytest.mark.parametrize("version", [None, ("vcp_provenance_schema_version=2",)])
+@pytest.mark.parametrize("version", [None, ("mlverify_provenance_schema_version=2",)])
 def test_install_rejects_existing_schema_without_matching_marker(version):
     connection = _Connection(exists=True, version=version)
 
@@ -253,7 +255,7 @@ def test_install_rejects_existing_schema_without_matching_marker(version):
 
 
 def test_install_is_idempotent_for_existing_matching_schema():
-    connection = _Connection(exists=True, version=("vcp_provenance_schema_version=1",))
+    connection = _Connection(exists=True, version=("mlverify_provenance_schema_version=1",))
 
     install_schema(connection)
 
@@ -268,7 +270,7 @@ def test_validate_schema_rejects_absent_or_wrong_version(value):
 
 
 def test_validate_schema_accepts_installed_version_marker():
-    connection = _Connection(version=("vcp_provenance_schema_version=1",))
+    connection = _Connection(version=("mlverify_provenance_schema_version=1",))
 
     validate_schema(connection)
 

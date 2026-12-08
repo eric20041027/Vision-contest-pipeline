@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
+from mlverify.core.hashing import sha256_file
+from mlverify.provenance.policy_bands import StratifiedEdgesBand
+from mlverify.provenance.strategy import POLICY_VERSION, POLICY_VERSION_V2, load_policy_artifact
 from performance.provenance import evaluate_adaptive as evaluation
-from vcp.core.hashing import sha256_file
-from vcp.provenance.policy_bands import StratifiedEdgesBand
-from vcp.provenance.strategy import POLICY_VERSION, POLICY_VERSION_V2, load_policy_artifact
 
 BENCHMARKS = Path(__file__).resolve().parents[3] / "docs" / "benchmarks"
 V2_DOCUMENT = BENCHMARKS / "postgres-provenance-policy-v2.json"

@@ -5,12 +5,12 @@ import json
 from typer.testing import CliRunner
 
 from helpers import det_samples, make_card
-from vcp.cli import app
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import Dataset
-from vcp.data.source_audit import write_source_audit
-from vcp.provenance.diff import DatasetDiffSpec, create_dataset_diff
-from vcp.provenance.graph import dataset_version_id
+from mlverify.cli import app
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import Dataset
+from mlverify.data.source_audit import write_source_audit
+from mlverify.provenance.diff import DatasetDiffSpec, create_dataset_diff
+from mlverify.provenance.graph import dataset_version_id
 
 runner = CliRunner()
 

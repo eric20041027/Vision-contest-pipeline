@@ -5,10 +5,10 @@ import json
 from typer.testing import CliRunner
 
 from helpers import det_samples, make_card
-from vcp.cli import app
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import Dataset
-from vcp.data.source_audit import write_source_audit
+from mlverify.cli import app
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import Dataset
+from mlverify.data.source_audit import write_source_audit
 
 runner = CliRunner()
 

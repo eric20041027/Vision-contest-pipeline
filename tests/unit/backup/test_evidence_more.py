@@ -4,14 +4,14 @@ import pytest
 from typer.testing import CliRunner
 
 from backup_fixtures import make_fusion
+from mlverify.backup.evidence import Collector, build_manifest
+from mlverify.backup.ledger import BackupLedger
+from mlverify.backup.manifest import load_manifest
+from mlverify.cli import app
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.legacy import COMMAND_LOG_GLOBS
+from mlverify.core.paths import DatasetPaths, logs_dir
 from submit_fixtures import EVAL, TEST
-from vcp.backup.evidence import Collector, build_manifest
-from vcp.backup.ledger import BackupLedger
-from vcp.backup.manifest import load_manifest
-from vcp.cli import app
-from vcp.core.errors import ValidationFailed
-from vcp.core.legacy import COMMAND_LOG_GLOBS
-from vcp.core.paths import DatasetPaths, logs_dir
 
 
 def _paths(world, name):
@@ -63,7 +63,7 @@ def test_walk_submission(world):
 def test_walk_all_on_eval_and_test_datasets(world):
     make_fusion(world)
     (logs_dir(world.roots.data)).mkdir(parents=True, exist_ok=True)
-    (logs_dir(world.roots.data) / "vcp-2026-09-06.jsonl").write_text(
+    (logs_dir(world.roots.data) / "mlverify-2026-09-06.jsonl").write_text(
         '{"ts": "2026-09-06T00:00:00.000Z"}\n', encoding="utf-8"
     )
     col = Collector(world.roots.data, world.roots.configs)
@@ -79,7 +79,7 @@ def test_walk_all_on_eval_and_test_datasets(world):
         f"datasets/{EVAL}/prereg/p-good.yaml",
     ]
     assert roles["samples"] == [f"datasets/{EVAL}/samples.jsonl"]
-    assert roles["logs"] == ["logs/vcp-2026-09-06.jsonl"]
+    assert roles["logs"] == ["logs/mlverify-2026-09-06.jsonl"]
     assert all(e.for_ == ["all"] for e in col.files_of())
     col2 = Collector(world.roots.data, world.roots.configs)
     col2.walk_all(_paths(world, TEST))

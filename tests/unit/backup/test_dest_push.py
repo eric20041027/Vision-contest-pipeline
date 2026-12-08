@@ -4,20 +4,20 @@ import subprocess
 import pytest
 
 from backup_fixtures import SECRET, FakeRemote
+from mlverify.backup import dest as destmod
+from mlverify.backup.dest import LocalDest, RcloneDest, dest_kind, open_dest, rclone_conf_state
+from mlverify.backup.evidence import build_manifest
+from mlverify.backup.ledger import BackupLedger
+from mlverify.backup.manifest import load_manifest
+from mlverify.backup.pull import pull
+from mlverify.backup.push import PushResult, push
+from mlverify.backup.status import status
+from mlverify.backup.verify import verify
+from mlverify.core.errors import IntegrityError, MLverifyError, PlatformError, ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import DatasetPaths
+from mlverify.measure.ledger import READINGS_LEDGER
 from submit_fixtures import EVAL, TEST
-from vcp.backup import dest as destmod
-from vcp.backup.dest import LocalDest, RcloneDest, dest_kind, open_dest, rclone_conf_state
-from vcp.backup.evidence import build_manifest
-from vcp.backup.ledger import BackupLedger
-from vcp.backup.manifest import load_manifest
-from vcp.backup.pull import pull
-from vcp.backup.push import PushResult, push
-from vcp.backup.status import status
-from vcp.backup.verify import verify
-from vcp.core.errors import IntegrityError, PlatformError, ValidationFailed, VcpError
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import DatasetPaths
-from vcp.measure.ledger import READINGS_LEDGER
 
 
 def _kw(world):
@@ -84,7 +84,7 @@ def test_rclone_dest_commands_and_redaction(tmp_path):
 
 def test_dest_kind_is_importable_from_dest():
     """`dest_kind` lives with the destinations now, not with the training layer: push / pull /
-    verify import it from here, and `vcp.train.upload` merely re-exports it."""
+    verify import it from here, and `mlverify.train.upload` merely re-exports it."""
     assert dest_kind("gdrive:x") == "rclone"
     assert dest_kind("C:/x") == "local"
 
@@ -93,7 +93,7 @@ def test_open_dest_and_conf_state(monkeypatch, tmp_path):
     assert isinstance(open_dest(str(tmp_path)), LocalDest)
     assert isinstance(open_dest("gdrive:x", FakeRemote()), RcloneDest)
     monkeypatch.setattr(destmod.shutil, "which", lambda name, *a, **k: None)
-    with pytest.raises(VcpError, match="rclone_not_found") as ei:
+    with pytest.raises(MLverifyError, match="rclone_not_found") as ei:
         open_dest("gdrive:x")
     assert ei.value.fields == {"dest": "gdrive:x"}
     assert rclone_conf_state() == "unknown"

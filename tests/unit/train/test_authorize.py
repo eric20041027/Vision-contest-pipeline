@@ -11,19 +11,19 @@ from functools import partial
 import pytest
 
 from helpers import make_label_set, seed_train
-from vcp.artifact import store
-from vcp.artifact.authorization import AuthorizeSpec, authorize, consume, in_vocabulary
-from vcp.code.schema import EnvIdentity
-from vcp.code.snapshot import SnapshotOutcome, snapshot_json_path
-from vcp.core.errors import ValidationFailed
-from vcp.core.hashing import sha256_file, sha256_json
-from vcp.core.paths import DatasetPaths, artifact_dir
-from vcp.data.evidence import RunScope, attach_evidence
-from vcp.measure.runs import load_run, run_dir
-from vcp.train import coderun
-from vcp.train.authorize import run_claims, train_claims
-from vcp.train.records import bind_ref, load_record, save_record, train_yaml
-from vcp.train.run import RunSpec, train_run
+from mlverify.artifact import store
+from mlverify.artifact.authorization import AuthorizeSpec, authorize, consume, in_vocabulary
+from mlverify.code.schema import EnvIdentity
+from mlverify.code.snapshot import SnapshotOutcome, snapshot_json_path
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.hashing import sha256_file, sha256_json
+from mlverify.core.paths import DatasetPaths, artifact_dir
+from mlverify.data.evidence import RunScope, attach_evidence
+from mlverify.measure.runs import load_run, run_dir
+from mlverify.train import coderun
+from mlverify.train.authorize import run_claims, train_claims
+from mlverify.train.records import bind_ref, load_record, save_record, train_yaml
+from mlverify.train.run import RunSpec, train_run
 
 ALL = {
     "dataset",

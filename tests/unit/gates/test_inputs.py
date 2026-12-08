@@ -1,12 +1,12 @@
-"""`vcp.gates.inputs.load_inputs`: how a contest's records become one snapshot."""
+"""`mlverify.gates.inputs.load_inputs`: how a contest's records become one snapshot."""
 
 from __future__ import annotations
 
 import pytest
 
 from helpers import make_card
-from vcp.core.errors import ValidationFailed
-from vcp.gates.inputs import load_inputs
+from mlverify.core.errors import ValidationFailed
+from mlverify.gates.inputs import load_inputs
 
 from .builders import (
     LATER,
@@ -29,7 +29,7 @@ def test_a_missing_dataset_card_fails(roots):
 
 
 def test_a_fresh_dataset_has_nothing_yet(roots):
-    from vcp.core.config import dump_yaml_model
+    from mlverify.core.config import dump_yaml_model
 
     paths = paths_of(roots, "demo")
     dump_yaml_model(make_card("cls", name="demo"), paths.card_yaml)

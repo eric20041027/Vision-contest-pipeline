@@ -1,10 +1,10 @@
 import pytest
 from pydantic import ValidationError
 
-from vcp.core.errors import ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import DatasetPaths
-from vcp.fuse.recipes import (
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import DatasetPaths
+from mlverify.fuse.recipes import (
     RECIPE_EXISTS,
     fuse_dir,
     load_recipe,
@@ -13,7 +13,7 @@ from vcp.fuse.recipes import (
     same_recipe,
     save_recipe,
 )
-from vcp.fuse.schema import FuseRecord, Member, MemberRecord, Recipe, SubsetBuild
+from mlverify.fuse.schema import FuseRecord, Member, MemberRecord, Recipe, SubsetBuild
 
 STAMP = "2026-09-05T00:00:00.000Z"
 
@@ -116,7 +116,7 @@ def test_fuse_record_model():
         method_version="1",
         params={"iou": "0.6"},
         members=[MemberRecord(run="a", weight=1.0, trained_on=["train"])],
-        vcp_version="0.1.0",
+        mlverify_version="0.1.0",
     )
     assert rec.subsets == {}
     rec2 = rec.model_copy(

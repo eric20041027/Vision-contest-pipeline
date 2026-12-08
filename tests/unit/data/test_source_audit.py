@@ -9,15 +9,15 @@ import shutil
 import pytest
 
 from helpers import det_samples, make_card, write_images
-from vcp.artifact import store
-from vcp.artifact.schema import ArtifactManifest, ArtifactSpec
-from vcp.core.config import dump_yaml_model
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import DatasetPaths, artifact_dir
-from vcp.data.access.access import index_samples
-from vcp.data.dataset import Dataset
-from vcp.data.source_audit import (
+from mlverify.artifact import store
+from mlverify.artifact.schema import ArtifactManifest, ArtifactSpec
+from mlverify.core.config import dump_yaml_model
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import DatasetPaths, artifact_dir
+from mlverify.data.access.access import index_samples
+from mlverify.data.dataset import Dataset
+from mlverify.data.source_audit import (
     AUDIT_FILE,
     INDEX_FILE,
     KIND,
@@ -29,7 +29,7 @@ from vcp.data.source_audit import (
     peek_sample_id,
     write_source_audit,
 )
-from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
+from mlverify.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
 
 
 def _seed(roots, name="tiny", n=40):
@@ -129,7 +129,7 @@ def test_write_source_audit_refuses_a_file_that_disagrees_with_the_card(roots):
     assert (d / "failure.json").is_file() and not (d / "manifest.json").is_file()
     with pytest.raises(ValidationFailed, match="^partial:") as ei:  # taken, never committed
         write_source_audit(paths, ds.card, data_root=roots.data)
-    assert "vcp artifact clean" in str(ei.value)
+    assert "mlverify artifact clean" in str(ei.value)
 
 
 def test_a_malformed_file_whose_digest_matches_still_fails(roots):
@@ -174,7 +174,7 @@ def test_load_source_audit_fails_closed_on_tampering(roots):
     (d / INDEX_FILE).write_bytes(index_bytes.replace(b'"offset": 0,', b'"offset": 1,', 1))
     with pytest.raises(IntegrityError, match="^mismatch: source audit") as ei:
         load_source_audit(paths, ds.card, data_root=roots.data)
-    assert "re-run `vcp data validate`" in str(ei.value)
+    assert "re-run `mlverify data validate`" in str(ei.value)
     (d / INDEX_FILE).write_bytes(index_bytes)
     assert load_source_audit(paths, ds.card, data_root=roots.data) is not None
     audit_bytes = (d / AUDIT_FILE).read_bytes()
@@ -224,7 +224,7 @@ def test_load_source_audit_isolates_each_check(roots):
     assert not store.verify(roots.data, KIND, res.artifact_id).failed
     with pytest.raises(IntegrityError, match="^mismatch: source audit .* describes") as ei:
         load_source_audit(paths, ds.card, data_root=roots.data)
-    assert "re-run `vcp data validate`" in str(ei.value)
+    assert "re-run `mlverify data validate`" in str(ei.value)
     _forge(d, AUDIT_FILE, audit_bytes)
 
     # (b) index.jsonl lists one sample_id twice; audit.json is untouched
@@ -254,7 +254,7 @@ def test_models_validate_their_hashes():
             size_bytes=1,
             line_count=1,
             created_at="2026-09-13T00:00:00.000Z",
-            vcp_version="0.6.0",
+            mlverify_version="0.6.0",
         )
     with pytest.raises(ValueError, match="sha256 must be 64 hex"):
         IndexRow(sample_id="a", offset=0, length=1, sha256="nope")

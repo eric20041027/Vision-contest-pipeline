@@ -4,22 +4,22 @@ import pytest
 
 from backup_fixtures import SECRET, FakeRemote
 from helpers import make_label_set
+from mlverify.backup.evidence import build_manifest
+from mlverify.backup.ledger import BackupLedger
+from mlverify.backup.manifest import load_manifest
+from mlverify.backup.push import push
+from mlverify.backup.verify import Drift, sha256_prefix, verify
+from mlverify.core.errors import PlatformError, ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.evidence import RunScope, label_ref
+from mlverify.data.split import load_plan
+from mlverify.measure.ledger import READINGS_LEDGER
+from mlverify.measure.runs import load_run, run_dir, save_run
+from mlverify.train.records import load_record, save_record
+from mlverify.train.schema import UploadRecord
+from mlverify.train.upload import merge_uploads
 from submit_fixtures import EVAL, STAMP, TEST
-from vcp.backup.evidence import build_manifest
-from vcp.backup.ledger import BackupLedger
-from vcp.backup.manifest import load_manifest
-from vcp.backup.push import push
-from vcp.backup.verify import Drift, sha256_prefix, verify
-from vcp.core.errors import PlatformError, ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import DatasetPaths
-from vcp.data.evidence import RunScope, label_ref
-from vcp.data.split import load_plan
-from vcp.measure.ledger import READINGS_LEDGER
-from vcp.measure.runs import load_run, run_dir, save_run
-from vcp.train.records import load_record, save_record
-from vcp.train.schema import UploadRecord
-from vcp.train.upload import merge_uploads
 
 
 def _kw(world):
@@ -236,7 +236,7 @@ def test_verify_remote_copy_on_rclone(world):
 def test_verify_checks_every_same_named_checkpoint(world):
     """VCP-035: the consistency layer keys checkpoints by path as well -- a change to fold 0's
     bytes is drift even though fold 1, registered later, has the same file name."""
-    from vcp.train.checkpoints import register
+    from mlverify.train.checkpoints import register
 
     folds = []
     for k in range(2):

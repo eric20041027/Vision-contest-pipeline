@@ -4,6 +4,20 @@ from datetime import timedelta
 
 import pytest
 
+from mlverify.core.config import dump_yaml_model
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.paths import DatasetPaths
+from mlverify.core.time import parse_stamp, stamp, utc_now
+from mlverify.submit.actions import record
+from mlverify.submit.adopt import adopt
+from mlverify.submit.guards import quota_state
+from mlverify.submit.ledger import SubmissionLedger
+from mlverify.submit.location import shared_ledger
+from mlverify.submit.profile import init_profile, load_profile
+from mlverify.submit.report import report, status
+from mlverify.submit.schema import Gate, LedgerRow, PlatformProfile, Quota
+from mlverify.submit.stage import StageSpec, stage
+from mlverify.submit.sync import sync
 from submit_fixtures import (
     EVAL,
     OUTDATED_WARNING,
@@ -13,20 +27,6 @@ from submit_fixtures import (
     seed_judgements,
     seed_test_runs,
 )
-from vcp.core.config import dump_yaml_model
-from vcp.core.errors import ValidationFailed
-from vcp.core.paths import DatasetPaths
-from vcp.core.time import parse_stamp, stamp, utc_now
-from vcp.submit.actions import record
-from vcp.submit.adopt import adopt
-from vcp.submit.guards import quota_state
-from vcp.submit.ledger import SubmissionLedger
-from vcp.submit.location import shared_ledger
-from vcp.submit.profile import init_profile, load_profile
-from vcp.submit.report import report, status
-from vcp.submit.schema import Gate, LedgerRow, PlatformProfile, Quota
-from vcp.submit.stage import StageSpec, stage
-from vcp.submit.sync import sync
 
 
 def _profile(**over) -> PlatformProfile:
@@ -276,8 +276,8 @@ def test_sync_refuses_manual(pair):
 
 
 def test_match_prefers_ref_then_id_then_file_and_time(staged):
-    from vcp.submit.platforms.base import PlatformSubmission
-    from vcp.submit.sync import match_submission
+    from mlverify.submit.platforms.base import PlatformSubmission
+    from mlverify.submit.sync import match_submission
 
     led = SubmissionLedger(staged.test_paths.submissions_log)
     names = {sid: "submission.csv" for sid in led.ids()}
@@ -297,7 +297,7 @@ def test_match_prefers_ref_then_id_then_file_and_time(staged):
 
 
 def test_a_description_that_opens_with_an_id_is_that_ids_before_any_id_it_mentions(roots):
-    """The final review's probe (spec 2026-09-28 §4.4): vcp writes ``<id> <message>``, so
+    """The final review's probe (spec 2026-09-28 §4.4): mlverify writes ``<id> <message>``, so
     ``S2 same as S1`` is S2's upload. S2's own row carries no ref (CLI 2.2.4 answers a file
     upload with "Successfully submitted" alone), so rule 0 cannot claim the entry; matching it
     to the id it merely mentions made it a binding -- an extra upload of S1 the append-only
@@ -328,7 +328,7 @@ def test_a_description_that_opens_with_an_id_is_that_ids_before_any_id_it_mentio
                 ts=at,
                 submission_id=sid,
                 at=at,
-                source="vcp",
+                source="mlverify",
                 message=message,
                 confirmed=True,
                 profile_sha256="p" * 64,
@@ -565,7 +565,7 @@ def test_a_ref_written_as_foreign_before_its_id_was_staged_is_one_arrival_once_b
 
 
 def test_a_bound_entry_does_not_pull_a_same_named_neighbour_into_its_id(pair):
-    """The file-and-time rule looks only at uploads vcp or a person attested. A binding is the
+    """The file-and-time rule looks only at uploads mlverify or a person attested. A binding is the
     platform's own entry; were it to count, the teammate's upload of the same file name two
     minutes earlier would be bound to S1 on the next sync and S1 would read as uploaded twice."""
     _only_s1(pair)
@@ -755,7 +755,7 @@ def test_results_written_in_the_same_millisecond_end_on_the_last_one(pair, monke
     platform's last word; the earlier one used to win, so the two tests above failed whenever
     their last two rows shared a millisecond."""
     frozen = stamp()
-    monkeypatch.setattr("vcp.submit.sync.stamp", lambda: frozen)
+    monkeypatch.setattr("mlverify.submit.sync.stamp", lambda: frozen)
     assert _flip(pair, 68, ["0.8", ""]) == [(1, 0), (0, 1)]
     assert [(r.event, r.ts) for r in _ledger(pair).outcomes("S1")] == [
         ("scored", frozen),
@@ -785,8 +785,8 @@ def test_sync_verdict_carries_errored_and_warns_only_when_it_wrote_one(pair, mon
 
     from typer.testing import CliRunner
 
-    from vcp.cli import app
-    from vcp.submit.platforms import kaggle
+    from mlverify.cli import app
+    from mlverify.submit.platforms import kaggle
 
     _only_s1(pair, kaggle_command=[sys.executable])
     now = utc_now()
@@ -833,9 +833,9 @@ def test_sync_verdict_counts_cli_warnings_and_warns_every_time(pair, monkeypatch
 
     from typer.testing import CliRunner
 
-    from vcp.cli import app
-    from vcp.cli_submit import OUTDATED_HINT
-    from vcp.submit.platforms import kaggle
+    from mlverify.cli import app
+    from mlverify.cli_submit import OUTDATED_HINT
+    from mlverify.submit.platforms import kaggle
 
     _only_s1(pair, kaggle_command=[sys.executable])
     reply = [f"{OUTDATED_WARNING}\n[]"]
@@ -871,9 +871,9 @@ def test_the_outdated_hint_is_judged_without_regard_to_case(pair, monkeypatch):
 
     from typer.testing import CliRunner
 
-    from vcp.cli import app
-    from vcp.cli_submit import OUTDATED_HINT
-    from vcp.submit.platforms import kaggle
+    from mlverify.cli import app
+    from mlverify.cli_submit import OUTDATED_HINT
+    from mlverify.submit.platforms import kaggle
 
     _only_s1(pair, kaggle_command=[sys.executable])
     reply = "Warning: this kaggle is OUTDATED\n[]"
@@ -903,7 +903,7 @@ INF = json.dumps(
 def _answers(monkeypatch, *answers):
     """Give the Kaggle platform a CLI that answers in turn: ``(code, stdout)``, a bare string (an
     exit-0 answer), or an exception to raise."""
-    from vcp.submit.platforms import kaggle
+    from mlverify.submit.platforms import kaggle
 
     queue = list(answers)
 
@@ -934,7 +934,7 @@ def test_a_failed_sync_still_counts_the_cli_warnings(pair, monkeypatch, answers,
 
     from typer.testing import CliRunner
 
-    from vcp.cli import app
+    from mlverify.cli import app
 
     _only_s1(pair, kaggle_command=[sys.executable])
     before = _ledger(pair).path.read_bytes()
@@ -951,9 +951,9 @@ def test_failures_around_the_list_carry_cli_warnings_only_inside_its_scope(pair,
     happens before it (no field at all)."""
     from typer.testing import CliRunner
 
-    from vcp.cli import app
+    from mlverify.cli import app
 
-    _only_s1(pair, kaggle_command=["vcp-no-such-kaggle"])  # the real runner, no such CLI
+    _only_s1(pair, kaggle_command=["mlverify-no-such-kaggle"])  # the real runner, no such CLI
     r = CliRunner().invoke(app, ["submit", "sync", "--dataset", TEST])
     v = _v_of(r)
     assert r.exit_code == 2 and "kaggle_not_found:" in v and "cli_warnings=0" in v, r.output
@@ -968,7 +968,7 @@ def test_failures_around_the_list_carry_cli_warnings_only_inside_its_scope(pair,
 def test_a_list_returning_platform_still_syncs(pair, monkeypatch):
     """A platform registered against the old contract returns a plain list: sync wraps it, with
     no warnings."""
-    from vcp.submit.platforms import PLATFORMS
+    from mlverify.submit.platforms import PLATFORMS
 
     class OldStyle:
         name = "kaggle"

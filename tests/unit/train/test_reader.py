@@ -2,19 +2,24 @@ import numpy as np
 import pytest
 
 from helpers import det_samples, make_card, write_dicom_study, write_images
-from vcp.artifact import store
-from vcp.core.errors import AccessDeniedError, IntegrityError, SealedSubsetError, ValidationFailed
-from vcp.core.paths import DatasetPaths
-from vcp.data.access.access import DatasetAccess
-from vcp.data.access.receipt import read_receipt
-from vcp.data.dataset import Dataset
-from vcp.data.importers import get_importer
-from vcp.data.importers.base import ImportSpec
-from vcp.data.materialize import MaterializeSpec, materialize
-from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
-from vcp.train import MaterializedReader, Record
-from vcp.train.records import load_record, save_record
-from vcp.train.schema import Attempt, TrainRecord
+from mlverify.artifact import store
+from mlverify.core.errors import (
+    AccessDeniedError,
+    IntegrityError,
+    SealedSubsetError,
+    ValidationFailed,
+)
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.access.access import DatasetAccess
+from mlverify.data.access.receipt import read_receipt
+from mlverify.data.dataset import Dataset
+from mlverify.data.importers import get_importer
+from mlverify.data.importers.base import ImportSpec
+from mlverify.data.materialize import MaterializeSpec, materialize
+from mlverify.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
+from mlverify.train import MaterializedReader, Record
+from mlverify.train.records import load_record, save_record
+from mlverify.train.schema import Attempt, TrainRecord
 
 
 def _image_ds(roots, name="tiny", n=8):
@@ -184,9 +189,9 @@ def test_reader_under_a_training_session_registers_its_receipt(roots, monkeypatc
             attempts=[Attempt(n=1, started_at="2026-09-12T00:00:00.000Z", console="c")],
         ),
     )
-    monkeypatch.setenv("VCP_RUN_ID", "r1")
-    monkeypatch.setenv("VCP_DATA_ROOT", str(roots.data))
-    monkeypatch.setenv("VCP_CONFIGS_ROOT", str(roots.configs))
+    monkeypatch.setenv("MLVERIFY_RUN_ID", "r1")
+    monkeypatch.setenv("MLVERIFY_DATA_ROOT", str(roots.data))
+    monkeypatch.setenv("MLVERIFY_CONFIGS_ROOT", str(roots.configs))
     with pytest.raises(AccessDeniedError, match="^denied: a training reader must name plan_id"):
         MaterializedReader("tiny", "npy")
     with MaterializedReader("tiny", "npy", plan_id="fixed-v1", subset="train") as reader:
@@ -238,9 +243,9 @@ def test_reader_under_a_run_refuses_a_name_or_plan_mismatch(roots, monkeypatch):
             attempts=[Attempt(n=1, started_at="2026-09-12T00:00:00.000Z", console="c")],
         ),
     )
-    monkeypatch.setenv("VCP_RUN_ID", "r1")
-    monkeypatch.setenv("VCP_DATA_ROOT", str(roots.data))
-    monkeypatch.setenv("VCP_CONFIGS_ROOT", str(roots.configs))
+    monkeypatch.setenv("MLVERIFY_RUN_ID", "r1")
+    monkeypatch.setenv("MLVERIFY_DATA_ROOT", str(roots.data))
+    monkeypatch.setenv("MLVERIFY_CONFIGS_ROOT", str(roots.configs))
     with pytest.raises(ValidationFailed, match="^mismatch: reader asked for") as ei:
         MaterializedReader("tiny", "npy", plan_id="other-v2", subset="train")
     assert ei.value.fields == {"run": "r1"}

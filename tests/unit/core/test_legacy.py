@@ -11,20 +11,20 @@ from pathlib import Path
 
 from helpers import clear_tool_env
 from legacy_names import other_name
-from vcp.core import legacy
+from mlverify.core import legacy
 
-SRC = Path(__file__).resolve().parents[3] / "src" / "vcp"
+SRC = Path(__file__).resolve().parents[3] / "src" / "mlverify"
 
 VERSIONED_CLASSES = {
-    ("vcp.artifact.schema", "ArtifactManifest"),
-    ("vcp.artifact.schema", "SpecRecord"),
-    ("vcp.backup.schema", "Manifest"),
-    ("vcp.data.access.schema", "AccessReceipt"),
-    ("vcp.fuse.schema", "FuseRecord"),
-    ("vcp.code.schema", "TraceDoc"),
-    ("vcp.data.source_audit", "SourceAudit"),
-    ("vcp.train.schema", "EnvSnapshot"),
-    ("vcp.submit.schema", "Staged"),
+    ("mlverify.artifact.schema", "ArtifactManifest"),
+    ("mlverify.artifact.schema", "SpecRecord"),
+    ("mlverify.backup.schema", "Manifest"),
+    ("mlverify.data.access.schema", "AccessReceipt"),
+    ("mlverify.fuse.schema", "FuseRecord"),
+    ("mlverify.code.schema", "TraceDoc"),
+    ("mlverify.data.source_audit", "SourceAudit"),
+    ("mlverify.train.schema", "EnvSnapshot"),
+    ("mlverify.submit.schema", "Staged"),
 }
 
 
@@ -44,13 +44,13 @@ def _versioned_classes() -> dict[tuple[str, str], ast.expr | None]:
                 if (
                     isinstance(stmt, ast.AnnAssign)
                     and isinstance(stmt.target, ast.Name)
-                    and stmt.target.id == "vcp_version"
+                    and stmt.target.id == "mlverify_version"
                 ):
                     found[(_module_name(path), node.name)] = stmt.value
     return found
 
 
-def test_legacy_imports_nothing_from_vcp() -> None:
+def test_legacy_imports_nothing_from_mlverify() -> None:
     # Arrange
     tree = ast.parse((SRC / "core" / "legacy.py").read_text(encoding="utf-8"))
 
@@ -63,7 +63,7 @@ def test_legacy_imports_nothing_from_vcp() -> None:
             imported.append(node.module or "")
 
     # Assert
-    assert not [name for name in imported if name == "vcp" or name.startswith("vcp.")]
+    assert not [name for name in imported if name == "mlverify" or name.startswith("mlverify.")]
 
 
 def _spelled_the_old_way(new: str) -> str:
@@ -104,7 +104,7 @@ def _names(table: dict[str, str]) -> set[str]:
 
 def _command_log_name(tmp_path: Path) -> str:
     """The name of the one command log file the writer opens."""
-    from vcp.core import log
+    from mlverify.core import log
 
     logger = logging.getLogger(log.__name__.split(".")[0])
     saved = (logger.level, logger.propagate, list(logger.handlers))
@@ -124,12 +124,12 @@ def _command_log_name(tmp_path: Path) -> str:
 
 def _writer_names(tmp_path: Path) -> dict[str, str]:
     """Every name the code writes under that has another spelling in the legacy table."""
-    from vcp.code import bundle, trace
-    from vcp.code.roots import canonical_name
-    from vcp.core import paths
-    from vcp.measure import runs
-    from vcp.provenance import postgres_schema, render_mermaid
-    from vcp.train import env, run, session
+    from mlverify.code import bundle, trace
+    from mlverify.code.roots import canonical_name
+    from mlverify.core import paths
+    from mlverify.measure import runs
+    from mlverify.provenance import postgres_schema, render_mermaid
+    from mlverify.train import env, run, session
 
     return {
         "env data root": paths.ENV_DATA_ROOT,
@@ -143,7 +143,7 @@ def _writer_names(tmp_path: Path) -> dict[str, str]:
         "data root": paths.default_data_root().name,
         "fuse framework": runs.FUSE_FRAMEWORK,
         "graph marker": render_mermaid.MARKER,
-        "code export dir": bundle.VCP_CODE_DIR,
+        "code export dir": bundle.MLVERIFY_CODE_DIR,
         "command log": _command_log_name(tmp_path),
         "root label": f"dist-{canonical_name(env.TOOL_DISTRIBUTION)}",
     }
@@ -184,7 +184,7 @@ def test_every_writer_name_carries_the_package_name_and_not_the_other(tmp_path) 
     it cannot tell that the rename script left a writer behind (a constant the substitution does
     not reach, such as the PostgreSQL lock key, which is a number); this one can."""
     # Arrange
-    from vcp.provenance import postgres_schema
+    from mlverify.provenance import postgres_schema
 
     own = legacy.__name__.split(".")[0]
     other = other_name(legacy.DISTRIBUTION_RENAMED, own)
@@ -200,8 +200,8 @@ def test_every_writer_name_carries_the_package_name_and_not_the_other(tmp_path) 
 
 def test_clear_tool_env_removes_both_spellings_of_a_tool_variable(monkeypatch) -> None:
     # Arrange: the machine sets a run id under both spellings
-    from vcp.core.paths import read_env
-    from vcp.train import session
+    from mlverify.core.paths import read_env
+    from mlverify.train import session
 
     own = session.ENV_RUN_ID
     other = other_name(legacy.ENV_RENAMED, own)
@@ -229,4 +229,6 @@ def test_every_version_field_takes_both_names() -> None:
             name,
         )
         model = getattr(importlib.import_module(module), name)
-        assert model.model_fields["vcp_version"].validation_alias is legacy.VERSION_FIELD_ALIASES
+        assert (
+            model.model_fields["mlverify_version"].validation_alias is legacy.VERSION_FIELD_ALIASES
+        )

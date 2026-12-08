@@ -1,11 +1,11 @@
 import pytest
 
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.split import load_plan
+from mlverify.submit.profile import init_profile, load_profile
+from mlverify.submit.schema import PlatformProfile, Quota
 from submit_fixtures import EVAL, TEST
-from vcp.core.errors import ValidationFailed
-from vcp.core.paths import DatasetPaths
-from vcp.data.split import load_plan
-from vcp.submit.profile import init_profile, load_profile
-from vcp.submit.schema import PlatformProfile, Quota
 
 STAMP = "2026-09-05T00:00:00.000Z"
 

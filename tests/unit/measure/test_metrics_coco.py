@@ -4,12 +4,12 @@ import random
 import pytest
 
 from helpers import det_samples, make_card, perfect_predictions
-from vcp.core.errors import ValidationFailed, VcpError
-from vcp.data.schema import Box, Labels, Sample, View
-from vcp.measure.metrics import applicable_metrics, get_metric
-from vcp.measure.metrics import coco_map as coco_module
-from vcp.measure.predictions import predictions_by_id
-from vcp.measure.schema import PredBox, Prediction
+from mlverify.core.errors import MLverifyError, ValidationFailed
+from mlverify.data.schema import Box, Labels, Sample, View
+from mlverify.measure.metrics import applicable_metrics, get_metric
+from mlverify.measure.metrics import coco_map as coco_module
+from mlverify.measure.predictions import predictions_by_id
+from mlverify.measure.schema import PredBox, Prediction
 
 
 def _run(samples, card, preds, params=None):
@@ -91,7 +91,7 @@ def test_missing_pycocotools_is_abort(monkeypatch):
         return real_import(name, *args, **kwargs)
 
     monkeypatch.setattr(builtins, "__import__", fake)
-    with pytest.raises(VcpError, match="uv sync --extra eval"):
+    with pytest.raises(MLverifyError, match="uv sync --extra eval"):
         coco_module.require_pycocotools()
 
 

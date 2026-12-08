@@ -1,4 +1,4 @@
-"""``vcp gc scan`` through the CLI (0.17.0 spec 5.1, 5.6-5.8 and 7): the human lines,
+"""``mlverify gc scan`` through the CLI (0.17.0 spec 5.1, 5.6-5.8 and 7): the human lines,
 ``--json``, the VERDICT contract, the ``gc_scan`` artifact it leaves and that nothing else
 changes."""
 
@@ -16,16 +16,16 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-import vcp.gc.record as record_mod
-import vcp.gc.scan as scan_mod
+import mlverify.gc.record as record_mod
+import mlverify.gc.scan as scan_mod
 from backup_fixtures import make_world
-from vcp.cli import app
-from vcp.cli_gc import LAST_LINE, floor_gib, item_line, scan_cmd, size_text
-from vcp.gc.layout import CLASSES
-from vcp.gc.record import KIND, new_scan_id, result_json, scan_json, write_record
-from vcp.gc.scan import MIB, Item, Root, ScanResult, Unreadable
-from vcp.train.records import load_record, save_record
-from vcp.train.schema import Attempt
+from mlverify.cli import app
+from mlverify.cli_gc import LAST_LINE, floor_gib, item_line, scan_cmd, size_text
+from mlverify.gc.layout import CLASSES
+from mlverify.gc.record import KIND, new_scan_id, result_json, scan_json, write_record
+from mlverify.gc.scan import MIB, Item, Root, ScanResult, Unreadable
+from mlverify.train.records import load_record, save_record
+from mlverify.train.schema import Attempt
 
 runner = CliRunner()
 GIB = 1024**3

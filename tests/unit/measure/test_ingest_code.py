@@ -1,4 +1,4 @@
-"""``vcp eval ingest --code LABEL=ID`` (spec 2026-10-31 §5.8): a snapshot taken with ``vcp
+"""``mlverify eval ingest --code LABEL=ID`` (spec 2026-10-31 §5.8): a snapshot taken with ``mlverify
 code snapshot`` is bound to an ingested run as ``code.<label>`` (binding ``manual``, no attempt). A
 snapshot that is not there is ``not_found:``, one that does not hold is ``mismatch:``, a malformed
 item is ``invalid:`` -- every one of them before the first byte is written. ``code_ref`` is the one
@@ -10,18 +10,18 @@ import pytest
 from typer.testing import CliRunner
 
 from helpers import det_with_runs, make_label_set, perfect_predictions
-from vcp.cli import app
-from vcp.code.scan import scan_root
-from vcp.code.snapshot import KIND, code_ref, write_snapshot
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import DatasetPaths, artifact_dir
-from vcp.data import evidence as evidence_module
-from vcp.data.evidence_ref import EvidenceRef
-from vcp.measure.ingest import IngestSpec, ingest, parse_code_args
-from vcp.measure.predictions import write_predictions
-from vcp.measure.report import status
-from vcp.measure.runs import load_run, run_dir
+from mlverify.cli import app
+from mlverify.code.scan import scan_root
+from mlverify.code.snapshot import KIND, code_ref, write_snapshot
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import DatasetPaths, artifact_dir
+from mlverify.data import evidence as evidence_module
+from mlverify.data.evidence_ref import EvidenceRef
+from mlverify.measure.ingest import IngestSpec, ingest, parse_code_args
+from mlverify.measure.predictions import write_predictions
+from mlverify.measure.report import status
+from mlverify.measure.runs import load_run, run_dir
 
 CMD = "test.ingest_code"
 GHOST = "code-0000000000000000"  # well-formed, and no snapshot has it
@@ -158,7 +158,7 @@ def test_ingest_code_attaches_a_snapshot(roots, tmp_path, world):
     assert r.exit_code == 0, r.output
     v = _verdict(r.output)
     assert v.startswith("VERDICT cmd=eval.ingest status=OK") and "code=snapshot" in v
-    assert "evidence=0" in v  # vcp's own refs are not evidence
+    assert "evidence=0" in v  # mlverify's own refs are not evidence
     (ref,) = load_run(roots.data, "ext").evidence
     assert ref.name == "code.cwd" and ref.binding == "manual" and ref.attempt is None
     assert (ref.role, ref.kind, ref.artifact_id) == ("code", KIND, sid)
@@ -259,7 +259,7 @@ def test_ingest_code_label_must_be_a_name(roots, tmp_path, world):
     assert not (run_dir(roots.data, "ext") / "run.yaml").exists()
 
 
-def test_ingest_code_name_is_vcps_own_and_must_be_free(roots, tmp_path, world):
+def test_ingest_code_name_is_mlverifys_own_and_must_be_free(roots, tmp_path, world):
     sid = _snapshot(roots, tmp_path)
     make_label_set(roots, tmp_path, world.plan, label_set_id="code.cwd")
     # a --labels id named like the ref: both are in this command, nothing is written for either
@@ -273,7 +273,7 @@ def test_ingest_code_name_is_vcps_own_and_must_be_free(roots, tmp_path, world):
     held = _cli(world, "--replace", "--code", f"cwd={sid}")
     assert held.exit_code == 1 and "evidence_conflict:" in _verdict(held.output), held.output
     assert card.read_bytes() == before
-    # and --evidence still cannot take a name that is vcp's own
+    # and --evidence still cannot take a name that is mlverify's own
     note = tmp_path / "note.txt"
     note.write_text("n", encoding="utf-8")
     refused = _cli(world, "--replace", "--evidence", f"code.other={note}")

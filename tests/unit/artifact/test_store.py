@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from vcp.artifact import store
-from vcp.artifact.ledger import (
+from mlverify.artifact import store
+from mlverify.artifact.ledger import (
     SUPERSESSION_LEDGER,
     append_supersession,
     read_supersession,
@@ -11,11 +11,17 @@ from vcp.artifact.ledger import (
     supersession_log,
     supersession_of,
 )
-from vcp.artifact.schema import ArtifactManifest, ArtifactSpec, FileEntry, InputRef, SupersessionRow
-from vcp.artifact.writer import ArtifactWriter
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import artifact_dir
+from mlverify.artifact.schema import (
+    ArtifactManifest,
+    ArtifactSpec,
+    FileEntry,
+    InputRef,
+    SupersessionRow,
+)
+from mlverify.artifact.writer import ArtifactWriter
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import artifact_dir
 
 SHA = "a" * 64
 STAMP = "2026-09-11T00:00:00.000Z"
@@ -27,7 +33,7 @@ def _write_by_hand(data_root, kind, artifact_id, *, manifest=True):
     d.mkdir(parents=True)
     spec = ArtifactSpec(kind=kind, id=artifact_id)
     (d / "spec.json").write_text(
-        json.dumps({"spec": spec.model_dump(), "opened_at": STAMP, "vcp_version": "t"}),
+        json.dumps({"spec": spec.model_dump(), "opened_at": STAMP, "mlverify_version": "t"}),
         encoding="utf-8",
         newline="\n",
     )
@@ -36,7 +42,7 @@ def _write_by_hand(data_root, kind, artifact_id, *, manifest=True):
             spec=spec,
             files=[FileEntry(name="a.txt", bytes=1, sha256=SHA)],
             created_at=STAMP,
-            vcp_version="t",
+            mlverify_version="t",
         )
         (d / "manifest.json").write_text(
             m.model_dump_json(indent=1) + "\n", encoding="utf-8", newline="\n"
@@ -74,14 +80,14 @@ def test_ledger_round_trip(roots):
 def test_row_for_builds_the_row_a_superseding_manifest_implies():
     spec = ArtifactSpec(kind="k", id="new", supersedes="old", supersedes_reason="seed fix")
     manifest = ArtifactManifest(
-        spec=spec, files=[], created_at=STAMP, vcp_version="t", supersedes_sha256="b" * 64
+        spec=spec, files=[], created_at=STAMP, mlverify_version="t", supersedes_sha256="b" * 64
     )
     row = row_for(manifest, SHA)
     assert row.kind == "k" and row.id == "new" and row.manifest_sha256 == SHA
     assert row.supersedes_id == "old" and row.supersedes_sha256 == "b" * 64
     assert row.reason == "seed fix" and row.ts.endswith("Z")
     plain = ArtifactManifest(
-        spec=ArtifactSpec(kind="k", id="solo"), files=[], created_at=STAMP, vcp_version="t"
+        spec=ArtifactSpec(kind="k", id="solo"), files=[], created_at=STAMP, mlverify_version="t"
     )
     with pytest.raises(ValueError, match="supersedes nothing"):
         row_for(plain, SHA)

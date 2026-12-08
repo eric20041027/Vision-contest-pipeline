@@ -7,13 +7,13 @@ import pytest
 from typer.testing import CliRunner
 
 from helpers import det_samples, det_with_runs, make_card
-from vcp.cli import app
-from vcp.core.paths import DatasetPaths, provenance_index_path
-from vcp.data.dataset import Dataset
-from vcp.data.source_audit import write_source_audit
-from vcp.measure.measure import MeasureSpec, measure_run
-from vcp.provenance.diff import DatasetDiffSpec, create_dataset_diff
-from vcp.provenance.render_mermaid import MARKER
+from mlverify.cli import app
+from mlverify.core.paths import DatasetPaths, provenance_index_path
+from mlverify.data.dataset import Dataset
+from mlverify.data.source_audit import write_source_audit
+from mlverify.measure.measure import MeasureSpec, measure_run
+from mlverify.provenance.diff import DatasetDiffSpec, create_dataset_diff
+from mlverify.provenance.render_mermaid import MARKER
 
 runner = CliRunner()
 
@@ -131,7 +131,7 @@ def test_graph_without_an_index_fails_and_writes_nothing(roots, tmp_path):
 
     assert result.exit_code == 1
     assert "VERDICT cmd=provenance.graph status=FAIL" in result.output
-    assert "vcp provenance rebuild" in result.output
+    assert "mlverify provenance rebuild" in result.output
     assert not out.exists()
 
 

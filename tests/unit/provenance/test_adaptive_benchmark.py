@@ -8,19 +8,19 @@ from types import SimpleNamespace
 
 import pytest
 
+from mlverify.core.config import dump_yaml_model
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import Dataset
+from mlverify.data.schema import DatasetCard, Sample, SourceInfo, View
+from mlverify.provenance import strategy
+from mlverify.provenance.diff import DatasetDiffSpec, create_dataset_diff
+from mlverify.provenance.graph import build_graph, entity_id
 from performance.provenance import adaptive_benchmark as bench
 from performance.provenance import calibrate_adaptive as calibration
 from performance.provenance import production_benchmark, real_validation, workloads
 from performance.provenance.workloads import Scenario, build_scenario, scenario_matrix
-from vcp.core.config import dump_yaml_model
-from vcp.core.errors import ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import Dataset
-from vcp.data.schema import DatasetCard, Sample, SourceInfo, View
-from vcp.provenance import strategy
-from vcp.provenance.diff import DatasetDiffSpec, create_dataset_diff
-from vcp.provenance.graph import build_graph, entity_id
 
 from .test_adaptive_evaluation import benchmark_rows, publish_v1_and_v2
 
@@ -122,7 +122,7 @@ def test_streamed_synthetic_dataset_is_byte_identical_to_materialized_writer(tmp
 
 def test_streamed_history_diff_is_byte_identical_to_production_artifact(tmp_path, monkeypatch):
     created_at = "2026-09-14T00:00:00Z"
-    monkeypatch.setattr("vcp.artifact.writer.stamp", lambda: created_at)
+    monkeypatch.setattr("mlverify.artifact.writer.stamp", lambda: created_at)
 
     def build_pair(root):
         data, configs = root / "data", root / "configs"
@@ -367,7 +367,7 @@ def test_checkpoint_is_write_once_manifest_last_and_fail_closed(tmp_path):
         "methods": ["postgres_full"],
         "policy_sha256": "b" * 64,
         "environment_fingerprint": "c" * 64,
-        "vcp_commit": "d" * 40,
+        "mlverify_commit": "d" * 40,
     }
     store = bench.CheckpointStore(tmp_path / "work", contract)
     store.initialize()
@@ -381,13 +381,15 @@ def test_checkpoint_is_write_once_manifest_last_and_fail_closed(tmp_path):
     with pytest.raises(ValueError, match="write-once"):
         store.write(key, payload)
     with pytest.raises(ValueError, match="checkpoint contract mismatch"):
-        bench.CheckpointStore(tmp_path / "work", {**contract, "vcp_commit": "e" * 40}).initialize()
+        bench.CheckpointStore(
+            tmp_path / "work", {**contract, "mlverify_commit": "e" * 40}
+        ).initialize()
 
 
 @pytest.mark.parametrize(
     "field,value",
     [
-        ("vcp_commit", "e" * 40),
+        ("mlverify_commit", "e" * 40),
         ("environment_fingerprint", "e" * 64),
         ("policy_sha256", "e" * 64),
         ("matrix", [{"scenario_hash": "f" * 64}]),
@@ -400,7 +402,7 @@ def test_checkpoint_resume_rejects_identity_drift(tmp_path, field, value):
         "methods": ["postgres_full"],
         "policy_sha256": "b" * 64,
         "environment_fingerprint": "c" * 64,
-        "vcp_commit": "d" * 40,
+        "mlverify_commit": "d" * 40,
     }
     bench.CheckpointStore(tmp_path, contract).initialize()
     with pytest.raises(ValueError, match="checkpoint contract mismatch"):
@@ -409,11 +411,11 @@ def test_checkpoint_resume_rejects_identity_drift(tmp_path, field, value):
 
 def test_relevant_source_snapshot_tracks_paths_and_dirty_content_but_not_docs(tmp_path):
     relevant = (
-        tmp_path / "src/vcp/provenance/backend.py",
-        tmp_path / "src/vcp/data/dataset.py",
-        tmp_path / "src/vcp/core/config.py",
-        tmp_path / "src/vcp/measure/schema.py",
-        tmp_path / "src/vcp/artifact/store.py",
+        tmp_path / "src/mlverify/provenance/backend.py",
+        tmp_path / "src/mlverify/data/dataset.py",
+        tmp_path / "src/mlverify/core/config.py",
+        tmp_path / "src/mlverify/measure/schema.py",
+        tmp_path / "src/mlverify/artifact/store.py",
         tmp_path / "tests/performance/provenance/adaptive_benchmark.py",
         tmp_path / "pyproject.toml",
         tmp_path / "uv.lock",
@@ -456,7 +458,7 @@ def _runtime_identity(*, cpu="Unit CPU", ram=16 * 1024**3):
         "disk_total_bytes": 1_000_000,
         "disk_free_bytes": 123_456,
         "sqlite_version": "3.50.4",
-        "vcp_commit": "d" * 40,
+        "mlverify_commit": "d" * 40,
     }
 
 
@@ -664,7 +666,7 @@ def test_postgres_materialized_heads_query_uses_active_generation():
 
     state = SimpleNamespace(backend=SimpleNamespace(index=None), connect=connect)
     assert bench._materialized_status_heads(state, "postgres_full", []) == {"head"}
-    assert "vcp_provenance.active_generation" in queries[0]
+    assert "mlverify_provenance.active_generation" in queries[0]
 
 
 def test_explain_connection_delegates_named_cursor_reads():
@@ -744,10 +746,10 @@ def test_real_scenarios_copy_the_receipts_and_evidence_their_runs_reference(tmp_
     """A run trained through the accessor lists receipts, and one given evidence or labels lists
     those artifacts; a metadata copy without them makes every such run broken, and the scenario
     refuses its canonical fixture (the RSNA root after 2026-09-20)."""
-    from vcp.data.access.access import DatasetAccess
-    from vcp.data.evidence import RunScope, attach_evidence
-    from vcp.measure.provenance import attach_receipts
-    from vcp.measure.runs import load_run, save_run
+    from mlverify.data.access.access import DatasetAccess
+    from mlverify.data.evidence import RunScope, attach_evidence
+    from mlverify.measure.provenance import attach_receipts
+    from mlverify.measure.runs import load_run, save_run
 
     source = build_scenario(tmp_path / "source", Scenario(40, 0.5, "chain", 20260913))
     names = ("synthetic-a", "synthetic-b", "synthetic-source", "synthetic-target")
@@ -872,7 +874,7 @@ def test_offline_methods_have_exact_parity_metrics_and_fresh_repetitions(tmp_pat
 
 
 def test_unconfigured_smoke_fails_before_creating_output(tmp_path, monkeypatch, capsys):
-    monkeypatch.delenv("VCP_TEST_PG_SERVICE", raising=False)
+    monkeypatch.delenv("MLVERIFY_TEST_PG_SERVICE", raising=False)
     output = tmp_path / "result.json"
     assert (
         bench.main(
@@ -1057,7 +1059,7 @@ def test_runtime_and_postgres_storage_schema(monkeypatch, tmp_path):
         "provenance_total_relation_bytes": 700,
         "index_bytes": 300,
         "storage_measurement": (
-            "PostgreSQL pg_database_size plus vcp_provenance total relation and index bytes"
+            "PostgreSQL pg_database_size plus mlverify_provenance total relation and index bytes"
         ),
     }
 
@@ -1169,7 +1171,7 @@ def test_instrumentation_failure_after_valid_measurements_invalidates_result(tmp
 def test_postgres_fresh_database_ownership_and_cleanup(monkeypatch, tmp_path, failed_action):
     from types import SimpleNamespace
 
-    from vcp.provenance import postgres
+    from mlverify.provenance import postgres
 
     events = []
 
@@ -1306,7 +1308,7 @@ def test_explain_output_keeps_measurements_but_drops_connection_and_expression_d
             {
                 "Plan": {
                     "Node Type": "Seq Scan",
-                    "Filter": "host=db.internal user=bench dbname=vcp",
+                    "Filter": "host=db.internal user=bench dbname=mlverify",
                 }
             }
         ],
@@ -1355,7 +1357,7 @@ def test_explain_capture_rejects_sensitive_value_before_retaining_raw_plan():
 
     observed = bench._ExplainConnection(Connection())
     with pytest.raises(ValueError, match="unsafe EXPLAIN"):
-        observed.probe("INSERT INTO vcp_provenance.entities VALUES (%s)", (1,))
+        observed.probe("INSERT INTO mlverify_provenance.entities VALUES (%s)", (1,))
     assert observed.plans == []
 
 
@@ -1448,8 +1450,8 @@ def test_every_formal_runner_rejects_sensitive_explain_before_publication(
 
 
 def test_native_and_operator_declared_image_evidence_are_not_conflated(monkeypatch):
-    monkeypatch.delenv("VCP_TEST_PG_DEPLOYMENT_KIND", raising=False)
-    monkeypatch.delenv("VCP_TEST_PG_IMAGE_DIGEST", raising=False)
+    monkeypatch.delenv("MLVERIFY_TEST_PG_DEPLOYMENT_KIND", raising=False)
+    monkeypatch.delenv("MLVERIFY_TEST_PG_IMAGE_DIGEST", raising=False)
     assert bench._deployment_evidence() == {
         "deployment_kind": "native_portable",
         "image_digest": None,
@@ -1457,8 +1459,8 @@ def test_native_and_operator_declared_image_evidence_are_not_conflated(monkeypat
         "operator_declared_image_digest": None,
         "operator_declared_image_digest_source": None,
     }
-    monkeypatch.setenv("VCP_TEST_PG_DEPLOYMENT_KIND", "container")
-    monkeypatch.setenv("VCP_TEST_PG_IMAGE_DIGEST", "sha256:" + "a" * 64)
+    monkeypatch.setenv("MLVERIFY_TEST_PG_DEPLOYMENT_KIND", "container")
+    monkeypatch.setenv("MLVERIFY_TEST_PG_IMAGE_DIGEST", "sha256:" + "a" * 64)
     evidence = bench._deployment_evidence()
     assert evidence["image_digest"] is None
     assert evidence["image_digest_source"] == "unavailable"
@@ -1467,8 +1469,8 @@ def test_native_and_operator_declared_image_evidence_are_not_conflated(monkeypat
 
 
 def test_invalid_operator_declared_image_digest_fails_closed(monkeypatch):
-    monkeypatch.setenv("VCP_TEST_PG_DEPLOYMENT_KIND", "container")
-    monkeypatch.setenv("VCP_TEST_PG_IMAGE_DIGEST", "not-a-digest")
+    monkeypatch.setenv("MLVERIFY_TEST_PG_DEPLOYMENT_KIND", "container")
+    monkeypatch.setenv("MLVERIFY_TEST_PG_IMAGE_DIGEST", "not-a-digest")
     with pytest.raises(ValueError, match="deployment evidence"):
         bench._deployment_evidence()
 
@@ -1507,7 +1509,7 @@ def test_mutating_explain_always_rolls_back(fail):
     connection = Connection()
 
     def action(observed):
-        observed.execute("INSERT INTO vcp_provenance.entities VALUES (%s)", (1,))
+        observed.execute("INSERT INTO mlverify_provenance.entities VALUES (%s)", (1,))
 
     if fail:
         with pytest.raises(RuntimeError):

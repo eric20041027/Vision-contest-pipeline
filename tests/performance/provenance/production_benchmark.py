@@ -20,14 +20,14 @@ from collections import Counter
 from pathlib import Path
 from time import perf_counter_ns
 
-from vcp.artifact.schema import ArtifactSpec, InputRef
-from vcp.artifact.writer import ArtifactWriter
-from vcp.core.atomic import write_once_text
-from vcp.core.hashing import sha256_file, sha256_text
-from vcp.core.time import stamp
-from vcp.provenance.diff import CHANGES_FILE, KIND, SUMMARY_FILE
-from vcp.provenance.graph import ProvenanceGraph, dataset_version_id, entity_id, split_plan_id
-from vcp.provenance.index import (
+from mlverify.artifact.schema import ArtifactSpec, InputRef
+from mlverify.artifact.writer import ArtifactWriter
+from mlverify.core.atomic import write_once_text
+from mlverify.core.hashing import sha256_file, sha256_text
+from mlverify.core.time import stamp
+from mlverify.provenance.diff import CHANGES_FILE, KIND, SUMMARY_FILE
+from mlverify.provenance.graph import ProvenanceGraph, dataset_version_id, entity_id, split_plan_id
+from mlverify.provenance.index import (
     ProvenanceIndex,
     _connection,
     _fingerprint_hash,
@@ -40,8 +40,8 @@ from vcp.provenance.index import (
     _write_roots,
     graph_hash,
 )
-from vcp.provenance.roots import IndexRoots
-from vcp.provenance.schema import (
+from mlverify.provenance.roots import IndexRoots
+from mlverify.provenance.schema import (
     ChangeDomain,
     ChangeType,
     DatasetDiffSummary,
@@ -49,7 +49,7 @@ from vcp.provenance.schema import (
     ProvenanceEntity,
     SemanticEffect,
 )
-from vcp.provenance.views import compute_statuses
+from mlverify.provenance.views import compute_statuses
 
 if __package__:
     from .workloads import PRODUCTION_SCALES as SCALES
@@ -417,7 +417,7 @@ def main() -> int:
         if args.policy_from is None:
             raise ValueError("six-method benchmark requires a frozen policy")
         policy, evidence, policy_sha256 = load_frozen_policy(args.policy_from)
-    with tempfile.TemporaryDirectory(prefix="vcp-production-provenance-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="mlverify-production-provenance-") as temporary:
         root = Path(temporary)
         scales = [run_scale(root, count) for count in args.scales]
     result = {
@@ -433,7 +433,7 @@ def main() -> int:
         "scales": scales,
     }
     if args.six_method:
-        with tempfile.TemporaryDirectory(prefix="vcp-production-six-method-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="mlverify-production-six-method-") as temporary:
             result["six_method_benchmark"] = run_matrix(
                 Path(temporary),
                 scenario_matrix(entities=args.scales),

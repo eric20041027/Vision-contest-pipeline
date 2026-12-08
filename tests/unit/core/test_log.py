@@ -5,7 +5,7 @@ import os
 import pytest
 
 from helpers import full_disk_on_append
-from vcp.core.log import (
+from mlverify.core.log import (
     Verdict,
     WholeLineFileHandler,
     exit_code,
@@ -44,10 +44,10 @@ def test_worst_and_exit_codes():
 
 def test_setup_logging_writes_json_lines(tmp_path):
     logger = setup_logging(tmp_path / "logs")
-    logger.info("hello", extra={"vcp": {"k": 1}})
+    logger.info("hello", extra={"mlverify": {"k": 1}})
     for h in logger.handlers:
         h.flush()
-    files = list((tmp_path / "logs").glob("vcp-*.jsonl"))
+    files = list((tmp_path / "logs").glob("mlverify-*.jsonl"))
     assert len(files) == 1
     rec = json.loads(files[0].read_text(encoding="utf-8").splitlines()[-1])
     assert rec["msg"] == "hello" and rec["k"] == 1 and rec["ts"].endswith("Z")
@@ -67,10 +67,10 @@ STAMP = f"{DAY}T00:00:00.000Z"
 
 
 @pytest.fixture(autouse=True)
-def _restore_vcp_logger():
-    """``setup_logging`` configures the one global ``vcp`` logger: put it back after each
+def _restore_mlverify_logger():
+    """``setup_logging`` configures the one global ``mlverify`` logger: put it back after each
     test."""
-    logger = logging.getLogger("vcp")
+    logger = logging.getLogger("mlverify")
     state = (logger.level, logger.propagate, list(logger.handlers))
     yield
     for handler in list(logger.handlers):
@@ -89,40 +89,40 @@ def _handler(logger) -> WholeLineFileHandler:
 
 def test_a_record_is_one_lf_terminated_line_in_the_days_file(tmp_path, monkeypatch):
     """The file name and the line bytes are what ``logging.FileHandler`` produced (on Windows it
-    wrote ``\\r\\n``, which no other vcp jsonl has: the line is now exactly the formatted
+    wrote ``\\r\\n``, which no other mlverify jsonl has: the line is now exactly the formatted
     record and one ``\\n``)."""
-    monkeypatch.setattr("vcp.core.log.stamp", lambda: STAMP)
+    monkeypatch.setattr("mlverify.core.log.stamp", lambda: STAMP)
     logger = setup_logging(tmp_path / "logs")
-    logger.info("hello 中文", extra={"vcp": {"k": 1}})
+    logger.info("hello 中文", extra={"mlverify": {"k": 1}})
     logger.warning("second")
 
-    path = tmp_path / "logs" / f"vcp-{DAY}.jsonl"
+    path = tmp_path / "logs" / f"mlverify-{DAY}.jsonl"
     assert [p.name for p in (tmp_path / "logs").iterdir()] == [path.name]
     assert (
         path.read_bytes()
         == (
-            f'{{"ts": "{STAMP}", "level": "INFO", "logger": "vcp", '
+            f'{{"ts": "{STAMP}", "level": "INFO", "logger": "mlverify", '
             f'"msg": "hello 中文", "k": 1}}\n'
-            f'{{"ts": "{STAMP}", "level": "WARNING", "logger": "vcp", "msg": "second"}}\n'
+            f'{{"ts": "{STAMP}", "level": "WARNING", "logger": "mlverify", "msg": "second"}}\n'
         ).encode()
     )
 
 
 def test_the_days_file_exists_as_soon_as_logging_is_set_up(tmp_path, monkeypatch):
     """``FileHandler`` created it when it was built, and ``backup manifest`` lists whatever
-    ``vcp-*.jsonl`` there is: a command that logs nothing still leaves the (empty) day file."""
-    monkeypatch.setattr("vcp.core.log.stamp", lambda: STAMP)
+    ``mlverify-*.jsonl`` there is: a command that logs nothing still leaves the (empty) day file."""
+    monkeypatch.setattr("mlverify.core.log.stamp", lambda: STAMP)
     setup_logging(tmp_path / "logs")
-    assert (tmp_path / "logs" / f"vcp-{DAY}.jsonl").read_bytes() == b""
+    assert (tmp_path / "logs" / f"mlverify-{DAY}.jsonl").read_bytes() == b""
 
 
 def test_setting_up_logging_again_does_not_touch_the_existing_day_file(tmp_path, monkeypatch):
     """Every command sets logging up: the day file is created if it is missing and otherwise
     left exactly as it is, mtime included (the log's mtime says when something last logged)."""
-    monkeypatch.setattr("vcp.core.log.stamp", lambda: STAMP)
+    monkeypatch.setattr("mlverify.core.log.stamp", lambda: STAMP)
     logger = setup_logging(tmp_path / "logs")
     logger.info("earlier command")
-    path = tmp_path / "logs" / f"vcp-{DAY}.jsonl"
+    path = tmp_path / "logs" / f"mlverify-{DAY}.jsonl"
     long_ago = 1_000_000_000
     os.utime(path, (long_ago, long_ago))
     before = path.read_bytes()
@@ -136,7 +136,7 @@ def test_setting_up_logging_again_does_not_touch_the_existing_day_file(tmp_path,
 def test_a_recursion_error_is_not_swallowed_like_any_other_error(tmp_path, monkeypatch):
     """As in the stdlib handlers: a logging call that recurses into itself must surface, not be
     reported to ``handleError`` and carried on with."""
-    monkeypatch.setattr("vcp.core.log.stamp", lambda: STAMP)
+    monkeypatch.setattr("mlverify.core.log.stamp", lambda: STAMP)
     logger = setup_logging(tmp_path / "logs")
     handled = []
     monkeypatch.setattr(_handler(logger), "handleError", handled.append)
@@ -144,7 +144,7 @@ def test_a_recursion_error_is_not_swallowed_like_any_other_error(tmp_path, monke
     def recurse(*_args):
         raise RecursionError("maximum recursion depth exceeded")
 
-    monkeypatch.setattr("vcp.core.log.append_whole_line", recurse)
+    monkeypatch.setattr("mlverify.core.log.append_whole_line", recurse)
 
     with pytest.raises(RecursionError):
         logger.info("loops")
@@ -153,15 +153,15 @@ def test_a_recursion_error_is_not_swallowed_like_any_other_error(tmp_path, monke
 
 
 def test_a_new_day_is_a_new_file_chosen_when_logging_is_set_up(tmp_path, monkeypatch):
-    monkeypatch.setattr("vcp.core.log.stamp", lambda: STAMP)
+    monkeypatch.setattr("mlverify.core.log.stamp", lambda: STAMP)
     logger = setup_logging(tmp_path / "logs")
     logger.info("monday")
-    monkeypatch.setattr("vcp.core.log.stamp", lambda: "2026-09-06T00:00:00.000Z")
+    monkeypatch.setattr("mlverify.core.log.stamp", lambda: "2026-09-06T00:00:00.000Z")
     logger = setup_logging(tmp_path / "logs")
     logger.info("tuesday")
 
-    first = (tmp_path / "logs" / "vcp-2026-09-05.jsonl").read_text(encoding="utf-8")
-    second = (tmp_path / "logs" / "vcp-2026-09-06.jsonl").read_text(encoding="utf-8")
+    first = (tmp_path / "logs" / "mlverify-2026-09-05.jsonl").read_text(encoding="utf-8")
+    second = (tmp_path / "logs" / "mlverify-2026-09-06.jsonl").read_text(encoding="utf-8")
     assert [json.loads(line)["msg"] for line in first.splitlines()] == ["monday"]
     assert [json.loads(line)["msg"] for line in second.splitlines()] == ["tuesday"]
 
@@ -176,10 +176,10 @@ def test_a_full_disk_never_raises_into_the_command_and_leaves_the_file_as_it_was
 ):
     """``logging`` must never raise into a command, and a record that did not fit must not
     leave half a line for the next record to join: ``handleError`` is told, the file is whole."""
-    monkeypatch.setattr("vcp.core.log.stamp", lambda: STAMP)
+    monkeypatch.setattr("mlverify.core.log.stamp", lambda: STAMP)
     logger = setup_logging(tmp_path / "logs")
     logger.info("kept")
-    path = tmp_path / "logs" / f"vcp-{DAY}.jsonl"
+    path = tmp_path / "logs" / f"mlverify-{DAY}.jsonl"
     before = path.read_bytes()
     handled = []
     monkeypatch.setattr(_handler(logger), "handleError", handled.append)
@@ -192,10 +192,10 @@ def test_a_full_disk_never_raises_into_the_command_and_leaves_the_file_as_it_was
 
 
 def test_a_record_after_a_failed_one_leaves_every_line_parsable(tmp_path, monkeypatch):
-    monkeypatch.setattr("vcp.core.log.stamp", lambda: STAMP)
+    monkeypatch.setattr("mlverify.core.log.stamp", lambda: STAMP)
     logger = setup_logging(tmp_path / "logs")
     monkeypatch.setattr(_handler(logger), "handleError", lambda record: None)
-    path = tmp_path / "logs" / f"vcp-{DAY}.jsonl"
+    path = tmp_path / "logs" / f"mlverify-{DAY}.jsonl"
     logger.info("one")
     with monkeypatch.context() as m:
         full_disk_on_append(m, path, fraction=0.5)
@@ -208,7 +208,7 @@ def test_a_record_after_a_failed_one_leaves_every_line_parsable(tmp_path, monkey
 
 
 def test_a_record_that_cannot_be_encoded_is_handled_and_touches_nothing(tmp_path, monkeypatch):
-    monkeypatch.setattr("vcp.core.log.stamp", lambda: STAMP)
+    monkeypatch.setattr("mlverify.core.log.stamp", lambda: STAMP)
     logger = setup_logging(tmp_path / "logs")
     handled = []
     monkeypatch.setattr(_handler(logger), "handleError", handled.append)
@@ -216,16 +216,16 @@ def test_a_record_that_cannot_be_encoded_is_handled_and_touches_nothing(tmp_path
     logger.info("lone surrogate \ud800")  # no exception
 
     assert len(handled) == 1
-    assert (tmp_path / "logs" / f"vcp-{DAY}.jsonl").read_bytes() == b""
+    assert (tmp_path / "logs" / f"mlverify-{DAY}.jsonl").read_bytes() == b""
 
 
 def test_an_unwritable_log_file_is_handled_not_raised(tmp_path, monkeypatch):
     """The file can disappear or become unwritable after setup; the command still runs."""
-    monkeypatch.setattr("vcp.core.log.stamp", lambda: STAMP)
+    monkeypatch.setattr("mlverify.core.log.stamp", lambda: STAMP)
     logger = setup_logging(tmp_path / "logs")
     handled = []
     monkeypatch.setattr(_handler(logger), "handleError", handled.append)
-    (tmp_path / "logs" / f"vcp-{DAY}.jsonl").unlink()
+    (tmp_path / "logs" / f"mlverify-{DAY}.jsonl").unlink()
     (tmp_path / "logs").rmdir()
 
     logger.info("nowhere to go")  # no exception

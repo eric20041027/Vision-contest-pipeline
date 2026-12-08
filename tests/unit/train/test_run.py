@@ -19,23 +19,23 @@ from helpers import (
     make_label_set,
     write_images,
 )
-from vcp.core import atomic
-from vcp.core.errors import PlanMismatchError, ValidationFailed, VcpError
-from vcp.core.hashing import sha256_file, sha256_json
-from vcp.core.paths import DatasetPaths
-from vcp.data.access.access import DatasetAccess
-from vcp.data.dataset import Dataset
-from vcp.data.exporters import ExportSpec, export_subset
-from vcp.data.materialize import MaterializeSpec, materialize
-from vcp.data.source_audit import write_source_audit
-from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
-from vcp.measure.provenance import attach_receipts
-from vcp.measure.runs import load_run, run_dir, save_run
-from vcp.train import disk
-from vcp.train import run as run_module
-from vcp.train.disk import GIB, free_gib
-from vcp.train.records import load_record, read_events, save_record
-from vcp.train.run import (
+from mlverify.core import atomic
+from mlverify.core.errors import MLverifyError, PlanMismatchError, ValidationFailed
+from mlverify.core.hashing import sha256_file, sha256_json
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.access.access import DatasetAccess
+from mlverify.data.dataset import Dataset
+from mlverify.data.exporters import ExportSpec, export_subset
+from mlverify.data.materialize import MaterializeSpec, materialize
+from mlverify.data.source_audit import write_source_audit
+from mlverify.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
+from mlverify.measure.provenance import attach_receipts
+from mlverify.measure.runs import load_run, run_dir, save_run
+from mlverify.train import disk
+from mlverify.train import run as run_module
+from mlverify.train.disk import GIB, free_gib
+from mlverify.train.records import load_record, read_events, save_record
+from mlverify.train.run import (
     RUN_BOUND_ELSEWHERE,
     RUN_EXISTS,
     TRAINED_ON_MISMATCH,
@@ -46,14 +46,14 @@ from vcp.train.run import (
     execute,
     train_run,
 )
-from vcp.train.status import status as status_view
-from vcp.train.status import upload_run
+from mlverify.train.status import status as status_view
+from mlverify.train.status import upload_run
 
 # C1 regression: a hand-written loop registers a checkpoint and a note via Session WHILE
 # train_run's child is still running -- train.yaml must keep what Session wrote.
 SESSION_FAKE = """
 from pathlib import Path
-from vcp.train import Session
+from mlverify.train import Session
 
 Path("weights").mkdir(exist_ok=True)
 Path("weights/epoch.pt").write_bytes(b"epoch-weights")
@@ -86,7 +86,7 @@ state.write_text(str(counter + 1))
 # Wave 1b-1: a loop that reads its subset through the reader under the run's session.
 ACCESS_FAKE = """
 from pathlib import Path
-from vcp.train import MaterializedReader
+from mlverify.train import MaterializedReader
 
 with MaterializedReader("tiny", "npy", plan_id="fixed-v1", subset="train") as reader:
     n = sum(1 for _ in reader)
@@ -98,7 +98,7 @@ Path("weights/best.pt").write_bytes(b"best-%d" % n)
 PEEK_FAKE = (
     ACCESS_FAKE
     + """
-from vcp.train import Session
+from mlverify.train import Session
 
 with Session.current().access(subsets={"valA"}) as peek:
     list(peek.iter("valA"))
@@ -110,10 +110,10 @@ with Session.current().access(subsets={"valA"}) as peek:
 ATTEMPT_FAKE = """
 import os
 from pathlib import Path
-from vcp.train import Session
+from mlverify.train import Session
 
 s = Session.current()
-print("VCP_ATTEMPT", os.environ.get("VCP_ATTEMPT"), "SESSION", s.attempt)
+print("MLVERIFY_ATTEMPT", os.environ.get("MLVERIFY_ATTEMPT"), "SESSION", s.attempt)
 with s.access(subsets={"train"}) as access:
     list(access.iter("train"))
 Path("weights").mkdir(exist_ok=True)
@@ -220,7 +220,7 @@ def test_execute_tees_and_reports_exit_code(work, tmp_path):
     )
     assert (code, status) == (0, "finished")
     text = console.read_text(encoding="utf-8")
-    assert "VCP_RUN_ID None" in text and "".join(seen) == text
+    assert "MLVERIFY_RUN_ID None" in text and "".join(seen) == text
     code, status = execute(
         [sys.executable, "fake_train.py", "3"], cwd=work, env=None, console=console, on_line=None
     )
@@ -240,13 +240,13 @@ def test_execute_interrupt_terminates_child(work, tmp_path):
         on_line=boom,
     )
     assert status == "interrupted" and code != 0
-    assert "[vcp] interrupted" in (tmp_path / "c.log").read_text(encoding="utf-8")
+    assert "[mlverify] interrupted" in (tmp_path / "c.log").read_text(encoding="utf-8")
 
 
 def test_execute_terminates_the_child_before_re_raising_any_exception(work, tmp_path, monkeypatch):
     """5-1: only KeyboardInterrupt used to terminate the child. Anything else raised by
     ``on_line`` (a --json writer failing, a bug in the caller) left the child running and
-    ``with Popen`` waiting for it -- a training command sleeping for hours hung vcp with it.
+    ``with Popen`` waiting for it -- a training command sleeping for hours hung mlverify with it.
     Now every exception terminates the child, on a bounded wait, and is re-raised unchanged."""
     (work / "sleeper.py").write_text(SLEEPER, encoding="utf-8")
     real_popen = subprocess.Popen
@@ -313,7 +313,7 @@ def test_train_run_happy_path_writes_run_and_record(roots, work, tmp_path):
         and res.skipped == 0
         and res.warnings == ["venv=inherited"]
     )
-    assert "VCP_RUN_ID r1" in "".join(seen) and "VCP_SEED 7 HASHSEED 7" in "".join(seen)
+    assert "MLVERIFY_RUN_ID r1" in "".join(seen) and "MLVERIFY_SEED 7 HASHSEED 7" in "".join(seen)
     card = load_run(roots.data, "r1")
     assert card.trained_on == ["train"] and card.source.framework == "fake 1.0"
     assert card.source.config_hash == sha256_json([sys.executable, "fake_train.py", "0"])
@@ -333,7 +333,7 @@ def test_train_run_happy_path_writes_run_and_record(roots, work, tmp_path):
         u.verified for u in rec.uploads
     )
     run = run_dir(roots.data, "r1")
-    assert "VCP_RUN_ID r1" in (run / "train" / "console.1.log").read_text(encoding="utf-8")
+    assert "MLVERIFY_RUN_ID r1" in (run / "train" / "console.1.log").read_text(encoding="utf-8")
     env = json.loads((run / "train" / "env.1.json").read_text(encoding="utf-8"))
     assert "pydantic" in env["packages"] and env["taken_at"].endswith("Z")
     assert [e["event"] for e in read_events(roots.data, "r1")] == [
@@ -364,7 +364,7 @@ def test_train_run_config_file_is_copied_and_hashed(roots, work, tmp_path):
 def test_started_event_records_the_checkpoint_globs_as_given(roots, work):
     """spec 2026-10-30 §12: `train status` has to know where the child writes even when nothing
     was ever registered, so the patterns ride on the existing `started` event (free-form, so an
-    older vcp still reads it; `train.yaml` is strict and does not change)."""
+    older mlverify still reads it; `train.yaml` is strict and does not change)."""
     _seed(roots)
     train_run(_spec(roots, work, checkpoints=["weights/*.pt", "extra/**/*.ckpt"]))
     started = read_events(roots.data, "r1")[0]
@@ -537,7 +537,7 @@ def test_each_attempt_records_its_own_command_and_seed(roots, work, tmp_path):
 
 
 def test_resume_closes_an_attempt_left_running_by_a_crash(roots, work, tmp_path):
-    """5-3: an attempt still marked ``running`` is one vcp itself did not survive -- nothing
+    """5-3: an attempt still marked ``running`` is one mlverify itself did not survive -- nothing
     ever came back to close it, so `train status` WARNed about it for the life of the run.
     A --resume is the moment it is certainly not running any more: it becomes ``interrupted``
     with no invented exit code, and the event log says who decided that and when."""
@@ -695,7 +695,9 @@ def test_the_child_knows_its_attempt_and_its_receipts_agree(roots, work):
     (work / "attempt_train.py").write_text(ATTEMPT_FAKE, encoding="utf-8")
     command = [sys.executable, "attempt_train.py"]
     for n in (1, 2, 3):
-        if n == 3:  # vcp itself died during attempt 2: the resume closes it, then runs attempt 3
+        if (
+            n == 3
+        ):  # mlverify itself died during attempt 2: the resume closes it, then runs attempt 3
             rec = load_record(roots.data, "r1")
             crashed = rec.attempts[-1].model_copy(update={"status": "running", "exit_code": None})
             save_record(
@@ -705,7 +707,7 @@ def test_the_child_knows_its_attempt_and_its_receipts_agree(roots, work):
         console = run_dir(roots.data, "r1") / "train" / f"console.{n}.log"
         text = console.read_text(encoding="utf-8")
         assert res.attempt.n == n and res.attempt.status == "finished", text
-        assert f"VCP_ATTEMPT {n} SESSION {n}" in text
+        assert f"MLVERIFY_ATTEMPT {n} SESSION {n}" in text
     ids = [r.artifact_id for r in load_run(roots.data, "r1").access]
     assert ids == ["r1-a1-1", "r1-a2-1", "r1-a3-1"]
 
@@ -777,7 +779,7 @@ def test_train_run_warns_when_the_dataset_has_no_source_audit(roots, work):
 # VCP-040: a loop that attaches what it read, beside what `train run --evidence` attached.
 EVIDENCE_FAKE = """
 from pathlib import Path
-from vcp.train import Session
+from mlverify.train import Session
 
 Path("teacher.jsonl").write_text("t")
 Session.current().attach_evidence("teacher", "teacher.jsonl")
@@ -989,7 +991,7 @@ def test_each_attempt_keeps_its_own_git_record(roots, tmp_path, isolated_git):
 
 
 def _files(roots):
-    """The bytes of what vcp writes for a run before and around its first attempt."""
+    """The bytes of what mlverify writes for a run before and around its first attempt."""
     run = run_dir(roots.data, "r1")
     return {
         name: (run / name).read_bytes() for name in ("run.yaml", "train.yaml", "train.log.jsonl")
@@ -1014,7 +1016,7 @@ def _two_devices(monkeypatch, work):
 def test_train_run_aborts_before_any_write_when_a_run_disk_is_low(roots, work, monkeypatch):
     _seed(roots)
     _low_disk(monkeypatch)
-    with pytest.raises(VcpError, match="^low_disk:") as ei:
+    with pytest.raises(MLverifyError, match="^low_disk:") as ei:
         train_run(_spec(roots, work))
     assert ei.value.status == "ABORT"
     assert set(ei.value.fields) == {"free_gib", "min_free_gib", "disk_path"}
@@ -1027,7 +1029,7 @@ def test_resume_on_a_low_disk_aborts_and_leaves_the_record_as_it_was(roots, work
     train_run(_spec(roots, work))
     before = _files(roots)
     _low_disk(monkeypatch)
-    with pytest.raises(VcpError, match="^low_disk:"):
+    with pytest.raises(MLverifyError, match="^low_disk:"):
         train_run(_spec(roots, work, resume=True))
     assert _files(roots) == before
     assert not (run_dir(roots.data, "r1") / "train" / "console.2.log").exists()
@@ -1045,7 +1047,7 @@ def test_a_low_disk_resume_does_not_close_the_attempt_left_running(roots, work, 
     save_record(roots.data, rec.model_copy(update={"attempts": [crashed]}))
     before = _files(roots)
     _low_disk(monkeypatch)
-    with pytest.raises(VcpError, match="^low_disk:"):
+    with pytest.raises(MLverifyError, match="^low_disk:"):
         train_run(_spec(roots, work, resume=True))
     assert _files(roots) == before
     assert load_record(roots.data, "r1").attempts[0].status == "running"
@@ -1136,7 +1138,7 @@ def test_a_low_checkpoint_volume_aborts_even_when_the_run_volume_has_room(roots,
     _seed(roots)
     (work / "ckpt").mkdir()
     _two_devices(monkeypatch, work)
-    with pytest.raises(VcpError, match="^low_disk:") as ei:
+    with pytest.raises(MLverifyError, match="^low_disk:") as ei:
         train_run(_spec(roots, work, checkpoints=["ckpt/*.pt"], final=None))
     assert ei.value.fields["free_gib"] == 5.0
     assert ei.value.fields["disk_path"] == (work / "ckpt").resolve().as_posix()
@@ -1177,7 +1179,7 @@ SAYS_BUT_OK = 'print("No space left on device")'
 
 def _space_after_child(monkeypatch, gib):
     """The disk reads ROOMY_BYTES until the child has printed its first line and ``gib`` GiB
-    after it -- the room vcp finds when it measures again. Returns the ``on_line`` that flips
+    after it -- the room mlverify finds when it measures again. Returns the ``on_line`` that flips
     it."""
     state = {"printed": False}
     monkeypatch.setattr(
@@ -1284,7 +1286,7 @@ def test_success_and_interruption_are_never_diagnosed(roots, work):
     assert [e for e in read_events(roots.data, "r2") if e.get("key") == "disk_full"] == []
 
 
-def test_vcp_that_cannot_write_its_console_stops_the_child_and_aborts(roots, work):
+def test_mlverify_that_cannot_write_its_console_stops_the_child_and_aborts(roots, work):
     _seed(roots)
     (work / "sleeper.py").write_text(SLEEPER, encoding="utf-8")
 
@@ -1292,10 +1294,10 @@ def test_vcp_that_cannot_write_its_console_stops_the_child_and_aborts(roots, wor
         raise OSError(errno.ENOSPC, "No space left on device")
 
     started = time.monotonic()
-    with pytest.raises(VcpError, match="^disk_full:") as ei:
+    with pytest.raises(MLverifyError, match="^disk_full:") as ei:
         train_run(_spec(roots, work, command=[sys.executable, "sleeper.py"], on_line=full))
     assert ei.value.status == "ABORT"
-    assert ei.value.fields == {"disk_evidence": "vcp"} and time.monotonic() - started < 25
+    assert ei.value.fields == {"disk_evidence": "mlverify"} and time.monotonic() - started < 25
     # the child was stopped (not left sleeping its 30 s), and the attempt is still `running`
     assert load_record(roots.data, "r1").attempts[-1].status == "running"
 
@@ -1326,14 +1328,14 @@ def test_a_train_yaml_that_cannot_be_replaced_aborts_with_disk_full_and_stays_wh
         real_replace(src, dst)
 
     monkeypatch.setattr(atomic.os, "replace", full_disk)
-    with pytest.raises(VcpError, match="^disk_full:") as ei:
+    with pytest.raises(MLverifyError, match="^disk_full:") as ei:
         train_run(_spec(roots, work, resume=True))
-    assert ei.value.fields == {"disk_evidence": "vcp"} and path.read_bytes() == before
+    assert ei.value.fields == {"disk_evidence": "mlverify"} and path.read_bytes() == before
     assert not [p for p in path.parent.iterdir() if atomic.is_tmp_name(p.name)]
 
 
 def test_a_destination_that_is_full_stays_a_plain_os_error(roots, work, tmp_path, monkeypatch):
-    """The upload destination is not vcp's record: the ``upload(...)`` call in ``_upload_all``
+    """The upload destination is not mlverify's record: the ``upload(...)`` call in ``_upload_all``
     is outside ``own_writes``, so a full destination keeps its 0.15 behaviour (an OSError) instead
     of becoming ``disk_full:``."""
     _seed(roots)
@@ -1344,7 +1346,7 @@ def test_a_destination_that_is_full_stays_a_plain_os_error(roots, work, tmp_path
     monkeypatch.setattr(run_module, "upload", full_destination)
     with pytest.raises(OSError, match="No space left") as ei:
         train_run(_spec(roots, work, uploads=[str(tmp_path / "vault")]))
-    assert not isinstance(ei.value, VcpError)
+    assert not isinstance(ei.value, MLverifyError)
 
 
 def _arm_after_upload(monkeypatch):
@@ -1365,14 +1367,14 @@ def _arm_after_upload(monkeypatch):
 def _assert_recovery_is_train_upload(error):
     """The attempt had already finished: ``--resume`` would rerun the training command, so the
     message names the upload command instead."""
-    assert "vcp train upload --run r1 --dest" in str(error) and "--resume" not in str(error)
+    assert "mlverify train upload --run r1 --dest" in str(error) and "--resume" not in str(error)
 
 
 def test_a_train_yaml_that_cannot_be_saved_after_an_upload_aborts_with_disk_full(
     roots, work, tmp_path, monkeypatch
 ):
-    """The bookkeeping after ``upload(...)`` is vcp's own record: ENOSPC there is the same
-    ABORT ``disk_full:`` / ``disk_evidence=vcp`` as anywhere else in ``train run``."""
+    """The bookkeeping after ``upload(...)`` is mlverify's own record: ENOSPC there is the same
+    ABORT ``disk_full:`` / ``disk_evidence=mlverify`` as anywhere else in ``train run``."""
     _seed(roots)
     armed = _arm_after_upload(monkeypatch)
     real_save = run_module.save_record
@@ -1383,9 +1385,9 @@ def test_a_train_yaml_that_cannot_be_saved_after_an_upload_aborts_with_disk_full
         real_save(data_root, record)
 
     monkeypatch.setattr(run_module, "save_record", full_after_upload)
-    with pytest.raises(VcpError, match="^disk_full:") as ei:
+    with pytest.raises(MLverifyError, match="^disk_full:") as ei:
         train_run(_spec(roots, work, uploads=[str(tmp_path / "vault")]))
-    assert ei.value.status == "ABORT" and ei.value.fields == {"disk_evidence": "vcp"}
+    assert ei.value.status == "ABORT" and ei.value.fields == {"disk_evidence": "mlverify"}
     _assert_recovery_is_train_upload(ei.value)
 
 
@@ -1401,9 +1403,9 @@ def test_an_uploaded_event_that_cannot_be_appended_aborts_with_disk_full(
         real_append(data_root, run_id, event, attempt, **payload)
 
     monkeypatch.setattr(run_module, "append_event", full_for_uploaded)
-    with pytest.raises(VcpError, match="^disk_full:") as ei:
+    with pytest.raises(MLverifyError, match="^disk_full:") as ei:
         train_run(_spec(roots, work, uploads=[str(tmp_path / "vault")]))
-    assert ei.value.status == "ABORT" and ei.value.fields == {"disk_evidence": "vcp"}
+    assert ei.value.status == "ABORT" and ei.value.fields == {"disk_evidence": "mlverify"}
     _assert_recovery_is_train_upload(ei.value)
 
 

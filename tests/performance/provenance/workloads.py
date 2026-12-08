@@ -21,27 +21,34 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from vcp.artifact.schema import ArtifactSpec, InputRef
-from vcp.artifact.writer import ArtifactWriter
-from vcp.core.config import dump_yaml_model, load_yaml_model
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.core.hashing import sha256_file, sha256_text
-from vcp.core.paths import DatasetPaths, validate_name
-from vcp.core.time import stamp
-from vcp.data.schema import DatasetCard, Sample, SourceInfo, View, dump_sample, sample_json_line
-from vcp.data.split import SplitPlan, SubsetSpec, save_plan
-from vcp.measure.schema import Reading, RunCard, RunSource
-from vcp.provenance.diff import (
+from mlverify.artifact.schema import ArtifactSpec, InputRef
+from mlverify.artifact.writer import ArtifactWriter
+from mlverify.core.config import dump_yaml_model, load_yaml_model
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.core.hashing import sha256_file, sha256_text
+from mlverify.core.paths import DatasetPaths, validate_name
+from mlverify.core.time import stamp
+from mlverify.data.schema import (
+    DatasetCard,
+    Sample,
+    SourceInfo,
+    View,
+    dump_sample,
+    sample_json_line,
+)
+from mlverify.data.split import SplitPlan, SubsetSpec, save_plan
+from mlverify.measure.schema import Reading, RunCard, RunSource
+from mlverify.provenance.diff import (
     CHANGES_FILE,
     KIND,
     SUMMARY_FILE,
     DatasetDiffSpec,
     create_dataset_diff,
 )
-from vcp.provenance.graph import ProvenanceGraph, build_graph, dataset_version_id
-from vcp.provenance.index import graph_hash
-from vcp.provenance.policy import classify_rows
-from vcp.provenance.schema import (
+from mlverify.provenance.graph import ProvenanceGraph, build_graph, dataset_version_id
+from mlverify.provenance.index import graph_hash
+from mlverify.provenance.policy import classify_rows
+from mlverify.provenance.schema import (
     ChangeDomain,
     ChangeType,
     DatasetDiffSummary,
@@ -333,7 +340,7 @@ def _write_synthetic_history_diff(
     effect_counts: Counter[str] = Counter()
     before_digest = hashlib.sha256()
     after_digest = hashlib.sha256()
-    with tempfile.TemporaryDirectory(prefix=f"vcp-{ident}-", dir=data) as temp:
+    with tempfile.TemporaryDirectory(prefix=f"mlverify-{ident}-", dir=data) as temp:
         spool = Path(temp) / CHANGES_FILE
         with (
             before_paths.samples_jsonl.open("rb") as before_stream,

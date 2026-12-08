@@ -1,4 +1,4 @@
-"""``vcp submit`` through the CLI: VERDICT lines, exit codes, --json. Later tasks append to
+"""``mlverify submit`` through the CLI: VERDICT lines, exit codes, --json. Later tasks append to
 this file."""
 
 import json
@@ -7,6 +7,12 @@ from datetime import timedelta
 import pytest
 from typer.testing import CliRunner
 
+from mlverify.cli import app
+from mlverify.core.config import dump_yaml_model, load_yaml_model
+from mlverify.core.paths import DatasetPaths
+from mlverify.core.time import parse_stamp, stamp, utc_now
+from mlverify.submit.ledger import SubmissionLedger
+from mlverify.submit.schema import LedgerRow, PlatformProfile, Quota
 from submit_fixtures import (
     EVAL,
     OUTDATED_WARNING,
@@ -20,12 +26,6 @@ from submit_fixtures import (
     staged_row,
     uploaded_row,
 )
-from vcp.cli import app
-from vcp.core.config import dump_yaml_model, load_yaml_model
-from vcp.core.paths import DatasetPaths
-from vcp.core.time import parse_stamp, stamp, utc_now
-from vcp.submit.ledger import SubmissionLedger
-from vcp.submit.schema import LedgerRow, PlatformProfile, Quota
 
 runner = CliRunner()
 
@@ -181,7 +181,7 @@ def test_kernel_options_on_a_file_profile_is_a_verdict_fail(pair):
 
 
 def test_record_score_cli(pair):
-    from vcp.core.time import utc_now
+    from mlverify.core.time import utc_now
 
     _ready(pair)
     assert _stage("S1", "good", "good.test").exit_code == 0
@@ -205,10 +205,10 @@ def test_record_score_cli(pair):
 def test_upload_verdict_carries_the_platform_ref_and_detail_into_the_log(roots, monkeypatch):
     """VCP-037: the platform's reply was printed to the console only; it now rides the VERDICT
     (which the log keeps), clipped, next to the ref the read-back found."""
-    from vcp import cli_submit
-    from vcp.submit.actions import UploadOutcome
-    from vcp.submit.platforms import UploadResult
-    from vcp.submit.schema import LedgerRow
+    from mlverify import cli_submit
+    from mlverify.submit.actions import UploadOutcome
+    from mlverify.submit.platforms import UploadResult
+    from mlverify.submit.schema import LedgerRow
 
     reply = "Your submission was queued. " + "It is scored when the notebook finishes. " * 5
 
@@ -219,7 +219,7 @@ def test_upload_verdict_carries_the_platform_ref_and_detail_into_the_log(roots, 
             ts="2026-09-25T08:00:00.000Z",
             submission_id=submission_id,
             at="2026-09-25T08:00:00.000Z",
-            source="vcp",
+            source="mlverify",
             platform_ref=ref,
             message=submission_id,
             confirmed=ref is not None,
@@ -237,7 +237,7 @@ def test_upload_verdict_carries_the_platform_ref_and_detail_into_the_log(roots, 
     assert "platform_ref=51234" in v and "readback=matched" in v
     detail = json.loads(v.split("detail=", 1)[1])  # a quoted VERDICT value is a JSON string
     assert len(detail) == 160 and detail.endswith("...") and reply.startswith(detail[:-3])
-    assert reply in r.output and "vcp submit sync" not in r.output  # the console keeps it all
+    assert reply in r.output and "mlverify submit sync" not in r.output  # the console keeps it all
     logged = "".join(p.read_text(encoding="utf-8") for p in (roots.data / "logs").iterdir())
     assert "Your submission was queued" in logged
     r = runner.invoke(app, ["submit", "upload", "--dataset", "beach-test", "--id", "S2"])
@@ -245,11 +245,11 @@ def test_upload_verdict_carries_the_platform_ref_and_detail_into_the_log(roots, 
     assert r.exit_code == 0 and "status=WARN" in v and "confirmed=false" in v
     assert "platform_ref" not in v and "readback=not_listed" in v and "detail=" in v
     assert "look there for a S2 entry near 2026-09-25T08:00:00.000Z" in r.output
-    assert "`vcp submit sync --dataset beach-test` matches it later" in r.output
+    assert "`mlverify submit sync --dataset beach-test` matches it later" in r.output
 
 
 def test_final_status_report_cli(pair):
-    from vcp.core.time import utc_now
+    from mlverify.core.time import utc_now
 
     _ready(pair)
     assert _stage("S1", "good", "good.test").exit_code == 0
@@ -296,8 +296,8 @@ def test_final_status_report_cli(pair):
     assert "chosen=S1" in v and "needs_reupload=S1" in v and "dry_run=true" in v
     assert "ledger=configs" in v
     # a manual platform has no upload: the re-send goes up by hand and record writes it down
-    assert 'vcp submit record --dataset beach-test --id S1 --at "YYYY-MM-DD HH:MM"' in r.output
-    assert "vcp submit upload" not in r.output
+    assert 'mlverify submit record --dataset beach-test --id S1 --at "YYYY-MM-DD HH:MM"' in r.output
+    assert "mlverify submit upload" not in r.output
     assert "next:" not in r.output and "selection=" not in v  # a last board has nothing to tick
     r = runner.invoke(app, ["submit", "final", "--dataset", "beach-test", "--json"])
     assert r.exit_code == 0, r.output
@@ -316,9 +316,9 @@ def test_status_and_report_cli_show_an_errored_upload_without_warning(pair):
     report ends that upload's line with " errored"."""
     from datetime import timedelta
 
-    from vcp.core.time import parse_stamp, stamp, utc_now
-    from vcp.submit.ledger import SubmissionLedger
-    from vcp.submit.schema import LedgerRow
+    from mlverify.core.time import parse_stamp, stamp, utc_now
+    from mlverify.submit.ledger import SubmissionLedger
+    from mlverify.submit.schema import LedgerRow
 
     _ready(pair)
     assert _stage("S1", "good", "good.test").exit_code == 0
@@ -383,8 +383,8 @@ def test_stage_rejects_duplicate_columns_without_artifacts(pair):
 
 
 def test_stage_allow_missing_warns_with_count(pair):
-    from vcp.measure.predictions import read_predictions, write_predictions
-    from vcp.measure.runs import load_run, prediction_path, save_run
+    from mlverify.measure.predictions import read_predictions, write_predictions
+    from mlverify.measure.runs import load_run, prediction_path, save_run
 
     _ready(pair)
     card = load_run(pair.roots.data, "good.test")
@@ -400,11 +400,11 @@ def test_stage_allow_missing_warns_with_count(pair):
 
 def test_verify_fusion_checks_output_but_does_not_rehash_members(pair):
     """verify pins the output linkage; member-byte audit belongs to fuse build / backup."""
+    from mlverify.fuse.build import BuildSpec, build_run, load_record, write_record
+    from mlverify.fuse.recipes import save_recipe
+    from mlverify.fuse.schema import Member, Recipe
+    from mlverify.measure.runs import prediction_path
     from submit_fixtures import STAMP
-    from vcp.fuse.build import BuildSpec, build_run, load_record, write_record
-    from vcp.fuse.recipes import save_recipe
-    from vcp.fuse.schema import Member, Recipe
-    from vcp.measure.runs import prediction_path
 
     _ready(pair)
     for paths, plan, recipe, members in (
@@ -444,10 +444,10 @@ def test_verify_fusion_checks_output_but_does_not_rehash_members(pair):
 
 
 def test_upload_cli_passes_force_and_no_sync_and_renders_the_new_fields(roots, monkeypatch):
-    from vcp import cli_submit
-    from vcp.submit.actions import UploadOutcome
-    from vcp.submit.platforms import UploadResult
-    from vcp.submit.schema import LedgerRow
+    from mlverify import cli_submit
+    from mlverify.submit.actions import UploadOutcome
+    from mlverify.submit.platforms import UploadResult
+    from mlverify.submit.schema import LedgerRow
 
     seen: dict = {}
 
@@ -458,7 +458,7 @@ def test_upload_cli_passes_force_and_no_sync_and_renders_the_new_fields(roots, m
             ts="2026-09-28T08:00:00.000Z",
             submission_id=submission_id,
             at="2026-09-28T08:00:00.000Z",
-            source="vcp",
+            source="mlverify",
             platform_ref="7",
             message=submission_id,
             confirmed=True,
@@ -486,10 +486,10 @@ def test_upload_cli_passes_force_and_no_sync_and_renders_the_new_fields(roots, m
 def test_upload_cli_prints_cli_warnings_and_the_upgrade_hint(roots, monkeypatch):
     """spec 2026-10-30 §4.2: ``cli_warnings=`` always; > 0 WARNs; a line that says outdated adds
     the upgrade hint; the warning lines are printed as ``cli_warning:``."""
-    from vcp import cli_submit
-    from vcp.cli_submit import OUTDATED_HINT
-    from vcp.submit.actions import UploadOutcome
-    from vcp.submit.platforms import UploadResult
+    from mlverify import cli_submit
+    from mlverify.cli_submit import OUTDATED_HINT
+    from mlverify.submit.actions import UploadOutcome
+    from mlverify.submit.platforms import UploadResult
 
     warnings: list[tuple[str, ...]] = [(OUTDATED_WARNING,)]
 
@@ -499,7 +499,7 @@ def test_upload_cli_prints_cli_warnings_and_the_upgrade_hint(roots, monkeypatch)
             ts="2026-10-30T08:00:00.000Z",
             submission_id=submission_id,
             at="2026-10-30T08:00:00.000Z",
-            source="vcp",
+            source="mlverify",
             platform_ref="7",
             message=submission_id,
             confirmed=True,
@@ -529,7 +529,7 @@ def test_upload_cli_prints_cli_warnings_and_the_upgrade_hint(roots, monkeypatch)
 
 
 def test_cli_warning_lines_name_each_line_and_hint_once_at_the_end():
-    from vcp.cli_submit import OUTDATED_HINT, cli_warning_lines
+    from mlverify.cli_submit import OUTDATED_HINT, cli_warning_lines
 
     assert cli_warning_lines(()) == []
     assert cli_warning_lines(("Warning: a",)) == ["cli_warning: Warning: a"]
@@ -553,7 +553,7 @@ def test_upload_cli_refuses_an_empty_force_reason(roots):
 
 
 def test_record_cli_warns_on_an_id_already_uploaded(pair):
-    from vcp.core.time import utc_now
+    from mlverify.core.time import utc_now
 
     _ready(pair)
     assert _stage("S1", "good", "good.test").exit_code == 0
@@ -782,9 +782,9 @@ def test_status_cli_on_a_last_board_never_warns_about_the_selection(roots):
 
 
 def test_final_and_report_cli_render_the_selection(roots, monkeypatch):
-    from vcp import cli_submit
-    from vcp.submit.final import FinalResult, next_step_hint
-    from vcp.submit.report import ReportRow
+    from mlverify import cli_submit
+    from mlverify.submit.final import FinalResult, next_step_hint
+    from mlverify.submit.report import ReportRow
 
     profile, _ = _best_board(roots)
     result = FinalResult(
@@ -816,7 +816,7 @@ def test_final_and_report_cli_render_the_selection(roots, monkeypatch):
         in r_final.output
     )
     assert (
-        "next: select S1 on the platform, then: vcp submit select --dataset beach-test "
+        "next: select S1 on the platform, then: mlverify submit select --dataset beach-test "
         "--record S1" in r_final.output
     )
     r_report = runner.invoke(app, ["submit", "report", "--dataset", "beach-test"])
@@ -829,8 +829,8 @@ def test_final_and_report_cli_render_the_selection(roots, monkeypatch):
 
 
 def test_final_cli_says_nothing_ticked(roots, monkeypatch):
-    from vcp import cli_submit
-    from vcp.submit.final import FinalResult, next_step_hint
+    from mlverify import cli_submit
+    from mlverify.submit.final import FinalResult, next_step_hint
 
     profile, _ = _best_board(roots)
     result = FinalResult(
@@ -860,8 +860,8 @@ def test_final_cli_says_nothing_ticked(roots, monkeypatch):
 
 
 def test_final_cli_diffs_the_resolved_labels_and_prints_the_recorded_entries(roots, monkeypatch):
-    from vcp import cli_submit
-    from vcp.submit.final import FinalResult
+    from mlverify import cli_submit
+    from mlverify.submit.final import FinalResult
 
     _best_board(roots)
     result = FinalResult(
@@ -887,8 +887,8 @@ def test_final_cli_diffs_the_resolved_labels_and_prints_the_recorded_entries(roo
 
 
 def test_final_cli_without_a_differing_selection_has_no_selection_field(roots, monkeypatch):
-    from vcp import cli_submit
-    from vcp.submit.final import FinalResult, next_step_hint
+    from mlverify import cli_submit
+    from mlverify.submit.final import FinalResult, next_step_hint
 
     profile, _ = _best_board(roots)
     result = FinalResult(

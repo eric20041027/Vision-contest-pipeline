@@ -2,7 +2,7 @@ name: PostgreSQL provenance integration
 on:
   pull_request:
     paths:
-      - "src/vcp/**"
+      - "src/mlverify/**"
       - "tests/helpers.py"
       - "tests/conftest.py"
       - "tests/integration/conftest.py"
@@ -30,7 +30,7 @@ jobs:
         run: |
           password="$(openssl rand -hex 32)"
           echo "::add-mask::$password"
-          printf 'VCP_TEST_PG_PASSWORD=%s\n' "$password" >> "$GITHUB_ENV"
+          printf 'MLVERIFY_TEST_PG_PASSWORD=%s\n' "$password" >> "$GITHUB_ENV"
       - name: Run the shared Compose harness
         shell: pwsh
         run: ./tests/integration/postgres/run.ps1

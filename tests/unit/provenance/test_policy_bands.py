@@ -5,7 +5,7 @@ import math
 import pytest
 from pydantic import ValidationError
 
-from vcp.provenance.policy_bands import (
+from mlverify.provenance.policy_bands import (
     BAND_KINDS,
     EdgesStratum,
     RelativeBand,

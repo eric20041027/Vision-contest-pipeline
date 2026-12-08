@@ -1,20 +1,20 @@
 import pytest
 
 from backup_fixtures import FakeRemote
+from mlverify.backup import dest as destmod
+from mlverify.backup.evidence import build_manifest
+from mlverify.backup.ledger import BackupLedger
+from mlverify.backup.manifest import load_manifest
+from mlverify.backup.pull import pull
+from mlverify.backup.push import push
+from mlverify.backup.status import local_ok, passed, status
+from mlverify.backup.verify import verify
+from mlverify.core.errors import IntegrityError, MLverifyError, PlatformError, ValidationFailed
+from mlverify.core.paths import DatasetPaths
+from mlverify.measure.runs import load_run, run_dir
+from mlverify.train.checkpoints import register
+from mlverify.train.records import load_record, save_record
 from submit_fixtures import EVAL, TEST
-from vcp.backup import dest as destmod
-from vcp.backup.evidence import build_manifest
-from vcp.backup.ledger import BackupLedger
-from vcp.backup.manifest import load_manifest
-from vcp.backup.pull import pull
-from vcp.backup.push import push
-from vcp.backup.status import local_ok, passed, status
-from vcp.backup.verify import verify
-from vcp.core.errors import IntegrityError, PlatformError, ValidationFailed, VcpError
-from vcp.core.paths import DatasetPaths
-from vcp.measure.runs import load_run, run_dir
-from vcp.train.checkpoints import register
-from vcp.train.records import load_record, save_record
 
 
 def _kw(world):
@@ -70,7 +70,7 @@ def test_pull_local_copy_error_restores_and_records(world, monkeypatch):
         raise OSError("disk full")
 
     monkeypatch.setattr(destmod.LocalDest, "get", boom)
-    with pytest.raises(VcpError, match="copy_failed") as ei:
+    with pytest.raises(MLverifyError, match="copy_failed") as ei:
         pull(TEST, "m1", str(vault), tier=2, overwrite=True, **_kw(world))
     assert ei.value.fields["pulled"] == 0
     assert pred.read_bytes() == b"edited locally\n"
@@ -78,7 +78,7 @@ def test_pull_local_copy_error_restores_and_records(world, monkeypatch):
     row = BackupLedger(_paths(world).backup_log).latest("pull", "m1")
     assert row.pulled == 0
     pred.unlink()  # the no-prior-file case: nothing to restore, but still no crash
-    with pytest.raises(VcpError, match="copy_failed"):
+    with pytest.raises(MLverifyError, match="copy_failed"):
         pull(TEST, "m1", str(vault), tier=2, overwrite=True, **_kw(world))
     assert not pred.exists()
 

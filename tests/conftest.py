@@ -25,7 +25,7 @@ def _isolated_roots(tmp_path, monkeypatch):
     """Both roots point into the test's tmp dir and no variable of the tool the machine sets
     reaches the test, under either spelling (``helpers.clear_tool_env``)."""
     from helpers import clear_tool_env
-    from vcp.core.paths import ENV_CONFIGS_ROOT, ENV_DATA_ROOT
+    from mlverify.core.paths import ENV_CONFIGS_ROOT, ENV_DATA_ROOT
 
     clear_tool_env(monkeypatch)
     monkeypatch.setenv(ENV_DATA_ROOT, str(tmp_path / "_data"))
@@ -34,11 +34,11 @@ def _isolated_roots(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _roomy_disk(monkeypatch):
-    """`vcp train run` measures free space before its first write; the runner's own disk must
+    """`mlverify train run` measures free space before its first write; the runner's own disk must
     not decide a test. Every volume reports ROOMY_BYTES free, so the tests that care about disk
     space swap the probe again (``monkeypatch.setattr(disk, "usage", ...)``)."""
     from helpers import ROOMY_BYTES
-    from vcp.train import disk
+    from mlverify.train import disk
 
     monkeypatch.setattr(disk, "usage", lambda path: (ROOMY_BYTES, ROOMY_BYTES))
 
@@ -46,11 +46,11 @@ def _roomy_disk(monkeypatch):
 @pytest.fixture(autouse=True)
 def _code_tracking_off(monkeypatch, _isolated_roots):
     """No editable install is a code root and no child traces its imports unless the test calls
-    helpers.trace_on: the test venv's editable vcp is this whole checkout, which every train
+    helpers.trace_on: the test venv's editable mlverify is this whole checkout, which every train
     run would scan and copy. No snapshot an earlier test took with ``snapshot_inputs`` is tracked:
     ids are content, so a stale entry would turn another test's static ``code_snapshot.*`` input
     into an import check against this pytest process."""
-    from vcp.code import process, roots, trace
+    from mlverify.code import process, roots, trace
 
     monkeypatch.setenv(trace.ENV_CODE_TRACE, "0")  # after _isolated_roots cleared it
     monkeypatch.setattr(roots, "editables_of", lambda raw: [])
@@ -93,7 +93,7 @@ def isolated_git(tmp_path, monkeypatch):
 
 @pytest.fixture
 def work(tmp_path):
-    """A plain working directory for ``vcp train run`` -- no repository -- holding
+    """A plain working directory for ``mlverify train run`` -- no repository -- holding
     ``fake_train.py`` (``helpers.FAKE``). ``tests/unit/train/test_run.py`` has its own, which wins
     there."""
     from helpers import FAKE
@@ -110,6 +110,6 @@ def roots(tmp_path, monkeypatch):
     configs = tmp_path / "configs"
     data.mkdir()
     configs.mkdir()
-    monkeypatch.setenv("VCP_DATA_ROOT", str(data))
-    monkeypatch.setenv("VCP_CONFIGS_ROOT", str(configs))
+    monkeypatch.setenv("MLVERIFY_DATA_ROOT", str(data))
+    monkeypatch.setenv("MLVERIFY_CONFIGS_ROOT", str(configs))
     return SimpleNamespace(data=data, configs=configs)

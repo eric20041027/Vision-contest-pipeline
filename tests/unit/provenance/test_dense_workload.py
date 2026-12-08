@@ -9,6 +9,10 @@ from pathlib import Path
 
 import pytest
 
+from mlverify.core.hashing import sha256_text
+from mlverify.provenance.graph import build_graph
+from mlverify.provenance.schema import ChangeType
+from mlverify.provenance.strategy import HELDOUT_V2_SEEDS
 from performance.provenance.workloads import (
     CALIBRATION_SEEDS,
     DENSE_LEVELS,
@@ -22,10 +26,6 @@ from performance.provenance.workloads import (
     dense_matrix,
     scenario_matrix,
 )
-from vcp.core.hashing import sha256_text
-from vcp.provenance.graph import build_graph
-from vcp.provenance.schema import ChangeType
-from vcp.provenance.strategy import HELDOUT_V2_SEEDS
 
 # Ordered scenario ids of every published matrix, pinned before the dense family was added.
 PINNED_MATRICES = {

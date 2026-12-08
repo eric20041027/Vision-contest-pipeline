@@ -1,12 +1,12 @@
 """One test per real flow, on records shaped the way the real commands write them: the item
-`vcp next` puts first, and that the real CLI would accept its command in that state."""
+`mlverify next` puts first, and that the real CLI would accept its command in that state."""
 
 from __future__ import annotations
 
-from vcp.gates.report import build_report
-from vcp.measure.anchors import anchor_key, set_anchor
-from vcp.measure.metrics import params_key
-from vcp.measure.schema import Anchor
+from mlverify.gates.report import build_report
+from mlverify.measure.anchors import anchor_key, set_anchor
+from mlverify.measure.metrics import params_key
+from mlverify.measure.schema import Anchor
 
 from .accepted import refusals
 from .builders import (
@@ -89,12 +89,12 @@ def test_a_train_run_card_before_any_ingest_is_ingested_not_measured(roots):
     write_train_run(roots, "trained")
     _, report = _next(roots)
     assert report.next.step == "baseline"
-    assert report.next.command.startswith("vcp eval ingest --run trained --dataset demo ")
+    assert report.next.command.startswith("mlverify eval ingest --run trained --dataset demo ")
     _contest(roots, paths)  # another run became the baseline; trained is now a candidate
     write_prereg(paths, "p1", baseline="baseline", candidate="trained")
     _, report = _next(roots)
     assert report.next.step == "judge"
-    assert report.next.command.startswith("vcp eval ingest --run trained ")
+    assert report.next.command.startswith("mlverify eval ingest --run trained ")
 
 
 def test_fuse_build_then_ablate_measures_the_variant_baselines_first(roots):
@@ -105,10 +105,10 @@ def test_fuse_build_then_ablate_measures_the_variant_baselines_first(roots):
         write_reading(paths, m, "valB")
     write_fused_run(roots, "ens", ["a", "b"])
     _, report = _next(roots)
-    assert report.next.command.startswith("vcp fuse ablate --dataset demo --recipe ens ")
+    assert report.next.command.startswith("mlverify fuse ablate --dataset demo --recipe ens ")
     fuse_ablate(roots, "ens", ["a", "b"])
     _, report = _next(roots)
-    assert report.next.command == "vcp eval measure --run fuse-ens-minus-a --metrics accuracy"
+    assert report.next.command == "mlverify eval measure --run fuse-ens-minus-a --metrics accuracy"
     assert not [i for i in report.items if i.step == "claim"]
 
 
@@ -136,7 +136,7 @@ def test_after_final_and_lock_nothing_is_staged_or_uploaded(roots):
     write_final(paths_t, side, ["s1"], ts=LATER)
     _, report = _next(roots, test=TEST)
     assert not [i for i in report.items if i.step in ("stage", "upload")]
-    assert report.next.command == "vcp backup manifest --dataset demo-test --conclusion all"
+    assert report.next.command == "mlverify backup manifest --dataset demo-test --conclusion all"
 
 
 def test_an_errored_upload_gets_no_unseal(roots):
@@ -148,7 +148,7 @@ def test_an_errored_upload_gets_no_unseal(roots):
     write_ledger_row(paths_t, side, "errored", "s2")
     _, report = _next(roots, test=TEST)
     assert not [i for i in report.items if i.subject == "candidate2"]
-    assert report.next.command == "vcp submit final --dataset demo-test --dry-run"
+    assert report.next.command == "mlverify submit final --dataset demo-test --dry-run"
 
 
 def test_a_manifest_from_before_the_final_asks_for_a_new_manifest(roots):
@@ -157,7 +157,7 @@ def test_a_manifest_from_before_the_final_asks_for_a_new_manifest(roots):
     write_backup_row(paths_t, "manifest", "m0", ts=TS)
     write_final(paths_t, side, ["s1"], ts=LATER)
     _, report = _next(roots, test=TEST)
-    assert report.next.command == "vcp backup manifest --dataset demo-test --conclusion all"
+    assert report.next.command == "mlverify backup manifest --dataset demo-test --conclusion all"
 
 
 def test_a_verify_that_reported_drift_is_still_a_verify_item(roots):
@@ -169,7 +169,7 @@ def test_a_verify_that_reported_drift_is_still_a_verify_item(roots):
     write_backup_row(paths_t, "verify", "m1", dest="remote:x", drift=2)
     _, report = _next(roots, test=TEST)
     assert report.next.command == (
-        "vcp backup verify --dataset demo-test --manifest m1 --dest remote:x --tier 1"
+        "mlverify backup verify --dataset demo-test --manifest m1 --dest remote:x --tier 1"
     )
 
 
@@ -187,7 +187,7 @@ def test_a_fused_upload_whose_members_lack_the_sealed_subset_ingests_a_member_fi
     inputs = inputs_for(roots, test=TEST)
     report = build_report(inputs)
     (final,) = [i for i in report.items if i.step == "final"]
-    assert final.command.startswith("vcp eval ingest --run a --dataset demo ")
+    assert final.command.startswith("mlverify eval ingest --run a --dataset demo ")
     assert "--subset holdout " in final.command
     for item in report.items:
         assert "fuse build" not in item.command
@@ -237,7 +237,7 @@ def test_a_pass_whose_predictions_were_replaced_is_neither_judged_again_nor_stag
     _, report = _next(roots, test=TEST)
     assert report.next.step == "judge"
     assert report.next.command == (
-        "vcp eval ingest --run candidate --dataset demo --plan fixed-v1 --subset valB "
+        "mlverify eval ingest --run candidate --dataset demo --plan fixed-v1 --subset valB "
         "--format <format> --src <predictions> --replace"
     )
     assert report.next.then is None

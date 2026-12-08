@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import pytest
 from typer.testing import CliRunner
 
-from vcp.cli import app
-from vcp.provenance.backend import (
+from mlverify.cli import app
+from mlverify.provenance.backend import (
     BackendName,
     MaintenanceResult,
     RequestedStrategy,
@@ -71,7 +71,7 @@ def test_postgres_ingest_reports_complete_decision(monkeypatch, roots):
         configs.append((config, data_root))
         return backend
 
-    monkeypatch.setattr("vcp.cli_provenance.make_backend", factory)
+    monkeypatch.setattr("mlverify.cli_provenance.make_backend", factory)
     args = [
         "provenance",
         "ingest",
@@ -109,7 +109,9 @@ def test_postgres_ingest_reports_complete_decision(monkeypatch, roots):
 
 def test_postgres_auto_without_policy_is_warn(monkeypatch, roots):
     backend = _IngestBackend()
-    monkeypatch.setattr("vcp.cli_provenance.make_backend", lambda config, data, configs: backend)
+    monkeypatch.setattr(
+        "mlverify.cli_provenance.make_backend", lambda config, data, configs: backend
+    )
 
     result = runner.invoke(
         app,
@@ -293,7 +295,7 @@ def test_postgres_driver_error_is_redacted_from_cli_and_log(monkeypatch, roots):
             DriverError("password=TOPSECRET host=private")
         ),
     )
-    monkeypatch.setattr("vcp.provenance.postgres._load_psycopg", lambda: driver)
+    monkeypatch.setattr("mlverify.provenance.postgres._load_psycopg", lambda: driver)
 
     result = runner.invoke(
         app,

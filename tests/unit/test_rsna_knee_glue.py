@@ -5,16 +5,16 @@ import numpy as np
 import pytest
 
 from helpers import contest_module
-from vcp.core.errors import ValidationFailed
-from vcp.data.schema import Labels, Sample, View
-from vcp.train.reader import Record
+from mlverify.core.errors import ValidationFailed
+from mlverify.data.schema import Labels, Sample, View
+from mlverify.train.reader import Record
 
 PROJECT = Path(__file__).resolve().parents[2] / "projects" / "rsna-knee"
 
 
 def test_checkpoint_roundtrip_and_code_drift(knee_data, tmp_path, monkeypatch):
     torch = pytest.importorskip("torch", reason="run this test in the separate training venv")
-    from vcp.core.errors import IntegrityError
+    from mlverify.core.errors import IntegrityError
 
     model = importlib.import_module("rsna_knee.model")
     torch.manual_seed(42)
@@ -47,7 +47,7 @@ def test_bundle_contains_only_declared_artifacts_and_private_notebook(knee_data,
     bundling = importlib.import_module("rsna_knee.bundling")
     wheels = tmp_path / "wheels"
     wheels.mkdir()
-    (wheels / "vcp-0.1.0-py3-none-any.whl").write_bytes(b"test wheel")
+    (wheels / "mlverify-0.1.0-py3-none-any.whl").write_bytes(b"test wheel")
     (wheels / "unrelated.txt").write_text("excluded", encoding="utf-8")
     weights = tmp_path / "model.pt"
     weights.write_bytes(b"test weights")
@@ -184,10 +184,10 @@ def test_project_export_preserves_lineage_and_excludes_report(knee_data, roots, 
     import json
 
     from helpers import make_card
-    from vcp.core.paths import DatasetPaths
-    from vcp.data.dataset import Dataset
-    from vcp.data.schema import Category
-    from vcp.data.split import build_plan, parse_subsets, save_plan
+    from mlverify.core.paths import DatasetPaths
+    from mlverify.data.dataset import Dataset
+    from mlverify.data.schema import Category
+    from mlverify.data.split import build_plan, parse_subsets, save_plan
 
     preparation = importlib.import_module("rsna_knee.preparation")
     paths = DatasetPaths.resolve("tiny")

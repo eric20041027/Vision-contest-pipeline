@@ -32,7 +32,7 @@ manifest、source audit 與 append-only ledger。實作沒有修改 DatasetCard 
 
 ### 2.1 Dataset diff
 
-`vcp data diff` 會：
+`mlverify data diff` 會：
 
 1. 載入兩端 DatasetCard，核對 `samples.jsonl` 整檔 hash。
 2. 驗證可用的 `source_audit`；缺席時完整解析並明示 `grade=fallback`。
@@ -52,7 +52,7 @@ manifest、source audit 與 append-only ledger。實作沒有修改 DatasetCard 
 | 未登記的 nested `meta.*` | `UNKNOWN`，保守要求 REVIEW |
 | added / removed sample | input、training、split、evaluation 全部受影響 |
 
-比賽或資料集特有規則只能透過 plugin registry 擴充，不得寫入 `src/vcp`。
+比賽或資料集特有規則只能透過 plugin registry 擴充，不得寫入 `src/mlverify`。
 
 ### 2.2 Canonical graph 與狀態
 
@@ -100,20 +100,20 @@ ingest checkpoints 與 ingested artifacts。
 ## 3. CLI 介面
 
 ```powershell
-uv run vcp data diff --from OLD --to NEW [--id DIFF_ID] [--plugin MODULE --policy NAME]
+uv run mlverify data diff --from OLD --to NEW [--id DIFF_ID] [--plugin MODULE --policy NAME]
 
-uv run vcp provenance rebuild
-uv run vcp provenance sync
-uv run vcp provenance ingest --artifact DIFF_ID
-uv run vcp provenance impact --dataset DATASET [--sample SAMPLE_ID]
-uv run vcp provenance stale --head DATASET
-uv run vcp provenance explain --entity type:id
-uv run vcp provenance status
-uv run vcp provenance verify-index
+uv run mlverify provenance rebuild
+uv run mlverify provenance sync
+uv run mlverify provenance ingest --artifact DIFF_ID
+uv run mlverify provenance impact --dataset DATASET [--sample SAMPLE_ID]
+uv run mlverify provenance stale --head DATASET
+uv run mlverify provenance explain --entity type:id
+uv run mlverify provenance status
+uv run mlverify provenance verify-index
 ```
 
-所有命令沿用 VCP 契約：human/JSON parity、`--json` 時 stdout 只有 JSON、VERDICT 到 stderr、
-exit `0/1/2` 對應 OK或WARN/FAIL/ABORT。實際參數以 `uv run vcp <group> <command> --help` 為準。
+所有命令沿用 MLverify 契約：human/JSON parity、`--json` 時 stdout 只有 JSON、VERDICT 到 stderr、
+exit `0/1/2` 對應 OK或WARN/FAIL/ABORT。實際參數以 `uv run mlverify <group> <command> --help` 為準。
 
 正常操作順序：
 
@@ -130,14 +130,14 @@ records 本身正確後才刪除或 rebuild index。
 
 | 路徑 | 責任 |
 |---|---|
-| `src/vcp/provenance/schema.py` | strict events、summary、entity/edge/status models |
-| `src/vcp/provenance/policy.py` | generic field-domain/effect policy registry |
-| `src/vcp/provenance/diff.py` | verified dataset diff 計算與 immutable artifact 發布 |
-| `src/vcp/provenance/graph.py` | canonical scanners、deterministic graph、visible gaps |
-| `src/vcp/provenance/views.py` | impact、status、explain 的 full reference semantics |
-| `src/vcp/provenance/index.py` | SQLite schema、rebuild/sync/ingest/checkpoint/verify |
-| `src/vcp/cli_provenance.py` | provenance CLI 與 VERDICT/JSON wiring |
-| `src/vcp/cli.py` | `vcp data diff` 與 provenance app 註冊 |
+| `src/mlverify/provenance/schema.py` | strict events、summary、entity/edge/status models |
+| `src/mlverify/provenance/policy.py` | generic field-domain/effect policy registry |
+| `src/mlverify/provenance/diff.py` | verified dataset diff 計算與 immutable artifact 發布 |
+| `src/mlverify/provenance/graph.py` | canonical scanners、deterministic graph、visible gaps |
+| `src/mlverify/provenance/views.py` | impact、status、explain 的 full reference semantics |
+| `src/mlverify/provenance/index.py` | SQLite schema、rebuild/sync/ingest/checkpoint/verify |
+| `src/mlverify/cli_provenance.py` | provenance CLI 與 VERDICT/JSON wiring |
+| `src/mlverify/cli.py` | `mlverify data diff` 與 provenance app 註冊 |
 | `tests/unit/provenance/` | 48 個 provenance unit/regression tests |
 | `tests/performance/provenance/` | algorithm、production API、real metadata-copy runners |
 
@@ -154,7 +154,7 @@ records 本身正確後才刪除或 rebuild index。
 ### 5.1 完整 regression
 
 ```text
-uv run pytest --cov=vcp
+uv run pytest --cov=mlverify
 1202 passed, 16 skipped in 288.07s
 Total coverage: 95.05%
 ```
@@ -165,8 +165,8 @@ Total coverage: 95.05%
 uv run ruff check .
 uv run ruff format --check .
 git diff --check
-uv run vcp provenance --help
-uv run vcp data diff --help
+uv run mlverify provenance --help
+uv run mlverify data diff --help
 ```
 
 ### 5.2 Real metadata-copy validation
@@ -244,7 +244,7 @@ Final whole-branch re-review 結果：APPROVE，所有已知 HIGH/MEDIUM 均關�
    uv sync
    uv run ruff check .
    uv run ruff format --check .
-   uv run pytest --cov=vcp
+   uv run pytest --cov=mlverify
    ```
 
 5. 合併前重新執行 whole-branch review；本文件的 1,202 tests 只證明 `6ba42b8` 加本交接文件時的
@@ -254,11 +254,11 @@ Final whole-branch re-review 結果：APPROVE，所有已知 HIGH/MEDIUM 均關�
 ## 9. 可直接貼給下一個 agent 的提示（歷史：2026-09-15 合併前，不再適用）
 
 ```text
-請接手 VCP Dataset Evolution and Incremental Provenance。先讀 AGENTS.md、
+請接手 MLverify Dataset Evolution and Incremental Provenance。先讀 AGENTS.md、
 docs/handover/DATASET_EVOLUTION_PROVENANCE_HANDOFF.md、設計 spec、Plan 11 與操作指南。
 功能分支是 codex/dataset-evolution-provenance，基底 main@09af0cc，功能 commit 6ba42b8。
 目前只有本機實作與驗證完成，尚未 push/PR/merge/tag/release。請先核對 git status、commit、
 benchmark JSON 與測試證據；不要碰 codex/vcp-visual-guide checkout 的既有 dirty 文件。
-若任務是整合，先同步最新 main、解決衝突，完整跑 ruff、format check、pytest --cov=vcp，
+若任務是整合，先同步最新 main、解決衝突，完整跑 ruff、format check、pytest --cov=mlverify，
 再做 whole-branch review。沒有直接 remote 證據時不要宣稱已 push、PR、merge 或 release。
 ```

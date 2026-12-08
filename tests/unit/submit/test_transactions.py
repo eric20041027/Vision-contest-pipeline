@@ -9,21 +9,21 @@ import time
 
 from typer.testing import CliRunner
 
+from mlverify.cli import app
+from mlverify.core import lock as lockmod
+from mlverify.core.config import dump_yaml_model
+from mlverify.core.paths import DatasetPaths
+from mlverify.core.time import stamp
+from mlverify.measure.measure import MeasureSpec, measure_run
+from mlverify.submit.adopt import adopt
+from mlverify.submit.final import final, lock, unlock
+from mlverify.submit.ledger import SubmissionLedger
+from mlverify.submit.location import ledger_lock_file, shared_ledger
+from mlverify.submit.profile import init_profile
+from mlverify.submit.report import report, status
+from mlverify.submit.schema import LedgerRow, PlatformProfile
+from mlverify.submit.stage import StageSpec, stage
 from submit_fixtures import EVAL, STAMP, TEST, seed_eval_runs, seed_judgements, seed_test_runs
-from vcp.cli import app
-from vcp.core import lock as lockmod
-from vcp.core.config import dump_yaml_model
-from vcp.core.paths import DatasetPaths
-from vcp.core.time import stamp
-from vcp.measure.measure import MeasureSpec, measure_run
-from vcp.submit.adopt import adopt
-from vcp.submit.final import final, lock, unlock
-from vcp.submit.ledger import SubmissionLedger
-from vcp.submit.location import ledger_lock_file, shared_ledger
-from vcp.submit.profile import init_profile
-from vcp.submit.report import report, status
-from vcp.submit.schema import LedgerRow, PlatformProfile
-from vcp.submit.stage import StageSpec, stage
 
 runner = CliRunner()
 
@@ -33,10 +33,10 @@ runner = CliRunner()
 HOLDER = """
 import os, sys
 from pathlib import Path
-from vcp.core.lock import file_lock
-from vcp.core.time import stamp
-from vcp.submit.ledger import SubmissionLedger
-from vcp.submit.schema import LedgerRow
+from mlverify.core.lock import file_lock
+from mlverify.core.time import stamp
+from mlverify.submit.ledger import SubmissionLedger
+from mlverify.submit.schema import LedgerRow
 with file_lock(Path(sys.argv[1]), command="test.holder", label=sys.argv[2]):
     print(f"held {os.getpid()}", flush=True)
     if sys.stdin.readline().strip() == "write":

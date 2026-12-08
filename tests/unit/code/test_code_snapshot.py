@@ -1,4 +1,4 @@
-"""``vcp.code.snapshot`` (spec 2026-10-31 §4.1, C3): the content-addressed ``code_snapshot``
+"""``mlverify.code.snapshot`` (spec 2026-10-31 §4.1, C3): the content-addressed ``code_snapshot``
 artifact -- one content, one directory; the per-id lock; reuse of an identical snapshot; a
 half-written directory blocks its id; a file that moved between the scan and the copy is drift;
 and the integrity check that compares the artifact with its own index."""
@@ -15,12 +15,12 @@ from pathlib import Path
 
 import pytest
 
-from vcp.artifact import store
-from vcp.artifact import writer as writer_module
-from vcp.artifact.clean import clean
-from vcp.artifact.writer import ArtifactWriter
-from vcp.code import rules, snapshot
-from vcp.code.scan import (
+from mlverify.artifact import store
+from mlverify.artifact import writer as writer_module
+from mlverify.artifact.clean import clean
+from mlverify.artifact.writer import ArtifactWriter
+from mlverify.code import rules, snapshot
+from mlverify.code.scan import (
     IndexEntry,
     RootScan,
     identity_sha256,
@@ -28,7 +28,7 @@ from vcp.code.scan import (
     scan_root,
     snapshot_json_bytes,
 )
-from vcp.code.snapshot import (
+from mlverify.code.snapshot import (
     FILES_DIR,
     INDEX_FILE,
     KIND,
@@ -42,10 +42,10 @@ from vcp.code.snapshot import (
     snapshot_spec,
     write_snapshot,
 )
-from vcp.core import atomic, lock
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.core.lock import file_lock
-from vcp.core.paths import artifact_dir
+from mlverify.core import atomic, lock
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.core.lock import file_lock
+from mlverify.core.paths import artifact_dir
 
 FILES = {"a.py": b"x = 1\r\n", "pkg/b.py": b"y = 2\n", "pkg/c.pyx": b"cdef int z\n"}
 CMD = "test.snapshot"
@@ -274,7 +274,7 @@ def test_an_unreadable_manifest_is_mismatch_too(roots, tmp_path):
 HOLDER = """
 import sys
 from pathlib import Path
-from vcp.core.lock import file_lock
+from mlverify.core.lock import file_lock
 with file_lock(Path(sys.argv[1]), command="test.holder", label=sys.argv[2]):
     print("held", flush=True)
     sys.stdin.readline()
@@ -284,8 +284,8 @@ with file_lock(Path(sys.argv[1]), command="test.holder", label=sys.argv[2]):
 SNAPSHOTTER = """
 import sys, time
 from pathlib import Path
-from vcp.code.scan import scan_root
-from vcp.code.snapshot import write_snapshot
+from mlverify.code.scan import scan_root
+from mlverify.code.snapshot import write_snapshot
 root, data, go = (Path(arg) for arg in sys.argv[1:4])
 while not go.exists():
     time.sleep(0.01)
@@ -386,7 +386,7 @@ def _assert_half_written(roots, scanned, out):
     assert store.is_partial(roots.data, KIND, scanned.snapshot_id)
     failure = json.loads((adir / store.FAILURE).read_text(encoding="utf-8"))
     assert failure["exception"] and failure["message"]
-    # like any interrupted artifact: the id stays claimed until `vcp artifact clean`
+    # like any interrupted artifact: the id stays claimed until `mlverify artifact clean`
     assert write_snapshot(roots.data, scanned, command=CMD).reason == "partial"
 
 
@@ -415,7 +415,7 @@ def test_a_file_deleted_after_the_scan_is_drift(roots, tmp_path, what):
     else:
         (src / "a.py").unlink()
         (src / "a.py").mkdir()
-    out = write_snapshot(roots.data, scanned, command=CMD)  # no FileNotFoundError, no VcpError
+    out = write_snapshot(roots.data, scanned, command=CMD)  # no FileNotFoundError, no MLverifyError
     _assert_half_written(roots, scanned, out)
 
 

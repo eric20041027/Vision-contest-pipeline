@@ -1,12 +1,12 @@
 import pytest
 
-import vcp.data.evidence as evidence_module
+import mlverify.data.evidence as evidence_module
 from helpers import make_label_set, seed_tiny
-from vcp.artifact import store
-from vcp.core.errors import ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import artifact_dir
-from vcp.data.evidence import (
+from mlverify.artifact import store
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import artifact_dir
+from mlverify.data.evidence import (
     IntactMemo,
     RunScope,
     attach_evidence,

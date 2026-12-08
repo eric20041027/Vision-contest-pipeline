@@ -1,7 +1,7 @@
 import pytest
 
-from vcp.core import hashing as h
-from vcp.core.hashing import dir_manifest, manifest_hash
+from mlverify.core import hashing as h
+from mlverify.core.hashing import dir_manifest, manifest_hash
 
 
 def test_canonical_json_is_order_independent():

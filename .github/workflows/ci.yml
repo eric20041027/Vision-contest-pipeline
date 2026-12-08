@@ -60,8 +60,8 @@ jobs:
           enable-cache: true
       - run: uv sync --frozen
       # Integration tests need a real data root and skip without one; unit tests
-      # never touch VCP_DATA_ROOT. Coverage is gated at 80% by pyproject.
-      - run: uv run pytest --cov=vcp
+      # never touch MLVERIFY_DATA_ROOT. Coverage is gated at 80% by pyproject.
+      - run: uv run pytest --cov=mlverify
       # The README's headline example must keep working; it uses a temporary root.
       - name: Quickstart example
         run: uv run python examples/quickstart.py

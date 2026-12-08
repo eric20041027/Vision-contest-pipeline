@@ -11,10 +11,10 @@ import numpy as np
 import pytest
 
 from integration_helpers import load_real
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import Dataset
-from vcp.data.materialize import MaterializeSpec, materialize
-from vcp.data.materialize.manifest import read_manifest
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import Dataset
+from mlverify.data.materialize import MaterializeSpec, materialize
+from mlverify.data.materialize.manifest import read_manifest
 
 pytestmark = pytest.mark.realdata
 NAME = "rsna-knee"

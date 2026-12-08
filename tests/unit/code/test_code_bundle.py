@@ -1,4 +1,4 @@
-"""``vcp.code.bundle`` (spec 2026-10-31 §5.7, controller ruling C4): ``export`` writes the kept
+"""``mlverify.code.bundle`` (spec 2026-10-31 §5.7, controller ruling C4): ``export`` writes the kept
 bytes of a snapshot and its index into a fresh directory, and ``verify_dir`` checks such a
 directory without git and without the repository it came from.
 
@@ -18,13 +18,19 @@ import pytest
 
 from code_fixtures import write_file
 from legacy_names import other_name
-from vcp.code import bundle, rules, scan
-from vcp.code.bundle import VCP_CODE_DIR, ExportResult, VerifyDirResult, export, verify_dir
-from vcp.code.scan import identity_sha256, scan_root, snapshot_json_bytes
-from vcp.code.snapshot import FILES_DIR, INDEX_FILE, SNAPSHOT_FILE, parse_index, write_snapshot
-from vcp.core.errors import IntegrityError, ValidationFailed, VcpError
-from vcp.core.legacy import CODE_EXPORT_DIRS
-from vcp.core.paths import artifact_dir
+from mlverify.code import bundle, rules, scan
+from mlverify.code.bundle import (
+    MLVERIFY_CODE_DIR,
+    ExportResult,
+    VerifyDirResult,
+    export,
+    verify_dir,
+)
+from mlverify.code.scan import identity_sha256, scan_root, snapshot_json_bytes
+from mlverify.code.snapshot import FILES_DIR, INDEX_FILE, SNAPSHOT_FILE, parse_index, write_snapshot
+from mlverify.core.errors import IntegrityError, MLverifyError, ValidationFailed
+from mlverify.core.legacy import CODE_EXPORT_DIRS
+from mlverify.core.paths import artifact_dir
 
 # One byte more than a capped snapshot keeps.
 BIG = b"# " + b"x" * (rules.KEEP_FILE_LIMIT + 1) + b"\n"
@@ -66,8 +72,8 @@ def test_export_writes_the_kept_files_and_the_index(roots, tmp_path):
     out = tmp_path / "somewhere" / "bundle"  # parents are made
     assert export(roots.data, sid, out) == ExportResult(files=3, exported=3, not_kept=0)
     assert _tree(out) == [
-        f"{VCP_CODE_DIR}/{INDEX_FILE}",
-        f"{VCP_CODE_DIR}/{SNAPSHOT_FILE}",
+        f"{MLVERIFY_CODE_DIR}/{INDEX_FILE}",
+        f"{MLVERIFY_CODE_DIR}/{SNAPSHOT_FILE}",
         "a.py",
         "big.py",
         "pkg/b.py",
@@ -76,7 +82,7 @@ def test_export_writes_the_kept_files_and_the_index(roots, tmp_path):
         assert (out / rel).read_bytes() == data
     adir = artifact_dir(roots.data, "code_snapshot", sid)
     for name in (INDEX_FILE, SNAPSHOT_FILE):
-        assert (out / VCP_CODE_DIR / name).read_bytes() == (adir / name).read_bytes()
+        assert (out / MLVERIFY_CODE_DIR / name).read_bytes() == (adir / name).read_bytes()
 
 
 def test_export_of_a_capped_snapshot_leaves_out_what_it_never_kept(roots, tmp_path):
@@ -158,7 +164,7 @@ def test_verify_dir_needs_no_git(roots, tmp_path, monkeypatch):
 
 def test_verify_dir_does_not_depend_on_the_data_root(roots, tmp_path, monkeypatch):
     sid, out = _exported(roots, tmp_path)
-    monkeypatch.setenv("VCP_DATA_ROOT", str(tmp_path / "gone"))
+    monkeypatch.setenv("MLVERIFY_DATA_ROOT", str(tmp_path / "gone"))
     assert verify_dir(out) == _clean(sid)
 
 
@@ -256,9 +262,9 @@ def test_the_walk_for_extras_does_not_enter_a_nested_work_tree(
 )
 def test_an_index_out_of_order_or_with_a_duplicate_is_a_mismatch(roots, tmp_path, rows):
     _, out = _exported(roots, tmp_path)
-    (out / VCP_CODE_DIR / INDEX_FILE).write_bytes((rows % ("0" * 64, "1" * 64)).encode())
+    (out / MLVERIFY_CODE_DIR / INDEX_FILE).write_bytes((rows % ("0" * 64, "1" * 64)).encode())
     res = verify_dir(out)
-    assert res.mismatch == [f"{VCP_CODE_DIR}/{INDEX_FILE}"]
+    assert res.mismatch == [f"{MLVERIFY_CODE_DIR}/{INDEX_FILE}"]
     assert (res.files, res.kept, res.missing, res.not_kept, res.extra) == (0, 0, [], [], [])
     assert res.snapshot_id is None
 
@@ -266,27 +272,27 @@ def test_an_index_out_of_order_or_with_a_duplicate_is_a_mismatch(roots, tmp_path
 def test_an_index_that_is_not_an_index_is_a_mismatch(roots, tmp_path):
     _, out = _exported(roots, tmp_path)
     for junk in (b"not json\n", b'{"path": "a.py"}\n', b"\xff\xfe\n", b'{"path": "a.py"'):
-        (out / VCP_CODE_DIR / INDEX_FILE).write_bytes(junk)
-        assert verify_dir(out).mismatch == [f"{VCP_CODE_DIR}/{INDEX_FILE}"]
+        (out / MLVERIFY_CODE_DIR / INDEX_FILE).write_bytes(junk)
+        assert verify_dir(out).mismatch == [f"{MLVERIFY_CODE_DIR}/{INDEX_FILE}"]
 
 
 def test_an_index_that_lost_a_row_no_longer_matches_its_snapshot_json(roots, tmp_path):
     _, out = _exported(roots, tmp_path)
-    index = out / VCP_CODE_DIR / INDEX_FILE
+    index = out / MLVERIFY_CODE_DIR / INDEX_FILE
     index.write_bytes(b"".join(index.read_bytes().splitlines(keepends=True)[:-1]))
     res = verify_dir(out)
-    assert res.mismatch == [f"{VCP_CODE_DIR}/{SNAPSHOT_FILE}"]
+    assert res.mismatch == [f"{MLVERIFY_CODE_DIR}/{SNAPSHOT_FILE}"]
     assert res.files == 2  # what the index lists is still checked
 
 
 def test_a_snapshot_json_that_was_edited_or_removed_is_a_mismatch(roots, tmp_path):
     _, out = _exported(roots, tmp_path)
-    path = out / VCP_CODE_DIR / SNAPSHOT_FILE
+    path = out / MLVERIFY_CODE_DIR / SNAPSHOT_FILE
     original = path.read_bytes()
     path.write_bytes(original.replace(b'"files": 3', b'"files": 4'))
-    assert verify_dir(out) == _clean(None, mismatch=[f"{VCP_CODE_DIR}/{SNAPSHOT_FILE}"])
+    assert verify_dir(out) == _clean(None, mismatch=[f"{MLVERIFY_CODE_DIR}/{SNAPSHOT_FILE}"])
     path.unlink()
-    assert verify_dir(out) == _clean(None, mismatch=[f"{VCP_CODE_DIR}/{SNAPSHOT_FILE}"])
+    assert verify_dir(out) == _clean(None, mismatch=[f"{MLVERIFY_CODE_DIR}/{SNAPSHOT_FILE}"])
 
 
 def test_a_directory_that_was_never_exported_is_not_found(tmp_path):
@@ -305,7 +311,7 @@ def test_a_directory_with_too_many_entries_is_too_large(roots, tmp_path, monkeyp
 
 
 def test_the_marker_directory_name_is_the_one_the_spec_names():
-    assert bundle.VCP_CODE_DIR == ".vcp-code"
+    assert bundle.MLVERIFY_CODE_DIR == ".mlverify-code"
 
 
 # -- which snapshot the directory is --------------------------------------------------------------
@@ -315,7 +321,7 @@ def _rewrite_a(out: Path, data: bytes) -> None:
     """Put other bytes in ``a.py`` and give its index row the new sha and size -- all but
     ``snapshot.json``."""
     (out / "a.py").write_bytes(data)
-    index = out / VCP_CODE_DIR / INDEX_FILE
+    index = out / MLVERIFY_CODE_DIR / INDEX_FILE
     rows = [json.loads(line) for line in index.read_text(encoding="utf-8").splitlines()]
     for row in rows:
         if row["path"] == "a.py":
@@ -340,15 +346,15 @@ def test_a_file_and_its_row_rewritten_without_snapshot_json_is_a_mismatch(roots,
     _, out = _exported(roots, tmp_path)
     _rewrite_a(out, b"a = 999\n")
     res = verify_dir(out)
-    assert res.mismatch == [f"{VCP_CODE_DIR}/{SNAPSHOT_FILE}"] and res.snapshot_id is None
+    assert res.mismatch == [f"{MLVERIFY_CODE_DIR}/{SNAPSHOT_FILE}"] and res.snapshot_id is None
     assert (res.missing, res.not_kept, res.extra) == ([], [], [])
 
 
 def test_a_directory_rewritten_with_its_snapshot_json_verifies_as_another_snapshot(roots, tmp_path):
     sid, out = _exported(roots, tmp_path)
     _rewrite_a(out, b"a = 999\n")
-    index = parse_index((out / VCP_CODE_DIR / INDEX_FILE).read_bytes())
-    (out / VCP_CODE_DIR / SNAPSHOT_FILE).write_bytes(snapshot_json_bytes(index))
+    index = parse_index((out / MLVERIFY_CODE_DIR / INDEX_FILE).read_bytes())
+    (out / MLVERIFY_CODE_DIR / SNAPSHOT_FILE).write_bytes(snapshot_json_bytes(index))
     res = verify_dir(out)
     assert (res.mismatch, res.missing, res.not_kept, res.extra) == ([], [], [], [])
     assert res.snapshot_id == f"code-{identity_sha256(index)[:16]}" != sid
@@ -418,22 +424,22 @@ def test_a_junction_above_an_index_path_is_a_mismatch_and_is_not_read(roots, tmp
 
 def test_a_snapshot_json_that_is_a_directory_is_a_mismatch(roots, tmp_path):
     _, out = _exported(roots, tmp_path)
-    (out / VCP_CODE_DIR / SNAPSHOT_FILE).unlink()
-    (out / VCP_CODE_DIR / SNAPSHOT_FILE).mkdir()
-    assert verify_dir(out) == _clean(None, mismatch=[f"{VCP_CODE_DIR}/{SNAPSHOT_FILE}"])
+    (out / MLVERIFY_CODE_DIR / SNAPSHOT_FILE).unlink()
+    (out / MLVERIFY_CODE_DIR / SNAPSHOT_FILE).mkdir()
+    assert verify_dir(out) == _clean(None, mismatch=[f"{MLVERIFY_CODE_DIR}/{SNAPSHOT_FILE}"])
 
 
 def test_an_index_that_is_a_directory_is_a_mismatch(roots, tmp_path):
     _, out = _exported(roots, tmp_path)
-    (out / VCP_CODE_DIR / INDEX_FILE).unlink()
-    (out / VCP_CODE_DIR / INDEX_FILE).mkdir()
+    (out / MLVERIFY_CODE_DIR / INDEX_FILE).unlink()
+    (out / MLVERIFY_CODE_DIR / INDEX_FILE).mkdir()
     res = verify_dir(out)
-    assert res.mismatch == [f"{VCP_CODE_DIR}/{INDEX_FILE}"] and res.snapshot_id is None
+    assert res.mismatch == [f"{MLVERIFY_CODE_DIR}/{INDEX_FILE}"] and res.snapshot_id is None
 
 
 def test_a_snapshot_json_that_is_a_symlink_is_a_mismatch(roots, tmp_path):
     _, out = _exported(roots, tmp_path)
-    own = out / VCP_CODE_DIR / SNAPSHOT_FILE
+    own = out / MLVERIFY_CODE_DIR / SNAPSHOT_FILE
     copy = tmp_path / "elsewhere.json"
     copy.write_bytes(own.read_bytes())  # the right bytes, from outside
     own.unlink()
@@ -441,7 +447,7 @@ def test_a_snapshot_json_that_is_a_symlink_is_a_mismatch(roots, tmp_path):
         os.symlink(copy, own)
     except (OSError, NotImplementedError):
         pytest.skip("this OS cannot create symlinks here")
-    assert verify_dir(out).mismatch == [f"{VCP_CODE_DIR}/{SNAPSHOT_FILE}"]
+    assert verify_dir(out).mismatch == [f"{MLVERIFY_CODE_DIR}/{SNAPSHOT_FILE}"]
 
 
 # -- the walk for extras --------------------------------------------------------------------------
@@ -457,7 +463,7 @@ def test_a_subdirectory_that_cannot_be_read_stops_the_walk(roots, tmp_path, monk
         return real(path)
 
     monkeypatch.setattr(scan.os, "scandir", denied)
-    with pytest.raises(VcpError, match="^code_unavailable:") as ei:
+    with pytest.raises(MLverifyError, match="^code_unavailable:") as ei:
         verify_dir(out)
     assert ei.value.status == "ABORT" and ei.value.fields["cause"] == "unreadable"
 
@@ -469,7 +475,7 @@ def test_a_file_that_cannot_be_read_is_code_unavailable(roots, tmp_path, monkeyp
         raise PermissionError(13, "denied")
 
     monkeypatch.setattr(bundle, "sha256_file", denied)
-    with pytest.raises(VcpError, match="^code_unavailable: ") as seen:
+    with pytest.raises(MLverifyError, match="^code_unavailable: ") as seen:
         verify_dir(out)
     assert seen.value.status == "ABORT" and seen.value.fields["cause"] == "unreadable"
 
@@ -500,23 +506,23 @@ def test_what_the_link_check_calls_a_link_is_never_hashed(roots, tmp_path, monke
 
 # -- the export directory under either name -------------------------------------------------------
 
-# ``export`` writes VCP_CODE_DIR; the other spelling of it comes from the table (before the
+# ``export`` writes MLVERIFY_CODE_DIR; the other spelling of it comes from the table (before the
 # rename that is the new name, after it the old one, and either has to read)
-OTHER_CODE_DIR = other_name(CODE_EXPORT_DIRS, VCP_CODE_DIR)
+OTHER_CODE_DIR = other_name(CODE_EXPORT_DIRS, MLVERIFY_CODE_DIR)
 
 
 def test_verify_dir_reads_an_export_under_the_other_name(roots, tmp_path):
     sid, out = _exported(roots, tmp_path)
     before = verify_dir(out)
-    (out / VCP_CODE_DIR).rename(out / OTHER_CODE_DIR)
-    assert not (out / VCP_CODE_DIR).exists()
+    (out / MLVERIFY_CODE_DIR).rename(out / OTHER_CODE_DIR)
+    assert not (out / MLVERIFY_CODE_DIR).exists()
 
     assert verify_dir(out) == before == _clean(sid)
 
 
 def test_verify_dir_names_the_directory_it_found_in_a_mismatch(roots, tmp_path):
     _sid, out = _exported(roots, tmp_path)
-    (out / VCP_CODE_DIR).rename(out / OTHER_CODE_DIR)
+    (out / MLVERIFY_CODE_DIR).rename(out / OTHER_CODE_DIR)
     (out / OTHER_CODE_DIR / SNAPSHOT_FILE).write_bytes(b"{}\n")
 
     assert verify_dir(out).mismatch == [f"{OTHER_CODE_DIR}/{SNAPSHOT_FILE}"]
@@ -524,11 +530,11 @@ def test_verify_dir_names_the_directory_it_found_in_a_mismatch(roots, tmp_path):
 
 def test_verify_dir_refuses_both_export_dirs(roots, tmp_path):
     _sid, out = _exported(roots, tmp_path)
-    shutil.copytree(out / VCP_CODE_DIR, out / OTHER_CODE_DIR)
+    shutil.copytree(out / MLVERIFY_CODE_DIR, out / OTHER_CODE_DIR)
 
     with pytest.raises(ValidationFailed, match="invalid:") as caught:
         verify_dir(out)
-    assert VCP_CODE_DIR in str(caught.value) and OTHER_CODE_DIR in str(caught.value)
+    assert MLVERIFY_CODE_DIR in str(caught.value) and OTHER_CODE_DIR in str(caught.value)
 
 
 def test_verify_dir_with_neither_export_dir_is_not_found(tmp_path):

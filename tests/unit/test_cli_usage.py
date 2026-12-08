@@ -7,8 +7,8 @@ import sys
 
 import pytest
 
-import vcp
-from vcp.cli import main
+import mlverify
+from mlverify.cli import main
 
 USAGE = 'VERDICT cmd=usage status=ABORT reason="usage: '
 
@@ -86,7 +86,7 @@ def test_a_command_that_aborts_itself_prints_only_its_own_verdict(capsys, tmp_pa
 def test_the_module_entry_point_is_the_same_main():
     """``python -m <package>``: the real exit code and the two streams of a refused line."""
     r = subprocess.run(
-        [sys.executable, "-m", vcp.__name__, "eval", "status", "--datset", "x"],
+        [sys.executable, "-m", mlverify.__name__, "eval", "status", "--datset", "x"],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -111,8 +111,8 @@ def test_a_data_root_that_cannot_be_resolved_prints_no_traceback(tmp_path):
     module's last-resort handler."""
     code = (
         "import sys\n"
-        f"import {vcp.__name__}.cli_common as common\n"
-        f"from {vcp.__name__}.core.errors import ValidationFailed\n"
+        f"import {mlverify.__name__}.cli_common as common\n"
+        f"from {mlverify.__name__}.core.errors import ValidationFailed\n"
         "def refuse(override=None):\n"
         "    raise ValidationFailed('renamed: the data root moved')\n"
         "def body():\n"

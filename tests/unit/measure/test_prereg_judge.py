@@ -14,29 +14,29 @@ from helpers import (
     regression_samples,
     write_images,
 )
-from vcp.core.errors import (
+from mlverify.core.errors import (
     IntegrityError,
     PlanMismatchError,
     RegistryError,
     SealedSubsetError,
     ValidationFailed,
 )
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import DatasetPaths
-from vcp.core.time import stamp
-from vcp.data.access.access import DatasetAccess
-from vcp.data.dataset import Dataset
-from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
-from vcp.fuse.build import BuildSpec, build_run
-from vcp.fuse.recipes import save_recipe
-from vcp.fuse.schema import Member, Recipe
-from vcp.measure.ingest import IngestSpec, ingest
-from vcp.measure.judge import T_CAP, JudgeSpec, _append_judgement, _t, judge_prereg
-from vcp.measure.ledger import ReadingsLedger, append_row, read_rows, reading_id
-from vcp.measure.measure import MeasureSpec, measure_run
-from vcp.measure.metrics import METRICS, params_key, register_metric
-from vcp.measure.predictions import write_predictions
-from vcp.measure.prereg import (
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import DatasetPaths
+from mlverify.core.time import stamp
+from mlverify.data.access.access import DatasetAccess
+from mlverify.data.dataset import Dataset
+from mlverify.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
+from mlverify.fuse.build import BuildSpec, build_run
+from mlverify.fuse.recipes import save_recipe
+from mlverify.fuse.schema import Member, Recipe
+from mlverify.measure.ingest import IngestSpec, ingest
+from mlverify.measure.judge import T_CAP, JudgeSpec, _append_judgement, _t, judge_prereg
+from mlverify.measure.ledger import ReadingsLedger, append_row, read_rows, reading_id
+from mlverify.measure.measure import MeasureSpec, measure_run
+from mlverify.measure.metrics import METRICS, params_key, register_metric
+from mlverify.measure.predictions import write_predictions
+from mlverify.measure.prereg import (
     claim_params_key,
     claimed_cells,
     create_prereg,
@@ -46,10 +46,10 @@ from vcp.measure.prereg import (
     prereg_time,
     registered_claims,
 )
-from vcp.measure.provenance import attach_receipts
-from vcp.measure.runs import load_run, replacements, save_run
-from vcp.measure.schema import Judgement, MetricResult, PreRegistration, SubsetJudgement
-from vcp.measure.sigma import SigmaSpec, estimate_sigma
+from mlverify.measure.provenance import attach_receipts
+from mlverify.measure.runs import load_run, replacements, save_run
+from mlverify.measure.schema import Judgement, MetricResult, PreRegistration, SubsetJudgement
+from mlverify.measure.sigma import SigmaSpec, estimate_sigma
 
 COCO_PARAMS = {"iou": "50:95", "max_dets": "100"}
 CREATED_AT = "2026-09-04T00:00:00.000Z"
@@ -273,7 +273,7 @@ def test_create_prereg_leaves_no_yaml_when_the_log_append_fails(roots, tmp_path,
     def boom(*args, **kwargs):
         raise OSError("no space left on device")
 
-    monkeypatch.setattr("vcp.measure.prereg.append_row", boom)
+    monkeypatch.setattr("mlverify.measure.prereg.append_row", boom)
     with pytest.raises(OSError, match="no space"):
         create_prereg(paths, _pr(), _ledger(paths))
     assert list_preregs(paths) == [] and prereg_time(paths, "p001") is None
@@ -712,7 +712,7 @@ def test_judge_needs_unseal_and_reason_for_a_sealed_subset(roots, tmp_path):
     j = _judge(roots, "sealed-claim", unseal=True, reason="final read")
     assert j.per_subset  # decided at all -- the sealed subset was readable through the judge
     after = unseal_log.read_text(encoding="utf-8").splitlines()
-    assert len(after) == len(before) + 1 and '"caller": "vcp eval judge"' in after[-1]
+    assert len(after) == len(before) + 1 and '"caller": "mlverify eval judge"' in after[-1]
 
 
 def _ingest(roots, run_id, subset, src, *, replace=False):
@@ -765,7 +765,7 @@ def test_predictions_measured_under_another_run_id_cannot_be_claimed(roots, tmp_
 
 def test_a_plain_run_declaring_the_fuse_framework_is_not_exempt(roots, tmp_path):
     """`--framework` is free text: only a run with a fusion record is a fusion. (The ingest
-    guard refuses a second subset into an existing `vcp.fuse` run, so the fake has one.)"""
+    guard refuses a second subset into an existing `mlverify.fuse` run, so the fake has one.)"""
     ds, plan, paths = det_with_runs(roots, tmp_path, n=40)
     _measure(roots, "perfect")
     # judge time: the claim names a run that does not exist yet
@@ -785,7 +785,7 @@ def test_a_plain_run_declaring_the_fuse_framework_is_not_exempt(roots, tmp_path)
                 format="jsonl",
                 src=src,
                 trained_on=["train"],
-                framework="vcp.fuse",
+                framework="mlverify.fuse",
                 data_root=roots.data,
                 configs_root=roots.configs,
             )
@@ -795,7 +795,7 @@ def test_a_plain_run_declaring_the_fuse_framework_is_not_exempt(roots, tmp_path)
     assert j.verdict == "INVALID" and j.reasons == ["measured_as_another_run: valA as noisy"]
     # claim time
     card = load_run(roots.data, "fake")
-    assert card.source.framework == "vcp.fuse"
+    assert card.source.framework == "mlverify.fuse"
     assert (
         card.predictions["valA"].sha256 == load_run(roots.data, "noisy").predictions["valA"].sha256
     )

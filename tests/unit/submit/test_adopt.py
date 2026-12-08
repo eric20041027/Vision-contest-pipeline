@@ -1,4 +1,4 @@
-"""``vcp submit ledger adopt`` (spec 2026-09-28 §4.1) on profiles written straight to disk, and
+"""``mlverify submit ledger adopt`` (spec 2026-09-28 §4.1) on profiles written straight to disk, and
 the ``not_adopted:`` every submit command says before it."""
 
 import json
@@ -9,17 +9,17 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from mlverify.cli import app
+from mlverify.core import lock as lockmod
+from mlverify.core.config import dump_yaml_model
+from mlverify.core.errors import MLverifyError, ValidationFailed
+from mlverify.core.paths import DatasetPaths
+from mlverify.submit.adopt import adopt, merge_ledgers
+from mlverify.submit.ledger import SubmissionLedger
+from mlverify.submit.location import ledger_lock_file, locate, shared_ledger
+from mlverify.submit.schema import Artifact, Gate, LedgerRow, Pairing, PlatformProfile, Staged
+from mlverify.submit.stage import stage_json
 from submit_fixtures import ledger_of, selected_row
-from vcp.cli import app
-from vcp.core import lock as lockmod
-from vcp.core.config import dump_yaml_model
-from vcp.core.errors import ValidationFailed, VcpError
-from vcp.core.paths import DatasetPaths
-from vcp.submit.adopt import adopt, merge_ledgers
-from vcp.submit.ledger import SubmissionLedger
-from vcp.submit.location import ledger_lock_file, locate, shared_ledger
-from vcp.submit.schema import Artifact, Gate, LedgerRow, Pairing, PlatformProfile, Staged
-from vcp.submit.stage import stage_json
 
 runner = CliRunner()
 T = [f"2026-09-28T0{h}:00:00.000Z" for h in range(6)]
@@ -31,7 +31,7 @@ T = [f"2026-09-28T0{h}:00:00.000Z" for h in range(6)]
 HOLDER = """
 import os, sys
 from pathlib import Path
-from vcp.core.lock import file_lock
+from mlverify.core.lock import file_lock
 with file_lock(Path(sys.argv[1]), command="test.holder", label=sys.argv[2]):
     print(f"held {os.getpid()}", flush=True)
     sys.stdin.readline()
@@ -131,7 +131,7 @@ def _stage_dir(paths, sid, dataset="t"):
         gate=Gate(admission="PASS"),
         profile_sha256="p" * 64,
         staged_at=T[0],
-        vcp_version="0",
+        mlverify_version="0",
     )
     path = stage_json(paths, sid)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -201,7 +201,7 @@ def test_merge_orders_by_time_across_sources():
 
 def test_merge_dedupes_by_parsed_content_not_raw_bytes(tmp_path):
     """spec 2026-09-28 §4.1: the same row written with its JSON keys in a different order (two
-    vcp versions, or two editors, serializing the same event) is still one row -- dedup
+    mlverify versions, or two editors, serializing the same event) is still one row -- dedup
     compares parsed fields, not the source text."""
     row = _staged("S1", T[0])
     canonical = row.model_dump_json(exclude_none=True)
@@ -362,7 +362,7 @@ def test_adopt_locks_each_source_while_reading_it(roots, monkeypatch):
     monkeypatch.setattr(lockmod, "RETRY_SECONDS", 0.05)
     proc, pid = _hold(ledger_lock_file(paths, source), str(source))
     try:
-        with pytest.raises(VcpError, match="locked:"):
+        with pytest.raises(MLverifyError, match="locked:"):
             adopt("t", **_kw(roots))
     finally:
         _release(proc)

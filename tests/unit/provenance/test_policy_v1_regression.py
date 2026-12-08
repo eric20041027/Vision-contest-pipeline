@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from vcp.core.hashing import sha256_file
-from vcp.provenance.strategy import (
+from mlverify.core.hashing import sha256_file
+from mlverify.provenance.strategy import (
     POLICY_VERSION,
     MaintenanceFeatures,
     load_policy_artifact,

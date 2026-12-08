@@ -3,9 +3,9 @@ import hashlib
 import pytest
 
 from helpers import git, git_repo
-from vcp.core.errors import ValidationFailed
-from vcp.train import gitstate
-from vcp.train.gitstate import (
+from mlverify.core.errors import ValidationFailed
+from mlverify.train import gitstate
+from mlverify.train.gitstate import (
     changed_since,
     parse_porcelain,
     probe,
@@ -13,7 +13,7 @@ from vcp.train.gitstate import (
     require_clean,
     warning,
 )
-from vcp.train.schema import GitInfo
+from mlverify.train.schema import GitInfo
 
 pytestmark = pytest.mark.usefixtures("isolated_git")
 
@@ -220,7 +220,7 @@ def test_a_submodule_pointer_change_applies_whatever_the_users_diff_submodule(tm
 
 def test_an_inherited_git_dir_cannot_point_the_probes_at_another_repository(tmp_path, monkeypatch):
     """I3: ``GIT_DIR`` left by a git hook, ``git submodule foreach`` or a shell must not make
-    vcp record another repository, or copy that repository's content into the patch."""
+    mlverify record another repository, or copy that repository's content into the patch."""
     repo = git_repo(tmp_path / "repo")
     other = git_repo(tmp_path / "other", {"secret.cfg": b"token=old\n"})
     (other / "secret.cfg").write_bytes(b"token=new\n")
@@ -265,7 +265,7 @@ def test_a_failed_patch_write_leaves_no_tmp_behind(tmp_path, monkeypatch):
 
 def test_config_given_through_the_environment_still_applies(tmp_path, monkeypatch):
     """Config passed through the environment (``GIT_CONFIG_COUNT`` pairs, the way containers and
-    CI mark a mounted checkout as a safe.directory) reaches vcp's git calls, as it reaches git
+    CI mark a mounted checkout as a safe.directory) reaches mlverify's git calls, as it reaches git
     itself when git switches to another repository: only the variables that pick the repository
     are dropped."""
     repo = git_repo(tmp_path / "repo")

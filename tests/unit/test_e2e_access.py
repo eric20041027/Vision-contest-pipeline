@@ -1,5 +1,5 @@
 """Audit release-gate scenarios 1 and 2 through the CLI (spec 13): a training loop that reads
-its subset through the reader under `vcp train run` leaves a receipt that grades the run; a
+its subset through the reader under `mlverify train run` leaves a receipt that grades the run; a
 loop that also peeks at valA is caught -- `train run` warns, `measure` drops valA, `judge`
 on valA is INVALID; a profile that requires receipts refuses a declared run and admits a
 receipt-backed one; the sealed subset cannot be read without an unseal, id or no id."""
@@ -11,25 +11,25 @@ import pytest
 from typer.testing import CliRunner
 
 from helpers import det_samples, make_card, noisy_predictions, perfect_predictions, write_images
+from mlverify.cli import app
+from mlverify.core.errors import AccessDeniedError, SealedSubsetError
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.access.access import DatasetAccess
+from mlverify.data.dataset import Dataset
+from mlverify.data.materialize import MaterializeSpec, materialize
+from mlverify.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
+from mlverify.measure.predictions import write_predictions
+from mlverify.measure.provenance import attach_receipts
+from mlverify.measure.runs import load_run, save_run
+from mlverify.submit.profile import init_profile
+from mlverify.submit.schema import PlatformProfile
 from submit_fixtures import EVAL, STAMP, TEST, seed_eval_runs, seed_judgements, seed_test_runs
-from vcp.cli import app
-from vcp.core.errors import AccessDeniedError, SealedSubsetError
-from vcp.core.paths import DatasetPaths
-from vcp.data.access.access import DatasetAccess
-from vcp.data.dataset import Dataset
-from vcp.data.materialize import MaterializeSpec, materialize
-from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
-from vcp.measure.predictions import write_predictions
-from vcp.measure.provenance import attach_receipts
-from vcp.measure.runs import load_run, save_run
-from vcp.submit.profile import init_profile
-from vcp.submit.schema import PlatformProfile
 
 runner = CliRunner()
 
 ACCESS_FAKE = """
 from pathlib import Path
-from vcp.train import MaterializedReader
+from mlverify.train import MaterializedReader
 
 with MaterializedReader("flow", "npy", plan_id="fixed-v1", subset="train") as reader:
     n = sum(1 for _ in reader)
@@ -40,7 +40,7 @@ Path("weights/best.pt").write_bytes(b"best-%d" % n)
 PEEK_FAKE = (
     ACCESS_FAKE
     + """
-from vcp.train import Session
+from mlverify.train import Session
 
 with Session.current().access(subsets={"valA"}) as peek:
     list(peek.iter("valA"))

@@ -14,7 +14,7 @@ body:
       label: What happened
       description: What you ran, what you expected, and what you got instead.
       placeholder: |
-        $ uv run vcp eval measure --run baseline
+        $ uv run mlverify eval measure --run baseline
         Expected one reading per eval subset; got ABORT instead.
     validations:
       required: true
@@ -43,7 +43,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Output of `uv run vcp version`.
+      description: Output of `uv run mlverify version`.
       placeholder: 0.8.0+ga537f35…
     validations:
       required: true

@@ -16,10 +16,10 @@ from compat_v0170 import (
     TRAIN_YAML_0170,
 )
 from legacy_names import as_written
-from vcp.core.config import dump_yaml_model, load_yaml_model
-from vcp.measure.schema import RunCard
-from vcp.submit.schema import PlatformProfile, Staged
-from vcp.train.schema import EnvSnapshot, TrainRecord
+from mlverify.core.config import dump_yaml_model, load_yaml_model
+from mlverify.measure.schema import RunCard
+from mlverify.submit.schema import PlatformProfile, Staged
+from mlverify.train.schema import EnvSnapshot, TrainRecord
 
 
 @pytest.mark.parametrize(
@@ -45,7 +45,7 @@ def test_old_env_json_still_loads(text):
 
 def test_a_0170_submit_yaml_keeps_its_bytes(tmp_path):
     """A profile without ``require_code`` loads and is written back as it was: the default is
-    never written (spec §4.7), so ``vcp submit init`` still writes what 0.17 reads."""
+    never written (spec §4.7), so ``mlverify submit init`` still writes what 0.17 reads."""
     source = tmp_path / "in" / "submit.yaml"
     source.parent.mkdir()
     source.write_bytes(SUBMIT_YAML_0170.encode("utf-8"))

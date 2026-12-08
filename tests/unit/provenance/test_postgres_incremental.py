@@ -10,18 +10,18 @@ import pytest
 from typer.testing import CliRunner
 
 from helpers import dataset_with_perfect_run, det_samples, det_with_runs, make_card
-from vcp.cli import app
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.core.paths import DatasetPaths, path_id
-from vcp.data.dataset import Dataset
-from vcp.data.source_audit import write_source_audit
-from vcp.provenance import postgres
-from vcp.provenance.backend import BackendConfig, BackendName
-from vcp.provenance.diff import DatasetDiffSpec, create_dataset_diff
-from vcp.provenance.graph import build_graph
-from vcp.provenance.index import ProvenanceIndex, graph_hash
-from vcp.provenance.roots import IndexRoots
-from vcp.provenance.views import compute_statuses
+from mlverify.cli import app
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.core.paths import DatasetPaths, path_id
+from mlverify.data.dataset import Dataset
+from mlverify.data.source_audit import write_source_audit
+from mlverify.provenance import postgres
+from mlverify.provenance.backend import BackendConfig, BackendName
+from mlverify.provenance.diff import DatasetDiffSpec, create_dataset_diff
+from mlverify.provenance.graph import build_graph
+from mlverify.provenance.index import ProvenanceIndex, graph_hash
+from mlverify.provenance.roots import IndexRoots
+from mlverify.provenance.views import compute_statuses
 
 
 def _dataset(roots, name, samples):
@@ -62,7 +62,7 @@ class FakePostgres:
     def __init__(self):
         self.info = SimpleNamespace(server_version=170011)
         self.db = sqlite3.connect(":memory:", isolation_level=None)
-        self.db.execute("ATTACH DATABASE ':memory:' AS vcp_provenance")
+        self.db.execute("ATTACH DATABASE ':memory:' AS mlverify_provenance")
         self.events = []
         self.statements = []
         self.history_reads = []
@@ -110,7 +110,7 @@ class FakePostgres:
         for table, (fields, keys) in self.tables.items():
             columns = fields.split()
             self.db.execute(
-                f"CREATE TABLE vcp_provenance.{table} ("
+                f"CREATE TABLE mlverify_provenance.{table} ("
                 + ",".join(columns)
                 + ",PRIMARY KEY ("
                 + ",".join(columns[:keys])
@@ -153,13 +153,13 @@ class FakePostgres:
             self.events.append("lock")
             return self.db.execute("SELECT NULL")
         if "obj_description" in compact:
-            return self.db.execute("SELECT 'vcp_provenance_schema_version=1'")
+            return self.db.execute("SELECT 'mlverify_provenance_schema_version=1'")
         if compact.startswith("SET TRANSACTION"):
             return self.db.execute("SELECT NULL")
         if compact.startswith("SELECT pg_database_size"):
             return self.db.execute("SELECT 4096")
         if self.fail_at == "after_status" and compact.startswith(
-            "INSERT INTO vcp_provenance.ingested_artifacts"
+            "INSERT INTO mlverify_provenance.ingested_artifacts"
         ):
             raise RuntimeError("injected interruption after status")
         translated = query.replace("%s", "?").replace("::jsonb", "")
@@ -189,7 +189,7 @@ class FakePostgres:
 
     def snapshot(self):
         return {
-            table: self.db.execute(f"SELECT * FROM vcp_provenance.{table}").fetchall()
+            table: self.db.execute(f"SELECT * FROM mlverify_provenance.{table}").fetchall()
             for table in self.tables
         }
 
@@ -254,7 +254,9 @@ def test_incremental_exact_parity_and_duplicate_no_op(fake_postgres, roots):
     assert second.selected_strategy == "NO_OP"
     assert second.strategy_reason == "duplicate_artifact_no_op"
     assert not any(
-        "FROM vcp_provenance.sample_changes" in q and "change_id=" not in q and "COUNT(*)" not in q
+        "FROM mlverify_provenance.sample_changes" in q
+        and "change_id=" not in q
+        and "COUNT(*)" not in q
         for q, _ in ingest_queries
     )
     _assert_parity(fake_postgres, roots)
@@ -432,12 +434,12 @@ def test_recursive_closure_deduplicates_diamond_and_cycle(fake_postgres):
     connection = fake_postgres
     for source, target in (("a", "b"), ("a", "c"), ("b", "d"), ("c", "d")):
         connection.execute(
-            "INSERT INTO vcp_provenance.dataset_edges VALUES (%s,%s,%s,%s)",
+            "INSERT INTO mlverify_provenance.dataset_edges VALUES (%s,%s,%s,%s)",
             ("g", source, target, "artifact"),
         )
     for index, (source, target) in enumerate((("a", "r"), ("r", "x"), ("x", "r"))):
         connection.execute(
-            "INSERT INTO vcp_provenance.provenance_edges VALUES (%s,%s,%s,%s,%s,%s)",
+            "INSERT INTO mlverify_provenance.provenance_edges VALUES (%s,%s,%s,%s,%s,%s)",
             ("g", str(index), source, target, "CONSUMED_BY", "{}"),
         )
     assert postgres._dataset_ancestors(connection, "g", "d") == {"a", "b", "c", "d"}
@@ -487,7 +489,7 @@ def test_fixed_result_and_decision_contract(fake_postgres, roots):
 
 @pytest.mark.parametrize("requested", ["FULL", "invalid", None])
 def test_ingest_rejects_invalid_request_before_connection(fake_postgres, roots, requested):
-    from vcp.core.errors import ValidationFailed
+    from mlverify.core.errors import ValidationFailed
 
     with pytest.raises(ValidationFailed, match="unsupported"):
         fake_postgres.backend.ingest_diff(
@@ -624,7 +626,7 @@ def test_join_preserves_existing_target_lineage_statuses(fake_postgres, roots, t
 def test_reading_reason_matches_replay_after_upstream_run_becomes_stale(
     fake_postgres, roots, tmp_path, effect
 ):
-    from vcp.measure.measure import MeasureSpec, measure_run
+    from mlverify.measure.measure import MeasureSpec, measure_run
 
     first, plan, _ = det_with_runs(roots, tmp_path, n=24)
     measure_run(
@@ -708,10 +710,10 @@ def _unrelated_history(roots):
 
 
 def test_fusion_reading_uses_pre_propagation_run_status(fake_postgres, roots, tmp_path):
-    from vcp.fuse.build import BuildSpec, build_run
-    from vcp.fuse.recipes import save_recipe
-    from vcp.fuse.schema import Member, Recipe
-    from vcp.measure.measure import MeasureSpec, measure_run
+    from mlverify.fuse.build import BuildSpec, build_run
+    from mlverify.fuse.recipes import save_recipe
+    from mlverify.fuse.schema import Member, Recipe
+    from mlverify.measure.measure import MeasureSpec, measure_run
 
     first, plan, paths = det_with_runs(roots, tmp_path, n=24)
     save_recipe(
@@ -785,7 +787,7 @@ def test_fusion_reading_uses_pre_propagation_run_status(fake_postgres, roots, tm
 def test_zero_change_join_recomputes_incompatible_reading_bases(
     fake_postgres, roots, tmp_path, reverse
 ):
-    from vcp.measure.measure import MeasureSpec, measure_run
+    from mlverify.measure.measure import MeasureSpec, measure_run
 
     first, plan, _ = det_with_runs(roots, tmp_path, n=24)
     reading = measure_run(
@@ -983,9 +985,9 @@ def test_postgres_generation_without_roots_fails_closed_until_rebuilt(fake_postg
     _versions(roots)
     fake_postgres.backend.rebuild(roots.data, roots.configs)
     fake_postgres.db.execute(
-        "DELETE FROM vcp_provenance.metadata WHERE key IN "
+        "DELETE FROM mlverify_provenance.metadata WHERE key IN "
         "('configs_root_id', 'configs_root', 'data_root_id', 'data_root')"
-    )  # what vcp 0.12 published
+    )  # what mlverify 0.12 published
     _diff(roots)
     rooted = postgres.PostgresProvenanceBackend(
         BackendConfig(BackendName.POSTGRESQL), roots=IndexRoots.of(roots.data, roots.configs)
@@ -1057,9 +1059,9 @@ def test_postgres_cli_rebuild_is_silent_over_its_own_root_and_explains_a_rootles
     assert again.exit_code == 0 and "status=OK" in _verdict(again.output), again.output
     assert "replaced" not in again.output
     fake_postgres.db.execute(
-        "DELETE FROM vcp_provenance.metadata WHERE key IN "
+        "DELETE FROM mlverify_provenance.metadata WHERE key IN "
         "('configs_root_id', 'configs_root', 'data_root_id', 'data_root')"
-    )  # what vcp 0.12 published
+    )  # what mlverify 0.12 published
     over_old = runner.invoke(app, rebuild)
     verdict = _verdict(over_old.output)
     assert over_old.exit_code == 0 and "status=OK" in verdict, over_old.output

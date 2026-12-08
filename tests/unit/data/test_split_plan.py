@@ -1,10 +1,10 @@
 import pytest
 
 from helpers import det_samples, make_card
-from vcp.core.errors import InvariantError, PlanMismatchError, ValidationFailed, VcpError
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import Dataset
-from vcp.data.split import (
+from mlverify.core.errors import InvariantError, MLverifyError, PlanMismatchError, ValidationFailed
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import Dataset
+from mlverify.data.split import (
     DEFAULT_SUBSETS,
     SplitPlan,
     assert_plan_invariants,
@@ -119,7 +119,7 @@ def test_save_and_load_plan(roots):
     assert b"\r\n" not in target.read_bytes()
     assert load_plan(paths, "p1") == plan
     before = target.read_bytes()
-    with pytest.raises(VcpError, match="already exists"):
+    with pytest.raises(MLverifyError, match="already exists"):
         save_plan(plan, paths)
     assert target.read_bytes() == before
     assert [p.name for p in target.parent.iterdir()] == ["p1.json"]

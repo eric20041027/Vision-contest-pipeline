@@ -1,9 +1,9 @@
 import pytest
 
 from helpers import det_samples, make_card
-from vcp.core.errors import PlanMismatchError
-from vcp.data.dataset import Dataset
-from vcp.data.split import DEFAULT_SUBSETS, assert_plan_matches, build_plan, parse_subsets
+from mlverify.core.errors import PlanMismatchError
+from mlverify.data.dataset import Dataset
+from mlverify.data.split import DEFAULT_SUBSETS, assert_plan_matches, build_plan, parse_subsets
 
 
 def test_assert_plan_matches():

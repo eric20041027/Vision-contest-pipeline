@@ -9,12 +9,12 @@ import shutil
 import pytest
 
 from integration_helpers import load_real
-from vcp.core.paths import DatasetPaths
-from vcp.data.access import access as access_module
-from vcp.data.access.access import DatasetAccess
-from vcp.data.dataset import Dataset
-from vcp.data.source_audit import write_source_audit
-from vcp.data.split import load_plan
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.access import access as access_module
+from mlverify.data.access.access import DatasetAccess
+from mlverify.data.dataset import Dataset
+from mlverify.data.source_audit import write_source_audit
+from mlverify.data.split import load_plan
 
 pytestmark = pytest.mark.realdata
 NAME = "rsna-knee"

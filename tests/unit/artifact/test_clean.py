@@ -6,15 +6,15 @@ from unittest.mock import ANY
 
 import pytest
 
-from vcp.artifact import clean as cleanmod
-from vcp.artifact import store
-from vcp.artifact.clean import CleanResult, KindStatus, PartialInfo, clean, parse_age, scan
-from vcp.artifact.ledger import supersession_log
-from vcp.artifact.schema import ArtifactSpec
-from vcp.artifact.writer import ArtifactWriter
-from vcp.core.errors import ValidationFailed
-from vcp.core.paths import artifact_dir, artifacts_root
-from vcp.core.time import stamp, utc_now
+from mlverify.artifact import clean as cleanmod
+from mlverify.artifact import store
+from mlverify.artifact.clean import CleanResult, KindStatus, PartialInfo, clean, parse_age, scan
+from mlverify.artifact.ledger import supersession_log
+from mlverify.artifact.schema import ArtifactSpec
+from mlverify.artifact.writer import ArtifactWriter
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.paths import artifact_dir, artifacts_root
+from mlverify.core.time import stamp, utc_now
 
 
 def _commit(roots, kind, artifact_id, **over):

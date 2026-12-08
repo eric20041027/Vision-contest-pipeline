@@ -18,17 +18,17 @@ import pytest
 from typer.testing import CliRunner
 
 from helpers import det_samples, make_card
-from vcp import cli_provenance
-from vcp.backup.manifest import write_manifest
-from vcp.backup.schema import Manifest
-from vcp.cli import app
-from vcp.core.lock import lock_path
-from vcp.core.paths import DatasetPaths, path_id, provenance_index_path
-from vcp.data.dataset import Dataset
-from vcp.data.source_audit import write_source_audit
-from vcp.provenance.diff import DatasetDiffSpec, create_dataset_diff
-from vcp.provenance.index import ProvenanceIndex
-from vcp.submit.location import shared_ledger
+from mlverify import cli_provenance
+from mlverify.backup.manifest import write_manifest
+from mlverify.backup.schema import Manifest
+from mlverify.cli import app
+from mlverify.core.lock import lock_path
+from mlverify.core.paths import DatasetPaths, path_id, provenance_index_path
+from mlverify.data.dataset import Dataset
+from mlverify.data.source_audit import write_source_audit
+from mlverify.provenance.diff import DatasetDiffSpec, create_dataset_diff
+from mlverify.provenance.index import ProvenanceIndex
+from mlverify.submit.location import shared_ledger
 
 runner = CliRunner()
 LEDGER = "datasets/idx-old/events.jsonl"
@@ -158,7 +158,7 @@ def test_graph_from_each_root_shows_its_own_backup_manifests(two, tmp_path):
             dataset="idx-old",
             conclusion="all",
             created_at="2026-10-04T00:00:00.000Z",
-            vcp_version="0.13.0",
+            mlverify_version="0.13.0",
             data_root=two.data.as_posix(),
             files=[],
         ),
@@ -246,7 +246,7 @@ def test_a_shared_ledger_another_checkout_appends_to_is_not_drift(two):
     ledger.write_bytes(b'{"event": "note", "ts": "2026-10-04T00:00:00.000Z", "text": "a"}\n')
     for configs in (two.a, two.b):
         assert _cli(configs, two.data, "rebuild")[0].exit_code == 0
-    with ledger.open("ab") as f:  # checkout B appends, as `vcp submit` does under the lock
+    with ledger.open("ab") as f:  # checkout B appends, as `mlverify submit` does under the lock
         f.write(b'{"event": "note", "ts": "2026-10-04T00:01:00.000Z", "text": "b"}\n')
     result, verdict = _cli(two.a, two.data, "sync")
     assert result.exit_code == 0 and "status=OK" in verdict, result.output
@@ -256,14 +256,14 @@ def test_a_shared_ledger_another_checkout_appends_to_is_not_drift(two):
 def test_the_legacy_index_is_not_read_and_the_failure_names_it(two):
     legacy = two.data / "indexes" / "provenance.sqlite3"
     legacy.parent.mkdir(parents=True)
-    legacy.write_bytes(b"the index vcp 0.12 kept")
+    legacy.write_bytes(b"the index mlverify 0.12 kept")
     result, verdict = _cli(two.a, two.data, "status")
     assert result.exit_code == 1 and "not_found:" in verdict, result.output
-    assert "provenance.sqlite3 is the index vcp 0.12 and earlier kept" in verdict
-    assert "run `vcp provenance rebuild` once in each checkout" in verdict
+    assert "provenance.sqlite3 is the index mlverify 0.12 and earlier kept" in verdict
+    assert "run `mlverify provenance rebuild` once in each checkout" in verdict
     assert _cli(two.a, two.data, "rebuild")[0].exit_code == 0
     assert _cli(two.a, two.data, "status")[0].exit_code == 0
-    assert legacy.read_bytes() == b"the index vcp 0.12 kept"
+    assert legacy.read_bytes() == b"the index mlverify 0.12 kept"
 
 
 def test_a_schema_2_index_is_a_schema_mismatch(two):

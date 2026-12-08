@@ -3,8 +3,8 @@ import re
 import tomllib
 from pathlib import Path
 
-import vcp
-from vcp.core.build import RELEASE_PATTERN, RELEASE_VERSION
+import mlverify
+from mlverify.core.build import RELEASE_PATTERN, RELEASE_VERSION
 
 ROOT = Path(__file__).resolve().parents[2]
 CHANGELOG_HEAD = re.compile(rf"^## \[({RELEASE_PATTERN})\]", re.M)
@@ -14,17 +14,17 @@ EXPECTED_CANDIDATE_VERSION = "0.18.0"
 def test_version_is_semver_and_single_sourced() -> None:
     """``__version__`` is the one declaration: pyproject reads it (hatchling dynamic version) and
     the installed distribution reports the same string."""
-    assert RELEASE_VERSION.match(vcp.__version__), vcp.__version__
+    assert RELEASE_VERSION.match(mlverify.__version__), mlverify.__version__
     doc = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert "version" not in doc["project"]
     assert "readme" not in doc["project"]
     assert set(doc["project"]["dynamic"]) == {"version", "readme"}
-    assert doc["tool"]["hatch"]["version"]["path"] == "src/vcp/__init__.py"
-    assert importlib.metadata.version("vcp") == vcp.__version__
+    assert doc["tool"]["hatch"]["version"]["path"] == "src/mlverify/__init__.py"
+    assert importlib.metadata.version("mlverify") == mlverify.__version__
 
 
 def test_the_python_floor_is_3_11_and_there_is_no_cap():
-    assert importlib.metadata.metadata("vcp")["Requires-Python"] == ">=3.11"
+    assert importlib.metadata.metadata("mlverify")["Requires-Python"] == ">=3.11"
 
 
 def test_dev_group_pins_every_optional_extra():
@@ -49,7 +49,9 @@ def test_changelog_leads_with_the_current_version() -> None:
     text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     heads = CHANGELOG_HEAD.findall(text)
     assert heads, "CHANGELOG.md has no `## [X.Y.Z]` or `## [X.Y.ZrcN]` entry"
-    assert heads[0] == vcp.__version__, f"newest CHANGELOG entry {heads[0]} != {vcp.__version__}"
+    assert heads[0] == mlverify.__version__, (
+        f"newest CHANGELOG entry {heads[0]} != {mlverify.__version__}"
+    )
     assert heads[0] == EXPECTED_CANDIDATE_VERSION
 
 

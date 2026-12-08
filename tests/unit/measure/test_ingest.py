@@ -13,22 +13,22 @@ from helpers import (
     write_images,
 )
 from legacy_names import fuse_under_the_other_name
-from vcp.cli import app
-from vcp.core.errors import PlanMismatchError, ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import Dataset
-from vcp.data.evidence_ref import EvidenceRef
-from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
-from vcp.fuse.build import BuildSpec, build_run
-from vcp.fuse.recipes import save_recipe
-from vcp.fuse.schema import Member, Recipe
-from vcp.measure.converters import get_converter
-from vcp.measure.ingest import IngestSpec, ingest
-from vcp.measure.predictions import read_predictions, write_predictions
-from vcp.measure.runs import load_run, run_dir
-from vcp.train.records import save_record
-from vcp.train.schema import TrainRecord
+from mlverify.cli import app
+from mlverify.core.errors import PlanMismatchError, ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import Dataset
+from mlverify.data.evidence_ref import EvidenceRef
+from mlverify.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
+from mlverify.fuse.build import BuildSpec, build_run
+from mlverify.fuse.recipes import save_recipe
+from mlverify.fuse.schema import Member, Recipe
+from mlverify.measure.converters import get_converter
+from mlverify.measure.ingest import IngestSpec, ingest
+from mlverify.measure.predictions import read_predictions, write_predictions
+from mlverify.measure.runs import load_run, run_dir
+from mlverify.train.records import save_record
+from mlverify.train.schema import TrainRecord
 
 
 def _det(roots, name="tiny", n=40):
@@ -133,7 +133,7 @@ def test_ingest_scores_csv_with_unknown_ids(roots, tmp_path):
     )
     with pytest.raises(ValidationFailed, match="unknown"):
         ingest(spec)
-    # ruling Task5#3: allow_unknown is read with vcp.core.config.is_true, not the literal
+    # ruling Task5#3: allow_unknown is read with mlverify.core.config.is_true, not the literal
     # "skip".
     res = ingest(spec.model_copy(update={"options": {"allow_unknown": "true"}}))
     assert res.unknown == ["stranger"] and res.predicted == len(val)
@@ -184,7 +184,7 @@ def test_ingest_second_subset_source_metadata_conflicts_and_match(roots, tmp_pat
     --framework / --notes (they used to vanish into the unchanged loaded card); the same values
     on a second subset must still be accepted, not rejected.
 
-    ``--export-manifest`` is NOT one of them: ``vcp data export`` writes one export directory
+    ``--export-manifest`` is NOT one of them: ``mlverify data export`` writes one export directory
     per SUBSET, so a run covering two eval subsets always has two manifests, and the sha is
     recorded per prediction file rather than compared against the run's."""
     ds, plan, _ = _det(roots)
@@ -213,7 +213,7 @@ def test_ingest_second_subset_source_metadata_conflicts_and_match(roots, tmp_pat
     run_sha = res.run.source.export_manifest_sha
     assert run_sha and res.run.predictions["valB"].export_manifest_sha == run_sha
 
-    # A second subset exported separately (the only shape `vcp data export` produces) is the
+    # A second subset exported separately (the only shape `mlverify data export` produces) is the
     # normal case, not a conflict: its own manifest sha goes on its own prediction file, and
     # the run-level sha -- the export the run was created from -- is left alone.
     export2 = tmp_path / "export2"
@@ -232,7 +232,7 @@ def test_ingest_second_subset_source_metadata_conflicts_and_match(roots, tmp_pat
         ingest(_spec(roots, subset="valB", src=tmp_path / "valB.jsonl", notes="n2"))
 
 
-def test_ingest_refuses_a_run_built_by_vcp_fuse(roots, tmp_path):
+def test_ingest_refuses_a_run_built_by_mlverify_fuse(roots, tmp_path):
     """4-1: every subset of a fused run is recorded in ``fuse.json`` with the member bytes it
     came from. A subset ingested into that run would be invisible there -- and the next
     ``fuse build`` would meet predictions it never produced -- so ingest refuses the run

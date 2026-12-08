@@ -17,11 +17,11 @@ from typing import Any, Literal, NamedTuple
 
 from pydantic import Field
 
-from vcp.core.atomic import write_once_text
-from vcp.core.build import build_string
-from vcp.core.errors import ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.provenance.strategy import (
+from mlverify.core.atomic import write_once_text
+from mlverify.core.build import build_string
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.provenance.strategy import (
     CALIBRATION_SEEDS,
     HELDOUT_SEEDS,
     HELDOUT_V2_SEEDS,
@@ -236,7 +236,7 @@ def _run(args) -> int:
     document = {
         "kind": KIND,
         "spec": SPEC,
-        "vcp": build_string(),
+        "mlverify": build_string(),
         "evaluation": result,
         "results": rows,
     }

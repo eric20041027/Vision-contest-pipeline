@@ -4,12 +4,12 @@ import pytest
 from pydantic import BaseModel
 
 from helpers import STAMP
-from vcp.core import atomic
-from vcp.core.config import dump_yaml_model, dump_yaml_text, load_yaml_model
-from vcp.core.errors import ValidationFailed
-from vcp.measure.schema import RunCard, RunSource
-from vcp.submit.schema import PlatformProfile
-from vcp.train.schema import TrainRecord
+from mlverify.core import atomic
+from mlverify.core.config import dump_yaml_model, dump_yaml_text, load_yaml_model
+from mlverify.core.errors import ValidationFailed
+from mlverify.measure.schema import RunCard, RunSource
+from mlverify.submit.schema import PlatformProfile
+from mlverify.train.schema import TrainRecord
 
 
 class M(BaseModel):

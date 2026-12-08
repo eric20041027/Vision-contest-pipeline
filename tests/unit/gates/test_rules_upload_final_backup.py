@@ -1,4 +1,4 @@
-"""Gates 5 to 7 of `vcp next`: upload, final, backup (plus two fixes to the eval-side
+"""Gates 5 to 7 of `mlverify next`: upload, final, backup (plus two fixes to the eval-side
 rules)."""
 
 from __future__ import annotations
@@ -7,11 +7,11 @@ from dataclasses import replace
 
 import pytest
 
-from vcp.gates.report import build_report
-from vcp.gates.rules_eval import quote
-from vcp.gates.rules_final import backup_items, final_items
-from vcp.gates.rules_judge import judge_items
-from vcp.gates.rules_submit import upload_items
+from mlverify.gates.report import build_report
+from mlverify.gates.rules_eval import quote
+from mlverify.gates.rules_final import backup_items, final_items
+from mlverify.gates.rules_judge import judge_items
+from mlverify.gates.rules_submit import upload_items
 
 from .builders import (
     LATER,
@@ -62,16 +62,16 @@ def test_a_staged_submission_is_verified_then_recorded_on_manual(roots):
     _stage(roots, paths_t)
     (item,) = upload_items(_inputs(roots))
     assert item.step == "upload"
-    assert item.command == "vcp submit verify --dataset demo-test --id s1"
+    assert item.command == "mlverify submit verify --dataset demo-test --id s1"
     assert item.then is not None
-    assert item.then.startswith("vcp submit record --dataset demo-test --id s1 --at")
+    assert item.then.startswith("mlverify submit record --dataset demo-test --id s1 --at")
 
 
 def test_kaggle_uploads_instead_of_recording(roots):
     _, paths_t = _side(roots, platform="kaggle")
     _stage(roots, paths_t)
     (item,) = upload_items(_inputs(roots))
-    assert item.then == "vcp submit upload --dataset demo-test --id s1"
+    assert item.then == "mlverify submit upload --dataset demo-test --id s1"
 
 
 def test_an_uploaded_submission_needs_no_upload(roots):
@@ -96,7 +96,7 @@ def test_a_lock_without_a_final_asks_to_unlock(roots):
     write_ledger_row(paths_t, _profile_of(roots), "lock", None, reason="holiday")
     assert upload_items(_inputs(roots)) == []
     (item,) = final_items(_inputs(roots))
-    assert item.command == 'vcp submit unlock --dataset demo-test --reason "<why>"'
+    assert item.command == 'mlverify submit unlock --dataset demo-test --reason "<why>"'
     assert "holiday" in item.why
 
 
@@ -125,11 +125,11 @@ def test_uploads_after_an_unlock_ask_for_the_final_again(roots):
     write_ledger_row(paths_t, profile, "uploaded", "s2", ts="2026-11-04T00:00:00.000Z")
     (item,) = final_items(_inputs(roots))
     assert item.step == "final"
-    assert item.command.startswith("vcp submit final --dataset demo-test")
+    assert item.command.startswith("mlverify submit final --dataset demo-test")
 
 
 SEALED_PREDS = ("valA", "valB", "holdout")
-FINAL_DRY = "vcp submit final --dataset demo-test --dry-run"
+FINAL_DRY = "mlverify submit final --dataset demo-test --dry-run"
 
 
 def _uploaded_cand(roots, kind="candidate", **profile):
@@ -148,7 +148,7 @@ def test_final_first_needs_a_sealed_reading(roots):
     assert item.step == "final"
     assert item.subject == "cand"
     assert item.command == (
-        "vcp eval measure --run cand --subsets holdout --metrics accuracy "
+        "mlverify eval measure --run cand --subsets holdout --metrics accuracy "
         '--unseal --reason "<why now>"'
     )
     assert "right before the final" in item.why
@@ -159,7 +159,7 @@ def test_with_sealed_readings_the_dry_run_of_the_final_is_next(roots):
     write_reading(paths, "cand", "holdout")
     (item,) = final_items(_inputs(roots))
     assert item.command == FINAL_DRY
-    assert item.then == "vcp submit final --dataset demo-test"
+    assert item.then == "mlverify submit final --dataset demo-test"
     assert "locks the ledger" in item.why
 
 
@@ -199,8 +199,8 @@ def test_an_errored_upload_is_not_unsealed_for(roots):
 @pytest.mark.parametrize(
     ("platform", "command"),
     [
-        ("kaggle", 'vcp submit upload --dataset demo-test --id s1 --force "<why again>"'),
-        ("manual", 'vcp submit record --dataset demo-test --id s1 --at "<YYYY-MM-DD HH:MM>"'),
+        ("kaggle", 'mlverify submit upload --dataset demo-test --id s1 --force "<why again>"'),
+        ("manual", 'mlverify submit record --dataset demo-test --id s1 --at "<YYYY-MM-DD HH:MM>"'),
     ],
 )
 def test_when_every_upload_errored_it_is_sent_again_not_finalised(roots, platform, command):
@@ -242,7 +242,7 @@ def test_a_run_without_sealed_predictions_ingests_them_first(roots):
     _upload(roots, paths_t)
     (item,) = final_items(_inputs(roots))
     assert item.command.startswith(
-        "vcp eval ingest --run cand --dataset demo --plan fixed-v1 --subset holdout"
+        "mlverify eval ingest --run cand --dataset demo --plan fixed-v1 --subset holdout"
     )
     assert "--trained-on" not in item.command  # an existing run keeps its trained_on
 
@@ -267,7 +267,7 @@ def test_best_boards_ask_for_the_selection_after_final(roots):
     _upload(roots, paths_t, sid="s2")
     _final(roots, paths_t, chosen=("s1", "s2"))
     (item,) = final_items(_inputs(roots))
-    assert item.command == "vcp submit select --dataset demo-test --record s1,s2"
+    assert item.command == "mlverify submit select --dataset demo-test --record s1,s2"
 
 
 def _best_final(roots):
@@ -285,11 +285,11 @@ def test_a_selection_that_differs_from_the_final_is_asked_for_again(roots):
     profile = _profile_of(roots)
     write_ledger_row(paths_t, profile, "selected", None, chosen=["s2"], ts=LATER)
     (item,) = final_items(_inputs(roots))
-    assert item.command == "vcp submit select --dataset demo-test --record s1"
+    assert item.command == "mlverify submit select --dataset demo-test --record s1"
     assert "not the final pick" in item.why
     write_ledger_row(paths_t, profile, "selected", None, chosen=[], ts=LATER)  # --none
     (item,) = final_items(_inputs(roots))
-    assert item.command == "vcp submit select --dataset demo-test --record s1"
+    assert item.command == "mlverify submit select --dataset demo-test --record s1"
     write_ledger_row(paths_t, profile, "selected", None, chosen=["s1"], ts=LATER)
     assert final_items(_inputs(roots)) == []
 
@@ -315,8 +315,8 @@ def test_last_boards_need_no_selection(roots):
 @pytest.mark.parametrize(
     ("platform", "command"),
     [
-        ("kaggle", 'vcp submit upload --dataset demo-test --id s1 --force "final re-send"'),
-        ("manual", 'vcp submit record --dataset demo-test --id s1 --at "<YYYY-MM-DD HH:MM>"'),
+        ("kaggle", 'mlverify submit upload --dataset demo-test --id s1 --force "final re-send"'),
+        ("manual", 'mlverify submit record --dataset demo-test --id s1 --at "<YYYY-MM-DD HH:MM>"'),
     ],
 )
 def test_last_boards_resend_the_pick_when_another_upload_is_last(roots, platform, command):
@@ -345,7 +345,7 @@ def test_after_final_the_manifest_is_next(roots):
     _upload(roots, paths_t)
     _final(roots, paths_t)
     (item,) = backup_items(_inputs(roots))
-    assert item.command == "vcp backup manifest --dataset demo-test --conclusion all"
+    assert item.command == "mlverify backup manifest --dataset demo-test --conclusion all"
 
 
 def test_a_manifest_is_pushed_then_verified(roots):
@@ -359,7 +359,7 @@ def test_a_manifest_is_pushed_then_verified(roots):
     write_backup_row(paths_t, "push", "m1", dest="remote:x")
     (item,) = backup_items(_inputs(roots))
     assert item.command == (
-        "vcp backup verify --dataset demo-test --manifest m1 --dest remote:x --tier 1"
+        "mlverify backup verify --dataset demo-test --manifest m1 --dest remote:x --tier 1"
     )
     write_backup_row(paths_t, "verify", "m1", dest="remote:x", tier=1)
     assert backup_items(_inputs(roots)) == []
@@ -405,7 +405,7 @@ def test_a_verify_that_found_something_is_not_a_good_verify(roots, verify):
     write_backup_row(paths_t, "verify", "m1", **{"dest": "remote:x", **verify})
     (item,) = backup_items(_inputs(roots))
     assert item.command == (
-        "vcp backup verify --dataset demo-test --manifest m1 --dest remote:x --tier 2"
+        "mlverify backup verify --dataset demo-test --manifest m1 --dest remote:x --tier 2"
     )
 
 
@@ -419,14 +419,14 @@ def test_a_failed_verify_asks_to_verify_again(roots):
     paths_t = _pushed(roots)
     write_backup_row(paths_t, "verify", "m1", dest="remote:x", drift=1)
     (item,) = backup_items(_inputs(roots))
-    assert "vcp backup verify" in item.command
+    assert "mlverify backup verify" in item.command
 
 
 def test_a_push_that_failed_is_pushed_again(roots):
     _pushed(roots, tier=3, failed=["data/a"], verified=0)
     (item,) = backup_items(_inputs(roots))
     assert item.command == (
-        "vcp backup push --dataset demo-test --manifest m1 --dest remote:x --tier 3"
+        "mlverify backup push --dataset demo-test --manifest m1 --dest remote:x --tier 3"
     )
 
 
@@ -439,7 +439,7 @@ def test_a_manifest_older_than_the_final_asks_for_a_new_one(roots):
     write_backup_row(paths_t, "verify", "m0", ts="2026-10-31T00:00:00.000Z")
     _final(roots, paths_t)
     (item,) = backup_items(_inputs(roots))
-    assert item.command == "vcp backup manifest --dataset demo-test --conclusion all"
+    assert item.command == "mlverify backup manifest --dataset demo-test --conclusion all"
     assert "before the final" in item.why
 
 

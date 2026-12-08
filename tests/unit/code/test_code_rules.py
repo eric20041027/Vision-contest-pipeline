@@ -1,7 +1,7 @@
 import pytest
 
-from vcp.code import rules
-from vcp.code.rules import file_class, is_secret, skipped_segment
+from mlverify.code import rules
+from mlverify.code.rules import file_class, is_secret, skipped_segment
 
 
 def test_limits_and_prefix_are_the_specs():

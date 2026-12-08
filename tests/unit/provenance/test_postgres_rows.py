@@ -10,20 +10,20 @@ from types import SimpleNamespace
 import pytest
 from typer.testing import CliRunner
 
-from vcp.cli import app
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.provenance import postgres
-from vcp.provenance.backend import BackendConfig, BackendName
-from vcp.provenance.graph import ProvenanceGraph, dataset_version_id
-from vcp.provenance.index import _canonical_snapshot
-from vcp.provenance.postgres import (
+from mlverify.cli import app
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.provenance import postgres
+from mlverify.provenance.backend import BackendConfig, BackendName
+from mlverify.provenance.graph import ProvenanceGraph, dataset_version_id
+from mlverify.provenance.index import _canonical_snapshot
+from mlverify.provenance.postgres import (
     PostgresProvenanceBackend,
     _checkpoint_rows,
     deserialize_graph,
     serialize_graph,
 )
-from vcp.provenance.schema import (
+from mlverify.provenance.schema import (
     ChangeDomain,
     ChangeType,
     ProvenanceEntity,
@@ -343,7 +343,7 @@ class _FakeConnection:
     def executemany(self, query, rows):
         materialized = tuple(rows)
         self.events.append(("executemany", len(materialized)))
-        table = query.split("INSERT INTO vcp_provenance.", 1)[1].split("(", 1)[0].split()[0]
+        table = query.split("INSERT INTO mlverify_provenance.", 1)[1].split("(", 1)[0].split()[0]
         self.tables[table].extend(tuple(row) for row in materialized)
 
     def execute(self, query, params=()):
@@ -354,28 +354,28 @@ class _FakeConnection:
         if compact == "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY":
             self.events.append("repeatable_read")
             return _Cursor()
-        if compact.startswith("SELECT generation_id FROM vcp_provenance.active_generation"):
+        if compact.startswith("SELECT generation_id FROM mlverify_provenance.active_generation"):
             self.events.append("read_active")
             return _Cursor([(self.active,)] if self.active is not None else [])
-        if compact.startswith("INSERT INTO vcp_provenance.generations"):
+        if compact.startswith("INSERT INTO mlverify_provenance.generations"):
             generation = params[0]
             self.generations[generation] = tuple(params)
             self.events.append("insert_generation")
             return _Cursor()
-        if compact.startswith("UPDATE vcp_provenance.generations"):
+        if compact.startswith("UPDATE mlverify_provenance.generations"):
             state, generation = params
             row = list(self.generations[generation])
             row[1] = state
             self.generations[generation] = tuple(row)
             self.events.append("mark_ready")
             return _Cursor()
-        if compact.startswith("INSERT INTO vcp_provenance.active_generation"):
+        if compact.startswith("INSERT INTO mlverify_provenance.active_generation"):
             if self.fail_on_publish:
                 raise RuntimeError("injected failure before publish")
             self.active = params[0]
             self.events.append("publish_active")
             return _Cursor()
-        if compact.startswith("DELETE FROM vcp_provenance.generations"):
+        if compact.startswith("DELETE FROM mlverify_provenance.generations"):
             old = params[0]
             self.generations.pop(old, None)
             for table in self.tables:
@@ -392,7 +392,7 @@ class _FakeConnection:
             return _Cursor(self._for_generation("dataset_edges", params[0]))
         if compact.startswith("SELECT generation_id, source_id, target_id, change_id"):
             return _Cursor(self._for_generation("dataset_edge_changes", params[0]))
-        if compact.startswith("SELECT value FROM vcp_provenance.metadata"):
+        if compact.startswith("SELECT value FROM mlverify_provenance.metadata"):
             generation, key = params
             rows = [row for row in self.tables["metadata"] if row[:2] == (generation, key)]
             return _Cursor([(row[2],) for row in rows])
@@ -410,10 +410,10 @@ class _FakeConnection:
             generation = params[0]
             row = self.generations[generation]
             return _Cursor([(row[1], *row[2:])])
-        if compact.startswith("SELECT COUNT(*) FROM vcp_provenance."):
-            table = compact.split("SELECT COUNT(*) FROM vcp_provenance.", 1)[1].split()[0]
+        if compact.startswith("SELECT COUNT(*) FROM mlverify_provenance."):
+            table = compact.split("SELECT COUNT(*) FROM mlverify_provenance.", 1)[1].split()[0]
             return _Cursor([(len(self._for_generation(table, params[0])),)])
-        if compact.startswith("SELECT key, value FROM vcp_provenance.metadata"):
+        if compact.startswith("SELECT key, value FROM mlverify_provenance.metadata"):
             return _Cursor(row[1:] for row in self._for_generation("metadata", params[0]))
         if compact.startswith("SELECT pg_database_size"):
             return _Cursor([(4096,)])
@@ -427,23 +427,23 @@ class _FakeConnection:
 def fake_postgres(monkeypatch):
     connection = _FakeConnection()
     driver = SimpleNamespace()
-    monkeypatch.setattr("vcp.provenance.postgres._load_psycopg", lambda: driver)
-    monkeypatch.setattr("vcp.provenance.postgres._connect", lambda _config: connection)
+    monkeypatch.setattr("mlverify.provenance.postgres._load_psycopg", lambda: driver)
+    monkeypatch.setattr("mlverify.provenance.postgres._connect", lambda _config: connection)
     monkeypatch.setattr(
-        "vcp.provenance.postgres.install_schema_in_transaction", lambda _connection: None
+        "mlverify.provenance.postgres.install_schema_in_transaction", lambda _connection: None
     )
-    monkeypatch.setattr("vcp.provenance.postgres.validate_schema", lambda _connection: None)
+    monkeypatch.setattr("mlverify.provenance.postgres.validate_schema", lambda _connection: None)
     return connection
 
 
 def _patch_canonical(monkeypatch, graph):
-    monkeypatch.setattr("vcp.provenance.postgres.build_graph", lambda *_args: graph)
+    monkeypatch.setattr("mlverify.provenance.postgres.build_graph", lambda *_args: graph)
     monkeypatch.setattr(
-        "vcp.provenance.postgres._canonical_snapshot",
+        "mlverify.provenance.postgres._canonical_snapshot",
         lambda *_args: {"data/canonical.json": (7, "a" * 64)},
     )
-    monkeypatch.setattr("vcp.provenance.postgres._checkpoint_rows", lambda *_args: ())
-    monkeypatch.setattr("vcp.provenance.postgres._ingested_artifact_rows", lambda *_args: ())
+    monkeypatch.setattr("mlverify.provenance.postgres._checkpoint_rows", lambda *_args: ())
+    monkeypatch.setattr("mlverify.provenance.postgres._ingested_artifact_rows", lambda *_args: ())
 
 
 def test_rebuild_publishes_active_generation_last(fake_postgres, roots, tiny_graph, monkeypatch):
@@ -465,7 +465,7 @@ def test_concurrent_empty_bootstrap_holds_writer_lock_through_publication(
     roots, tiny_graph, monkeypatch
 ):
     """Model READ COMMITTED catalogs and transaction-scoped advisory lock ownership."""
-    from vcp.provenance import postgres_schema
+    from mlverify.provenance import postgres_schema
 
     writer_lock = Lock()
     first_in_ddl = Event()
@@ -540,9 +540,11 @@ def test_concurrent_empty_bootstrap_holds_writer_lock_through_publication(
         connection.events.append("publish")
 
     _patch_canonical(monkeypatch, tiny_graph)
-    monkeypatch.setattr("vcp.provenance.postgres._load_psycopg", lambda: SimpleNamespace())
-    monkeypatch.setattr("vcp.provenance.postgres._connect", connect)
-    monkeypatch.setattr("vcp.provenance.postgres.install_schema", postgres_schema.install_schema)
+    monkeypatch.setattr("mlverify.provenance.postgres._load_psycopg", lambda: SimpleNamespace())
+    monkeypatch.setattr("mlverify.provenance.postgres._connect", connect)
+    monkeypatch.setattr(
+        "mlverify.provenance.postgres.install_schema", postgres_schema.install_schema
+    )
     monkeypatch.setattr(PostgresProvenanceBackend, "_publish_generation", publish)
     backend = PostgresProvenanceBackend(BackendConfig(BackendName.POSTGRESQL))
     with ThreadPoolExecutor(max_workers=2) as executor:
@@ -622,7 +624,7 @@ def test_read_query_and_verify_match_canonical(fake_postgres, roots, tiny_graph,
 def test_compound_cli_keeps_snapshot_when_generation_publishes_between_subcalls(
     command, fake_postgres, roots, tiny_graph, monkeypatch
 ):
-    from vcp import cli_provenance
+    from mlverify import cli_provenance
 
     head = dataset_version_id("new", NEW_HASH)
     tiny_graph.add_entity(
@@ -676,7 +678,7 @@ def test_compound_cli_keeps_snapshot_when_generation_publishes_between_subcalls(
             return resolved
 
         monkeypatch.setattr(cli_provenance, "_dataset_id", resolve_then_publish)
-    monkeypatch.setattr("vcp.provenance.postgres._connect", connect)
+    monkeypatch.setattr("mlverify.provenance.postgres._connect", connect)
     monkeypatch.setattr(cli_provenance, "make_backend", lambda *_args: backend)
     result = CliRunner().invoke(
         app,
@@ -743,12 +745,12 @@ def test_rebuild_rejects_canonical_drift_before_publication(
             {"data/a": (2, "b" * 64)},
         ]
     )
-    monkeypatch.setattr("vcp.provenance.postgres.build_graph", lambda *_args: tiny_graph)
+    monkeypatch.setattr("mlverify.provenance.postgres.build_graph", lambda *_args: tiny_graph)
     monkeypatch.setattr(
-        "vcp.provenance.postgres._canonical_snapshot", lambda *_args: next(snapshots)
+        "mlverify.provenance.postgres._canonical_snapshot", lambda *_args: next(snapshots)
     )
-    monkeypatch.setattr("vcp.provenance.postgres._checkpoint_rows", lambda *_args: ())
-    monkeypatch.setattr("vcp.provenance.postgres._ingested_artifact_rows", lambda *_args: ())
+    monkeypatch.setattr("mlverify.provenance.postgres._checkpoint_rows", lambda *_args: ())
+    monkeypatch.setattr("mlverify.provenance.postgres._ingested_artifact_rows", lambda *_args: ())
     backend = PostgresProvenanceBackend(BackendConfig(BackendName.POSTGRESQL))
 
     with pytest.raises(IntegrityError, match="canonical_drift"):
@@ -765,14 +767,16 @@ def test_query_driver_error_is_redacted(monkeypatch):
     class BrokenConnection(_FakeConnection):
         def execute(self, query, params=()):
             compact = " ".join(query.split())
-            if compact.startswith("SELECT generation_id FROM vcp_provenance.active_generation"):
+            if compact.startswith(
+                "SELECT generation_id FROM mlverify_provenance.active_generation"
+            ):
                 raise FakeDatabaseError("password=TOPSECRET")
             return super().execute(query, params)
 
     driver = SimpleNamespace(Error=FakeDatabaseError)
-    monkeypatch.setattr("vcp.provenance.postgres._load_psycopg", lambda: driver)
-    monkeypatch.setattr("vcp.provenance.postgres._connect", lambda _config: BrokenConnection())
-    monkeypatch.setattr("vcp.provenance.postgres.validate_schema", lambda _connection: None)
+    monkeypatch.setattr("mlverify.provenance.postgres._load_psycopg", lambda: driver)
+    monkeypatch.setattr("mlverify.provenance.postgres._connect", lambda _config: BrokenConnection())
+    monkeypatch.setattr("mlverify.provenance.postgres.validate_schema", lambda _connection: None)
     backend = PostgresProvenanceBackend(BackendConfig(BackendName.POSTGRESQL))
 
     with pytest.raises(ValidationFailed) as caught:

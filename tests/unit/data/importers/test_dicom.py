@@ -3,10 +3,10 @@ import json
 import pytest
 
 from helpers import write_dicom_study
-from vcp.core.errors import ValidationFailed, VcpError
-from vcp.data import dicomio
-from vcp.data.importers import dicom, get_importer
-from vcp.data.importers.base import ImportSpec
+from mlverify.core.errors import MLverifyError, ValidationFailed
+from mlverify.data import dicomio
+from mlverify.data.importers import dicom, get_importer
+from mlverify.data.importers.base import ImportSpec
 
 
 def _tree(roots):
@@ -128,10 +128,10 @@ def test_dicom_import_without_pydicom_aborts(roots, monkeypatch):
     src = _tree(roots)
 
     def boom():
-        raise VcpError(dicomio.INSTALL_HINT)
+        raise MLverifyError(dicomio.INSTALL_HINT)
 
     monkeypatch.setattr(dicomio, "require_pydicom", boom)
-    with pytest.raises(VcpError, match="uv sync --extra dicom"):
+    with pytest.raises(MLverifyError, match="uv sync --extra dicom"):
         get_importer("dicom").run(_spec(roots, src))
 
 

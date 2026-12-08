@@ -4,8 +4,8 @@ import pytest
 from PIL import Image
 
 from helpers import write_exif_image
-from vcp.core.errors import ValidationFailed
-from vcp.data.importers.common import (
+from mlverify.core.errors import ValidationFailed
+from mlverify.data.importers.common import (
     IMAGE_EXTS,
     choice_option,
     exif_policy_option,

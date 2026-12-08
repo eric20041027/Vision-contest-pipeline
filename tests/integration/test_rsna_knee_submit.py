@@ -9,10 +9,10 @@ from pathlib import PurePosixPath
 import pytest
 
 from integration_helpers import load_real
-from vcp.data.dataset import Dataset
-from vcp.measure.schema import Prediction, payload_field
-from vcp.submit.writers import get_writer
-from vcp.submit.writers.base import WriteContext
+from mlverify.data.dataset import Dataset
+from mlverify.measure.schema import Prediction, payload_field
+from mlverify.submit.writers import get_writer
+from mlverify.submit.writers.base import WriteContext
 
 pytestmark = pytest.mark.realdata
 NAME = "rsna-knee"

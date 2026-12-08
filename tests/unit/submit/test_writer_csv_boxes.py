@@ -1,13 +1,13 @@
 import pytest
 
 from helpers import det_samples, make_card
-from vcp.core.errors import ValidationFailed
-from vcp.data.dataset import Dataset
-from vcp.data.schema import Sample, View
-from vcp.measure.schema import PredBox, Prediction
-from vcp.submit.writers import get_writer
-from vcp.submit.writers.base import WriteContext
-from vcp.submit.writers.csv_boxes import from_abs_xywh
+from mlverify.core.errors import ValidationFailed
+from mlverify.data.dataset import Dataset
+from mlverify.data.schema import Sample, View
+from mlverify.measure.schema import PredBox, Prediction
+from mlverify.submit.writers import get_writer
+from mlverify.submit.writers.base import WriteContext
+from mlverify.submit.writers.csv_boxes import from_abs_xywh
 
 
 def _det():

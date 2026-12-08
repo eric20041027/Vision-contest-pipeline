@@ -14,8 +14,8 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from vcp.core.legacy import FUSE_FRAMEWORKS, VERSION_FIELD_ALIASES
-from vcp.measure.runs import FUSE_FRAMEWORK
+from mlverify.core.legacy import FUSE_FRAMEWORKS, VERSION_FIELD_ALIASES
+from mlverify.measure.runs import FUSE_FRAMEWORK
 
 VERSION_KEYS: tuple[str, ...] = tuple(str(key) for key in VERSION_FIELD_ALIASES.choices)
 

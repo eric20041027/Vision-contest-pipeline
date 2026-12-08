@@ -2,20 +2,20 @@
 
 ## 儲存與權威邊界
 
-`vcp data diff` 會把兩個 dataset version 的變更寫成不可變
+`mlverify data diff` 會把兩個 dataset version 的變更寫成不可變
 `artifacts/dataset_diff/<id>/`。`changes.jsonl` 只含 ADDED、REMOVED、MODIFIED；完全相同的
 版本仍有 `summary.json`，但不製造假事件。dataset、run、reading、manifest、ledger 仍是權威；
 `<data_root>/indexes/provenance-<configs root id>.sqlite3`（每個 checkout 一份；id 是 configs root 解析後路徑的
 sha256 前 16 碼）只是可刪除的查詢索引，不進 Git。
 
 ```powershell
-uv run vcp data diff --from dataset-v1 --to dataset-v2 --id v1-to-v2
-uv run vcp provenance rebuild
-uv run vcp provenance ingest --artifact v1-to-v2
-uv run vcp provenance impact --dataset dataset-v1 --sample SAMPLE_ID
-uv run vcp provenance stale --head dataset-v2
-uv run vcp provenance explain --entity run:model-a
-uv run vcp provenance verify-index
+uv run mlverify data diff --from dataset-v1 --to dataset-v2 --id v1-to-v2
+uv run mlverify provenance rebuild
+uv run mlverify provenance ingest --artifact v1-to-v2
+uv run mlverify provenance impact --dataset dataset-v1 --sample SAMPLE_ID
+uv run mlverify provenance stale --head dataset-v2
+uv run mlverify provenance explain --entity run:model-a
+uv run mlverify provenance verify-index
 ```
 
 所有命令都支援 `--json`、`--data-root`、`--configs-root`。`data diff` 發布 canonical artifact；
@@ -55,14 +55,14 @@ graph entity attributes 中。無法證明時不猜成 VALID。
 ## Policy plugin
 
 核心只分類通用 top-level fields。未知 `meta.*` 預設 `UNKNOWN`。比賽 adapter 可在自己的模組呼叫
-`vcp.provenance.policy.register_impact_policy(name, version, classifier)`，再以 `data diff --plugin MODULE
---policy NAME` 使用；比賽名稱或 nested key 不得進 `src/vcp`。
+`mlverify.provenance.policy.register_impact_policy(name, version, classifier)`，再以 `data diff --plugin MODULE
+--policy NAME` 使用；比賽名稱或 nested key 不得進 `src/mlverify`。
 
 ## 驗證與基準
 
 ```powershell
 uv run python tests/performance/provenance/real_validation.py `
-  --data-root C:\path\to\vcp-data --configs-root C:\path\to\configs `
+  --data-root C:\path\to\mlverify-data --configs-root C:\path\to\configs `
   --output docs/benchmarks/provenance-real.json
 
 uv run python tests/performance/provenance/benchmark.py `

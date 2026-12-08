@@ -7,8 +7,8 @@ import subprocess
 
 import pytest
 
+from mlverify.provenance.strategy import CalibrationObservation
 from performance.provenance import compare_bands
-from vcp.provenance.strategy import CalibrationObservation
 
 
 def _rows(noise):

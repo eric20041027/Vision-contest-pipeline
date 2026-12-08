@@ -1,24 +1,24 @@
 from __future__ import annotations
 
 from helpers import det_with_runs, make_card, make_label_set
-from vcp.artifact.schema import ArtifactSpec
-from vcp.artifact.writer import ArtifactWriter
-from vcp.core.paths import DatasetPaths
-from vcp.core.time import stamp
-from vcp.data.access.schema import AccessRef
-from vcp.data.dataset import Dataset
-from vcp.data.evidence import RunScope, attach_evidence, label_ref
-from vcp.data.materialize import MaterializeSpec, materialize
-from vcp.data.source_audit import write_source_audit
-from vcp.fuse.build import write_record
-from vcp.fuse.schema import FuseRecord, MemberRecord
-from vcp.measure.ledger import JUDGEMENTS_LEDGER, READINGS_LEDGER, append_row
-from vcp.measure.measure import MeasureSpec, measure_run
-from vcp.measure.runs import load_run, save_run
-from vcp.measure.schema import Judgement
-from vcp.provenance.diff import DatasetDiffSpec, create_dataset_diff
-from vcp.provenance.graph import ProvenanceGraph, build_graph, dataset_version_id, entity_id
-from vcp.provenance.schema import (
+from mlverify.artifact.schema import ArtifactSpec
+from mlverify.artifact.writer import ArtifactWriter
+from mlverify.core.paths import DatasetPaths
+from mlverify.core.time import stamp
+from mlverify.data.access.schema import AccessRef
+from mlverify.data.dataset import Dataset
+from mlverify.data.evidence import RunScope, attach_evidence, label_ref
+from mlverify.data.materialize import MaterializeSpec, materialize
+from mlverify.data.source_audit import write_source_audit
+from mlverify.fuse.build import write_record
+from mlverify.fuse.schema import FuseRecord, MemberRecord
+from mlverify.measure.ledger import JUDGEMENTS_LEDGER, READINGS_LEDGER, append_row
+from mlverify.measure.measure import MeasureSpec, measure_run
+from mlverify.measure.runs import load_run, save_run
+from mlverify.measure.schema import Judgement
+from mlverify.provenance.diff import DatasetDiffSpec, create_dataset_diff
+from mlverify.provenance.graph import ProvenanceGraph, build_graph, dataset_version_id, entity_id
+from mlverify.provenance.schema import (
     ChangeDomain,
     ChangeType,
     EntityStatus,
@@ -27,7 +27,7 @@ from vcp.provenance.schema import (
     SemanticEffect,
     make_change_id,
 )
-from vcp.provenance.views import compute_statuses, explain, impact
+from mlverify.provenance.views import compute_statuses, explain, impact
 
 
 def _new_version(roots, old: Dataset, name: str, samples):
@@ -288,7 +288,7 @@ def test_missing_fusion_member_marks_fusion_run_broken(roots, tmp_path):
             method_version="1",
             params={},
             members=[MemberRecord(run="absent", weight=1.0, trained_on=["train"])],
-            vcp_version="0",
+            mlverify_version="0",
         ),
     )
 

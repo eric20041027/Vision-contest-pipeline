@@ -1,9 +1,9 @@
 import pytest
 from pydantic import ValidationError
 
-from vcp.core.errors import ValidationFailed
-from vcp.data.evidence import check_evidence_file
-from vcp.data.evidence_ref import (
+from mlverify.core.errors import ValidationFailed
+from mlverify.data.evidence import check_evidence_file
+from mlverify.data.evidence_ref import (
     AUTHORIZATION_NAME,
     AUTHORIZATION_ROLE,
     CODE_ROLE,
@@ -21,8 +21,8 @@ from vcp.data.evidence_ref import (
     labels_field,
     merge_refs,
 )
-from vcp.measure.schema import RunCard, RunSource
-from vcp.train.schema import EVENTS, TrainRecord
+from mlverify.measure.schema import RunCard, RunSource
+from mlverify.train.schema import EVENTS, TrainRecord
 
 STAMP = "2026-09-26T00:00:00.000Z"
 
@@ -134,7 +134,7 @@ def _record(**over):
 
 @pytest.mark.parametrize("make", [_card, _record])
 def test_an_empty_evidence_list_is_not_written(make):
-    """An older vcp (extra="forbid") still reads a card or record that attached nothing."""
+    """An older mlverify (extra="forbid") still reads a card or record that attached nothing."""
     assert "evidence" not in make().model_dump(mode="json")
     assert '"evidence"' not in make().model_dump_json()
     full = make(evidence=[_ref()])
@@ -181,7 +181,7 @@ def test_an_unknown_kind_is_still_refused():
     ("name", "reserved"),
     [
         ("code.cwd", True),
-        ("code.dist-vcp", True),
+        ("code.dist-mlverify", True),
         ("code_trace.a1.1", True),
         ("authorization", True),
         ("teacher", False),

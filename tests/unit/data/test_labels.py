@@ -4,13 +4,13 @@ import pytest
 from typer.testing import CliRunner
 
 from helpers import det_samples, seed_tiny
-from vcp.cli import app
-from vcp.core.errors import IntegrityError, PlanMismatchError, ValidationFailed
-from vcp.core.paths import DatasetPaths, artifact_dir
-from vcp.data import labels as labels_mod
-from vcp.data.labels import LabelSetSpec, create_label_set, load_label_set, sample_ids_by_key
-from vcp.data.schema import View
-from vcp.data.split import save_plan
+from mlverify.cli import app
+from mlverify.core.errors import IntegrityError, PlanMismatchError, ValidationFailed
+from mlverify.core.paths import DatasetPaths, artifact_dir
+from mlverify.data import labels as labels_mod
+from mlverify.data.labels import LabelSetSpec, create_label_set, load_label_set, sample_ids_by_key
+from mlverify.data.schema import View
+from mlverify.data.split import save_plan
 
 
 def _two_views(samples):

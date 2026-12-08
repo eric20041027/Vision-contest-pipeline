@@ -10,20 +10,20 @@ import pytest
 from typer.testing import CliRunner
 
 from helpers import perfect_predictions
+from mlverify.artifact.authorization import authorization_input
+from mlverify.artifact.schema import ArtifactSpec, InputRef
+from mlverify.artifact.writer import ArtifactWriter
+from mlverify.cli import app
+from mlverify.code.process import snapshot_inputs
+from mlverify.code.snapshot import KIND
+from mlverify.core.config import dump_yaml_model, load_yaml_model
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.paths import artifact_dir
+from mlverify.measure.predictions import write_predictions
+from mlverify.measure.runs import load_run
+from mlverify.submit.schema import PlatformProfile
+from mlverify.train.records import load_record
 from submit_fixtures import TEST, make_pair, random_scores, seed_eval_runs
-from vcp.artifact.authorization import authorization_input
-from vcp.artifact.schema import ArtifactSpec, InputRef
-from vcp.artifact.writer import ArtifactWriter
-from vcp.cli import app
-from vcp.code.process import snapshot_inputs
-from vcp.code.snapshot import KIND
-from vcp.core.config import dump_yaml_model, load_yaml_model
-from vcp.core.errors import ValidationFailed
-from vcp.core.paths import artifact_dir
-from vcp.measure.predictions import write_predictions
-from vcp.measure.runs import load_run
-from vcp.submit.schema import PlatformProfile
-from vcp.train.records import load_record
 
 runner = CliRunner()
 EVAL = "beach"

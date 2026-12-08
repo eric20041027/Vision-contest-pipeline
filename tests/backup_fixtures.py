@@ -9,6 +9,32 @@ import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
+from mlverify.artifact.authorization import AuthorizeSpec, authorize
+from mlverify.artifact.schema import ArtifactSpec, InputRef
+from mlverify.artifact.writer import ArtifactWriter
+from mlverify.backup.evidence import Collector, parse_conclusion
+from mlverify.backup.ledger import BackupLedger
+from mlverify.backup.manifest import write_manifest
+from mlverify.backup.schema import BackupRow, Manifest
+from mlverify.code.schema import TraceDoc
+from mlverify.code.snapshot import code_ref, snapshot_json_path
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import DatasetPaths
+from mlverify.core.time import stamp
+from mlverify.data.evidence import artifact_ref
+from mlverify.data.evidence_ref import add_refs
+from mlverify.fuse.build import write_record
+from mlverify.fuse.recipes import save_recipe
+from mlverify.fuse.schema import FuseRecord, Member, MemberRecord, Recipe, SubsetBuild
+from mlverify.measure.runs import FUSE_FRAMEWORK, load_run, run_dir, save_run
+from mlverify.measure.schema import PredictionFile, RunCard, RunSource
+from mlverify.submit.profile import init_profile
+from mlverify.submit.schema import PlatformProfile
+from mlverify.submit.stage import StageSpec, stage
+from mlverify.train.checkpoints import mark_final, register
+from mlverify.train.records import append_event, load_record, save_record, train_dir
+from mlverify.train.schema import TrainRecord
+from mlverify.train.upload import merge_uploads, upload
 from submit_fixtures import (
     EVAL,
     STAMP,
@@ -19,32 +45,6 @@ from submit_fixtures import (
     seed_judgements,
     seed_test_runs,
 )
-from vcp.artifact.authorization import AuthorizeSpec, authorize
-from vcp.artifact.schema import ArtifactSpec, InputRef
-from vcp.artifact.writer import ArtifactWriter
-from vcp.backup.evidence import Collector, parse_conclusion
-from vcp.backup.ledger import BackupLedger
-from vcp.backup.manifest import write_manifest
-from vcp.backup.schema import BackupRow, Manifest
-from vcp.code.schema import TraceDoc
-from vcp.code.snapshot import code_ref, snapshot_json_path
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import DatasetPaths
-from vcp.core.time import stamp
-from vcp.data.evidence import artifact_ref
-from vcp.data.evidence_ref import add_refs
-from vcp.fuse.build import write_record
-from vcp.fuse.recipes import save_recipe
-from vcp.fuse.schema import FuseRecord, Member, MemberRecord, Recipe, SubsetBuild
-from vcp.measure.runs import FUSE_FRAMEWORK, load_run, run_dir, save_run
-from vcp.measure.schema import PredictionFile, RunCard, RunSource
-from vcp.submit.profile import init_profile
-from vcp.submit.schema import PlatformProfile
-from vcp.submit.stage import StageSpec, stage
-from vcp.train.checkpoints import mark_final, register
-from vcp.train.records import append_event, load_record, save_record, train_dir
-from vcp.train.schema import TrainRecord
-from vcp.train.upload import merge_uploads, upload
 
 
 def make_world(roots, tmp_path) -> SimpleNamespace:
@@ -230,7 +230,7 @@ def make_fusion(world, run_id: str = "fx") -> str:
                     built_at=STAMP,
                 )
             },
-            vcp_version="0",
+            mlverify_version="0",
         ),
     )
     save_recipe(
@@ -269,7 +269,7 @@ def register_folds(world, count: int = 5) -> list[Path]:
 def write_old_manifest(
     world, dataset: str, conclusion: str, manifest_id: str, *, drop: set[str], version="0.9.1"
 ) -> Manifest:
-    """A manifest the way an older vcp wrote it, with its ledger row: today's walk less the
+    """A manifest the way an older mlverify wrote it, with its ledger row: today's walk less the
     entries in ``drop`` (manifest keys), and no self-check. Before 0.10.0 the five folds of
     ``register_folds`` were listed as the last one alone (VCP-045)."""
     paths = DatasetPaths.resolve(
@@ -292,7 +292,7 @@ def write_old_manifest(
         dataset=dataset,
         conclusion=conclusion,
         created_at=created,
-        vcp_version=version,
+        mlverify_version=version,
         data_root=paths.data_root.as_posix(),
         files=files,
     )
@@ -355,7 +355,7 @@ def attach_snapshot(world, run_id: str = "good", body: bytes = b"A = 1") -> str:
 
 def attach_trace(world, run_id: str, snapshot_id: str, *, attempt: int = 1, seq: int = 1) -> str:
     """The run carries ``code_trace.a<n>.<seq>``: a ``code_trace`` artifact whose one input is the
-    snapshot, the way ``vcp.code.trace`` writes it."""
+    snapshot, the way ``mlverify.code.trace`` writes it."""
     data = world.roots.data
     trace_id = f"{run_id}-a{attempt}-t{seq}"
     doc = TraceDoc(
@@ -371,7 +371,7 @@ def attach_trace(world, run_id: str, snapshot_id: str, *, attempt: int = 1, seq:
         changed=[],
         complete=True,
         taken_at=stamp(),
-        vcp_version="0",
+        mlverify_version="0",
     )
     spec = ArtifactSpec(
         kind="code_trace",

@@ -13,27 +13,27 @@ from typer.testing import CliRunner
 
 from backup_fixtures import FOLDS, FakeRemote, register_folds, write_old_manifest
 from helpers import make_label_set
+from mlverify.backup import dest as destmod
+from mlverify.backup import evidence
+from mlverify.backup.completeness import checkable, manifest_gaps
+from mlverify.backup.evidence import build_manifest
+from mlverify.backup.ledger import BackupLedger
+from mlverify.backup.manifest import entry_key, load_manifest
+from mlverify.backup.push import push
+from mlverify.backup.schema import BackupRow
+from mlverify.backup.status import BEFORE_COMPLETE, Completeness, gaps_of, local_ok, status
+from mlverify.backup.verify import verify
+from mlverify.cli import app
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.paths import DatasetPaths
+from mlverify.core.time import stamp
+from mlverify.data.evidence import RunScope, label_ref
+from mlverify.data.split import load_plan
+from mlverify.measure.runs import load_run, run_dir, save_run
+from mlverify.submit.ledger import SubmissionLedger
+from mlverify.train.checkpoints import register
+from mlverify.train.records import load_record, save_record, train_dir, train_yaml
 from submit_fixtures import EVAL, TEST, staged_row
-from vcp.backup import dest as destmod
-from vcp.backup import evidence
-from vcp.backup.completeness import checkable, manifest_gaps
-from vcp.backup.evidence import build_manifest
-from vcp.backup.ledger import BackupLedger
-from vcp.backup.manifest import entry_key, load_manifest
-from vcp.backup.push import push
-from vcp.backup.schema import BackupRow
-from vcp.backup.status import BEFORE_COMPLETE, Completeness, gaps_of, local_ok, status
-from vcp.backup.verify import verify
-from vcp.cli import app
-from vcp.core.errors import ValidationFailed
-from vcp.core.paths import DatasetPaths
-from vcp.core.time import stamp
-from vcp.data.evidence import RunScope, label_ref
-from vcp.data.split import load_plan
-from vcp.measure.runs import load_run, run_dir, save_run
-from vcp.submit.ledger import SubmissionLedger
-from vcp.train.checkpoints import register
-from vcp.train.records import load_record, save_record, train_dir, train_yaml
 
 runner = CliRunner()
 UNPARSEABLE = b"run_id: [unclosed\n"  # a run record that does not load: invalid YAML
@@ -54,7 +54,7 @@ def _verdict(output: str) -> str:
 
 
 def _old_091(world, dataset=EVAL, conclusion="run:good"):
-    """Five folds that each wrote model.pt, and the manifest vcp 0.9.1 wrote of them: fold
+    """Five folds that each wrote model.pt, and the manifest mlverify 0.9.1 wrote of them: fold
     4."""
     register_folds(world)
     return write_old_manifest(world, dataset, conclusion, "old-091", drop=set(FOLDS[:4]))
@@ -178,7 +178,7 @@ def test_the_verify_row_of_a_complete_manifest_is_written_as_before(world):
 
 
 def _row_012_wrote(world, manifest_id):
-    """A passing verify row of vcp 0.12: copies checked at a destination, no ``incomplete``."""
+    """A passing verify row of mlverify 0.12: copies checked at a destination, no ``incomplete``."""
     BackupLedger(_paths(world).backup_log).append(
         BackupRow(
             event="verify",
@@ -412,7 +412,7 @@ def test_status_cannot_check_a_manifest_it_cannot_read_or_date(world):
     by_id = {m.manifest_id: (m.completeness, m.why_unchecked) for m in view.manifests}
     assert by_id == {
         "gone": ("unchecked", "manifest unreadable"),
-        "odd": ("unchecked", "vcp_version does not parse"),
+        "odd": ("unchecked", "mlverify_version does not parse"),
     }
 
 
@@ -424,7 +424,7 @@ def test_status_says_so_when_it_cannot_check_a_manifest(world, monkeypatch):
     verdict = _verdict(result.output)
     assert result.exit_code == 0 and "status=WARN" in verdict and "incomplete=0" in verdict
     assert "completeness=unchecked" in result.output
-    note = "completeness unchecked: old (written before vcp 0.10.0, no run records here)"
+    note = "completeness unchecked: old (written before mlverify 0.10.0, no run records here)"
     assert note in result.output.splitlines()
 
 

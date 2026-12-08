@@ -3,11 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from vcp.core.errors import ValidationFailed
-from vcp.core.paths import DatasetPaths
-from vcp.measure.anchors import anchor_key, load_anchors, set_anchor
-from vcp.measure.ledger import ReadingsLedger, append_row, read_rows, reading_id
-from vcp.measure.schema import Anchor, Reading
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.paths import DatasetPaths
+from mlverify.measure.anchors import anchor_key, load_anchors, set_anchor
+from mlverify.measure.ledger import ReadingsLedger, append_row, read_rows, reading_id
+from mlverify.measure.schema import Anchor, Reading
 
 # The identity of every reading the framework will ever store: sha256 of the seven identity
 # fields joined by "|". Frozen here so a change to the recipe (field order, separator, digest)

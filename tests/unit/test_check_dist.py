@@ -14,8 +14,8 @@ from unittest.mock import Mock
 
 import pytest
 
-import vcp
-from vcp.core.build import RELEASE_VERSION
+import mlverify
+from mlverify.core.build import RELEASE_VERSION
 
 ROOT = Path(__file__).resolve().parents[2]
 BLOB_IMAGE = "https://github.com/o/r/blob/main/x.svg"
@@ -304,7 +304,7 @@ def test_the_real_project_is_read_from_pyproject() -> None:
     name = doc["project"]["name"]
     project = check_dist.load_project(ROOT)
     assert project.name == importlib.metadata.metadata(name)["Name"] == name
-    assert project.version == importlib.metadata.version(name) == vcp.__version__
+    assert project.version == importlib.metadata.version(name) == mlverify.__version__
     assert RELEASE_VERSION.fullmatch(project.version)
     assert project.scripts == tuple(doc["project"]["scripts"])
     assert f"{project.package}/__init__.py" in project.package_files

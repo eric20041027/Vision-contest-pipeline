@@ -1,11 +1,11 @@
 import pytest
 
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.fuse.build import write_record
-from vcp.fuse.schema import FuseRecord, MemberRecord, SubsetBuild
-from vcp.measure.runs import save_run
-from vcp.measure.schema import PredictionFile, RunCard, RunSource
-from vcp.submit.pairing import UNCHECKED, is_fusion, verify_pairing, verify_weights
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.fuse.build import write_record
+from mlverify.fuse.schema import FuseRecord, MemberRecord, SubsetBuild
+from mlverify.measure.runs import save_run
+from mlverify.measure.schema import PredictionFile, RunCard, RunSource
+from mlverify.submit.pairing import UNCHECKED, is_fusion, verify_pairing, verify_weights
 
 STAMP = "2026-09-05T00:00:00.000Z"
 W1, W2, C1 = "a" * 64, "b" * 64, "c" * 64
@@ -49,7 +49,7 @@ def _fuse(run_id, members, output, member_shas, *, method="mean", params=None):
                 member_sha256=member_shas, output_sha256=output, samples=1, empty=0, built_at=STAMP
             )
         },
-        vcp_version="0",
+        mlverify_version="0",
     )
 
 

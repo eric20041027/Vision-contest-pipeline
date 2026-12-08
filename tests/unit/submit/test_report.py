@@ -4,6 +4,15 @@ from datetime import timedelta
 
 import pytest
 
+from mlverify.core.time import parse_stamp, stamp, utc_now
+from mlverify.measure.measure import MeasureSpec, measure_run
+from mlverify.submit.actions import record, score
+from mlverify.submit.final import lock
+from mlverify.submit.ledger import SubmissionLedger
+from mlverify.submit.profile import init_profile
+from mlverify.submit.report import assign_scores, report, status
+from mlverify.submit.schema import LedgerRow, PlatformProfile, Quota
+from mlverify.submit.stage import StageSpec, stage
 from submit_fixtures import (
     EVAL,
     STAMP,
@@ -16,15 +25,6 @@ from submit_fixtures import (
     selected_row,
     uploaded_row,
 )
-from vcp.core.time import parse_stamp, stamp, utc_now
-from vcp.measure.measure import MeasureSpec, measure_run
-from vcp.submit.actions import record, score
-from vcp.submit.final import lock
-from vcp.submit.ledger import SubmissionLedger
-from vcp.submit.profile import init_profile
-from vcp.submit.report import assign_scores, report, status
-from vcp.submit.schema import LedgerRow, PlatformProfile, Quota
-from vcp.submit.stage import StageSpec, stage
 
 
 def _profile(**over) -> PlatformProfile:

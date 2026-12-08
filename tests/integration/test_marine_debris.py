@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 
 from integration_helpers import load_real
-from vcp.core.paths import DatasetPaths
-from vcp.data.audit import AuditContext, AuditOptions, get_check
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.audit import AuditContext, AuditOptions, get_check
 
 pytestmark = pytest.mark.realdata
 

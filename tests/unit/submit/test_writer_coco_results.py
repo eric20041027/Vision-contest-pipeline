@@ -3,12 +3,12 @@ import json
 import pytest
 
 from helpers import SEG_CATS, det_samples, make_card
-from vcp.core.errors import ValidationFailed
-from vcp.data.dataset import Dataset
-from vcp.data.schema import Sample, View
-from vcp.measure.schema import PredBox, Prediction, PredMask
-from vcp.submit.writers import get_writer
-from vcp.submit.writers.base import WriteContext
+from mlverify.core.errors import ValidationFailed
+from mlverify.data.dataset import Dataset
+from mlverify.data.schema import Sample, View
+from mlverify.measure.schema import PredBox, Prediction, PredMask
+from mlverify.submit.writers import get_writer
+from mlverify.submit.writers.base import WriteContext
 
 
 def _det():
@@ -88,7 +88,7 @@ def test_masks_polygon_and_rle(tmp_path):
 
 
 def test_zero_padded_ids_stay_strings(tmp_path):
-    from vcp.submit.writers.coco_results import _image_id
+    from mlverify.submit.writers.coco_results import _image_id
 
     assert _image_id("7") == 7 and _image_id("07") == "07" and _image_id("s7") == "s7"
     samples = [

@@ -6,12 +6,12 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "../../..")).Path
 $composeFile = Join-Path $PSScriptRoot "compose.yaml"
-$projectName = "vcp-pg-" + [Guid]::NewGuid().ToString("N")
+$projectName = "mlverify-pg-" + [Guid]::NewGuid().ToString("N")
 $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 $credentialDir = Join-Path $tempRoot ([IO.Path]::GetRandomFileName())
 $savedEnvironment = @{}
 $environmentKeys = @(
-    "VCP_TEST_PG_PASSWORD", "VCP_TEST_PG_PORT", "VCP_TEST_PG_SERVICE",
+    "MLVERIFY_TEST_PG_PASSWORD", "MLVERIFY_TEST_PG_PORT", "MLVERIFY_TEST_PG_SERVICE",
     "PGSERVICEFILE", "PGPASSFILE", "PGSERVICE", "PGPASSWORD", "PGHOST",
     "PGHOSTADDR", "PGPORT", "PGDATABASE", "PGUSER", "PGOPTIONS", "PYTEST_ADDOPTS"
 )
@@ -29,21 +29,21 @@ try {
     if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
         throw "uv is required for PostgreSQL integration tests."
     }
-    if (-not $env:VCP_TEST_PG_PORT) { $env:VCP_TEST_PG_PORT = "55432" }
+    if (-not $env:MLVERIFY_TEST_PG_PORT) { $env:MLVERIFY_TEST_PG_PORT = "55432" }
     $portNumber = 0
-    if (-not [int]::TryParse($env:VCP_TEST_PG_PORT, [ref]$portNumber) -or
+    if (-not [int]::TryParse($env:MLVERIFY_TEST_PG_PORT, [ref]$portNumber) -or
         $portNumber -lt 1024 -or $portNumber -gt 65535) {
         throw "Invalid integration port."
     }
-    if (-not $env:VCP_TEST_PG_PASSWORD) {
+    if (-not $env:MLVERIFY_TEST_PG_PASSWORD) {
         $randomBytes = New-Object byte[] 32
         $generator = [Security.Cryptography.RandomNumberGenerator]::Create()
         try { $generator.GetBytes($randomBytes) } finally { $generator.Dispose() }
-        $env:VCP_TEST_PG_PASSWORD = [BitConverter]::ToString($randomBytes).Replace("-", "").ToLowerInvariant()
+        $env:MLVERIFY_TEST_PG_PASSWORD = [BitConverter]::ToString($randomBytes).Replace("-", "").ToLowerInvariant()
         [Array]::Clear($randomBytes, 0, $randomBytes.Length)
     }
     # Restrict the directory before writing credentials; avoid unsupported pgpass newlines.
-    if ($env:VCP_TEST_PG_PASSWORD.Contains("`n") -or $env:VCP_TEST_PG_PASSWORD.Contains("`r")) {
+    if ($env:MLVERIFY_TEST_PG_PASSWORD.Contains("`n") -or $env:MLVERIFY_TEST_PG_PASSWORD.Contains("`r")) {
         throw "Integration password cannot contain a newline."
     }
     New-Item -ItemType Directory -Path $credentialDir | Out-Null
@@ -65,12 +65,12 @@ try {
     }
     $env:PGSERVICEFILE = Join-Path $credentialDir "pg_service.conf"
     $env:PGPASSFILE = Join-Path $credentialDir "pgpass"
-    $env:VCP_TEST_PG_SERVICE = "vcp-integration"
-    $env:PGSERVICE = $env:VCP_TEST_PG_SERVICE
+    $env:MLVERIFY_TEST_PG_SERVICE = "mlverify-integration"
+    $env:PGSERVICE = $env:MLVERIFY_TEST_PG_SERVICE
     $utf8 = New-Object Text.UTF8Encoding($false)
-    $serviceText = "[vcp-integration]`nhost=127.0.0.1`nport=$portNumber`nuser=postgres`ndbname=postgres`nsslmode=disable`n"
+    $serviceText = "[mlverify-integration]`nhost=127.0.0.1`nport=$portNumber`nuser=postgres`ndbname=postgres`nsslmode=disable`n"
     [IO.File]::WriteAllText($env:PGSERVICEFILE, $serviceText, $utf8)
-    $escapedPassword = $env:VCP_TEST_PG_PASSWORD.Replace('\', '\\').Replace(':', '\:')
+    $escapedPassword = $env:MLVERIFY_TEST_PG_PASSWORD.Replace('\', '\\').Replace(':', '\:')
     [IO.File]::WriteAllText($env:PGPASSFILE, "127.0.0.1:${portNumber}:*:postgres:${escapedPassword}`n", $utf8)
     $escapedPassword = $null
     if (-not $onWindows) {

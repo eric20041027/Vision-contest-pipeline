@@ -3,6 +3,18 @@ import json
 import pytest
 from typer.testing import CliRunner
 
+from mlverify.cli import app
+from mlverify.core.config import dump_yaml_model
+from mlverify.core.errors import IntegrityError, PlanMismatchError, ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.data.access.access import DatasetAccess
+from mlverify.data.access.receipt import read_receipt
+from mlverify.measure.provenance import attach_receipts
+from mlverify.measure.runs import load_run, save_run
+from mlverify.submit.ledger import SubmissionLedger
+from mlverify.submit.profile import init_profile, load_profile
+from mlverify.submit.schema import LedgerRow, PlatformProfile, Quota
+from mlverify.submit.stage import StageSpec, load_staged, stage, verify
 from submit_fixtures import (
     EVAL,
     STAMP,
@@ -14,18 +26,6 @@ from submit_fixtures import (
     seed_judgements,
     seed_test_runs,
 )
-from vcp.cli import app
-from vcp.core.config import dump_yaml_model
-from vcp.core.errors import IntegrityError, PlanMismatchError, ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.data.access.access import DatasetAccess
-from vcp.data.access.receipt import read_receipt
-from vcp.measure.provenance import attach_receipts
-from vcp.measure.runs import load_run, save_run
-from vcp.submit.ledger import SubmissionLedger
-from vcp.submit.profile import init_profile, load_profile
-from vcp.submit.schema import LedgerRow, PlatformProfile, Quota
-from vcp.submit.stage import StageSpec, load_staged, stage, verify
 
 cli_runner = CliRunner()
 

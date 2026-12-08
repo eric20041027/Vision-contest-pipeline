@@ -14,12 +14,12 @@
 
 ## Checklist
 
-- [ ] `uv run pytest --cov=vcp` passes
+- [ ] `uv run pytest --cov=mlverify` passes
 - [ ] `uv run ruff check . && uv run ruff format --check .` passes
 - [ ] New behaviour has a test that failed before the change
 - [ ] No existing assertion was weakened (or the pull request explains why it was wrong)
 - [ ] No credential is read, written, logged or added as an option
-- [ ] No competition name added under `src/vcp`
+- [ ] No competition name added under `src/mlverify`
 - [ ] Tests do not touch a real data root
 - [ ] `CHANGELOG.md` updated if this is a release-worthy change
 

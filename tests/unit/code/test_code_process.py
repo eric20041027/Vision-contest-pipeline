@@ -1,4 +1,4 @@
-"""``vcp.code.process`` (spec 2026-10-31 §5.5, VCP-004): the snapshots an artifact job asks for
+"""``mlverify.code.process`` (spec 2026-10-31 §5.5, VCP-004): the snapshots an artifact job asks for
 in its own process. The roots are planned as ``train run`` plans them, each snapshot is written or
 reused, and there is no fallback: a root that cannot be snapshotted is a refusal."""
 
@@ -10,13 +10,13 @@ from pathlib import Path
 import pytest
 
 from code_fixtures import also_loaded, write_file
-from vcp.artifact.schema import ArtifactSpec
-from vcp.code import process, rules
-from vcp.code import roots as code_roots
-from vcp.code.roots import Editable, PlannedRoot
-from vcp.code.scan import RootScan, scan_root
-from vcp.code.snapshot import KIND as SNAPSHOT_KIND
-from vcp.code.snapshot import (
+from mlverify.artifact.schema import ArtifactSpec
+from mlverify.code import process, rules
+from mlverify.code import roots as code_roots
+from mlverify.code.roots import Editable, PlannedRoot
+from mlverify.code.scan import RootScan, scan_root
+from mlverify.code.snapshot import KIND as SNAPSHOT_KIND
+from mlverify.code.snapshot import (
     SNAPSHOT_FILE,
     SNAPSHOT_PATH,
     SnapshotOutcome,
@@ -24,9 +24,9 @@ from vcp.code.snapshot import (
     snapshot_json_path,
     write_snapshot,
 )
-from vcp.core.errors import IntegrityError, ValidationFailed, VcpError
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import artifact_dir, path_key, store_path
+from mlverify.core.errors import IntegrityError, MLverifyError, ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import artifact_dir, path_key, store_path
 
 
 def _indexed(data_root: Path, ref) -> list[str]:
@@ -103,7 +103,7 @@ def test_the_data_root_the_configs_root_and_generated_code_are_left_out(proj, mo
     write_file(data / "inside_data.py")
     write_file(configs / "inside_configs.py")
     write_file(proj / "inductor" / "abc" / "kernel.py")
-    monkeypatch.setenv("VCP_CONFIGS_ROOT", str(configs))
+    monkeypatch.setenv("MLVERIFY_CONFIGS_ROOT", str(configs))
     monkeypatch.setenv("TORCHINDUCTOR_CACHE_DIR", "inductor")
     refs = process.snapshot_inputs(data)
     assert _indexed(data, refs[0]) == ["helper.py", "job.py", "unused.py"]
@@ -136,7 +136,7 @@ def test_snapshot_inputs_has_no_fallback(roots, proj, monkeypatch, reason, word,
         return SnapshotOutcome(str(scan.snapshot_id), None, reason, scan.kept, scan.not_kept)
 
     monkeypatch.setattr(process, "write_snapshot", refused)
-    with pytest.raises(VcpError) as ei:
+    with pytest.raises(MLverifyError) as ei:
         process.snapshot_inputs(roots.data)
     assert ei.value.status == status and str(ei.value).startswith(word)
     assert ei.value.fields["code_root"] == "cwd"
@@ -156,7 +156,7 @@ def test_an_unreadable_root_is_code_unavailable(roots, proj, monkeypatch):
         return RootScan(root, kind, (), (), (), "unreadable")
 
     monkeypatch.setattr(process, "scan_root", unreadable)
-    with pytest.raises(VcpError, match="^code_unavailable:") as ei:
+    with pytest.raises(MLverifyError, match="^code_unavailable:") as ei:
         process.snapshot_inputs(roots.data)
     assert ei.value.status == "ABORT"
     assert ei.value.fields == {"code_root": "cwd", "cause": "unreadable"}
@@ -198,10 +198,10 @@ _PLANNED = PlannedRoot("cwd", "cwd", Path("proj"), "dir", None)
         ("too_large", ValidationFailed, "too_large:", "FAIL", None),
         ("not_found", ValidationFailed, "not_found:", "FAIL", None),
         ("drift", IntegrityError, "drift:", "FAIL", None),
-        ("locked", VcpError, "code_unavailable:", "ABORT", "locked"),
-        ("partial", VcpError, "code_unavailable:", "ABORT", "partial"),
-        ("unwritable", VcpError, "code_unavailable:", "ABORT", "unwritable"),
-        ("unreadable", VcpError, "code_unavailable:", "ABORT", "unreadable"),
+        ("locked", MLverifyError, "code_unavailable:", "ABORT", "locked"),
+        ("partial", MLverifyError, "code_unavailable:", "ABORT", "partial"),
+        ("unwritable", MLverifyError, "code_unavailable:", "ABORT", "unwritable"),
+        ("unreadable", MLverifyError, "code_unavailable:", "ABORT", "unreadable"),
     ],
 )
 def test_raise_for_outcome_maps_every_reason(reason, error, word, status, cause):
@@ -218,7 +218,7 @@ def test_strict_returns_the_id_or_refuses():
     written = SnapshotOutcome("code-0123456789abcdef", "created", None, 0, 0)
     assert process.strict(_PLANNED, scan, written) == "code-0123456789abcdef"
     locked = SnapshotOutcome("code-0123456789abcdef", None, "locked", 0, 0)
-    with pytest.raises(VcpError, match="^code_unavailable:"):
+    with pytest.raises(MLverifyError, match="^code_unavailable:"):
         process.strict(_PLANNED, scan, locked)
     too_large = RootScan(Path("proj"), "dir", (), (), (), "too_large")
     with pytest.raises(ValidationFailed, match="^too_large:"):
@@ -238,7 +238,7 @@ def test_main_file_is_the_file_main_runs(tmp_path, monkeypatch):
     assert process._main_file() == job
 
 
-# -- the roots `vcp code snapshot` is given (spec §5.7; Wave 1c preflight R4)
+# -- the roots `mlverify code snapshot` is given (spec §5.7; Wave 1c preflight R4)
 # -------------------
 
 BIG_FILE = b"# " + b"x" * (rules.KEEP_FILE_LIMIT + 1) + b"\n"
@@ -298,7 +298,7 @@ def test_snapshot_roots_gives_a_nested_root_to_the_innermost(roots, tmp_path):
 
 def test_snapshot_roots_leaves_out_the_data_and_configs_roots(tmp_path):
     root = _dir(tmp_path, "proj", {"a.py": b"a = 1\n"})
-    data, configs = root / "vcp-data", root / "configs"
+    data, configs = root / "mlverify-data", root / "configs"
     write_file(data / "d.py")
     write_file(configs / "c.py")
     [written] = process.snapshot_roots(data, configs, [root])
@@ -360,7 +360,7 @@ def test_snapshot_roots_has_no_fallback(roots, tmp_path, monkeypatch, reason, wo
         return SnapshotOutcome(str(scan.snapshot_id), None, reason, scan.kept, scan.not_kept)
 
     monkeypatch.setattr(process, "write_snapshot", refused)
-    with pytest.raises(VcpError) as ei:
+    with pytest.raises(MLverifyError) as ei:
         process.snapshot_roots(roots.data, None, [one])
     assert ei.value.status == status and str(ei.value).startswith(word)
     assert ei.value.fields["code_root"] == "root-1"

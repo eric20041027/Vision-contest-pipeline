@@ -1,15 +1,15 @@
 import pytest
 
-from vcp.backup.ledger import BackupLedger
-from vcp.backup.manifest import (
+from mlverify.backup.ledger import BackupLedger
+from mlverify.backup.manifest import (
     default_manifest_id,
     load_manifest,
     local_path,
     write_manifest,
 )
-from vcp.backup.schema import BackupRow, FileEntry, Manifest
-from vcp.core.errors import ValidationFailed
-from vcp.core.paths import DatasetPaths
+from mlverify.backup.schema import BackupRow, FileEntry, Manifest
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.paths import DatasetPaths
 
 T0 = "2026-09-06T00:00:00.000Z"
 T1 = "2026-09-06T01:00:00.000Z"
@@ -21,8 +21,8 @@ def _manifest(mid="run-r1-20260906T000000Z") -> Manifest:
         dataset="d",
         conclusion="run:r1",
         created_at=T0,
-        vcp_version="0",
-        data_root="C:/vcp-data",
+        mlverify_version="0",
+        data_root="C:/mlverify-data",
         files=[
             FileEntry(
                 root="data",

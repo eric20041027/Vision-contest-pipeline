@@ -1,9 +1,9 @@
 import pytest
 
 from helpers import det_samples, make_card
-from vcp.core.errors import RegistryError, ValidationFailed
-from vcp.data.dataset import Dataset
-from vcp.fuse.fusers import (
+from mlverify.core.errors import RegistryError, ValidationFailed
+from mlverify.data.dataset import Dataset
+from mlverify.fuse.fusers import (
     FUSERS,
     FuseContext,
     MemberPredictions,
@@ -16,7 +16,7 @@ from vcp.fuse.fusers import (
     require_payload,
     resolve_params,
 )
-from vcp.measure.schema import Prediction
+from mlverify.measure.schema import Prediction
 
 
 class Echo:

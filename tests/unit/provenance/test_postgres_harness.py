@@ -20,9 +20,9 @@ def test_compose_is_localhost_only_and_requires_an_explicit_password():
     compose = yaml.safe_load(text)
     service = compose["services"]["postgres"]
     assert service["image"] == "postgres:17.11-bookworm"
-    assert service["ports"] == ["127.0.0.1:${VCP_TEST_PG_PORT:-55432}:5432"]
+    assert service["ports"] == ["127.0.0.1:${MLVERIFY_TEST_PG_PORT:-55432}:5432"]
     assert service["environment"]["POSTGRES_PASSWORD"] == (
-        "${VCP_TEST_PG_PASSWORD:?set VCP_TEST_PG_PASSWORD}"
+        "${MLVERIFY_TEST_PG_PASSWORD:?set MLVERIFY_TEST_PG_PASSWORD}"
     )
     assert service["healthcheck"]["test"] == ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
     assert service["volumes"] == ["pgdata:/var/lib/postgresql/data"]
@@ -34,7 +34,7 @@ def test_runner_uses_temporary_credentials_waits_and_always_cleans_up():
     for required in (
         "PGSERVICEFILE",
         "PGPASSFILE",
-        "VCP_TEST_PG_SERVICE",
+        "MLVERIFY_TEST_PG_SERVICE",
         "GetRandomFileName",
         "--wait",
         "--wait-timeout",
@@ -47,7 +47,7 @@ def test_runner_uses_temporary_credentials_waits_and_always_cleans_up():
         "tests/integration/provenance",
     ):
         assert required in text
-    assert "Write-Host $env:VCP_TEST_PG_PASSWORD" not in text
+    assert "Write-Host $env:MLVERIFY_TEST_PG_PASSWORD" not in text
     assert "docker compose config" not in text
     assert "--showlocals" not in text
 
@@ -75,11 +75,11 @@ def harness_module():
 def test_unconfigured_fixture_skips_without_connecting(
     harness_module, monkeypatch, tmp_path, missing
 ):
-    for key in ("VCP_TEST_PG_SERVICE", "PGSERVICEFILE", "PGPASSFILE"):
+    for key in ("MLVERIFY_TEST_PG_SERVICE", "PGSERVICEFILE", "PGPASSFILE"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("PGSERVICE", "ambient-service-must-not-opt-in")
     if missing != "service":
-        monkeypatch.setenv("VCP_TEST_PG_SERVICE", "test-service")
+        monkeypatch.setenv("MLVERIFY_TEST_PG_SERVICE", "test-service")
     for kind in ("servicefile", "passfile"):
         path = tmp_path / kind
         if missing != kind:
@@ -114,10 +114,10 @@ def test_runner_cleanup_and_exit_status_with_mock_commands(tmp_path, failure, ex
         "HARNESS_RUNNER": str(HARNESS / "run.ps1"),
         "HARNESS_LOG": str(log),
         "HARNESS_FAILURE": failure,
-        "VCP_TEST_PG_PASSWORD": secret,
+        "MLVERIFY_TEST_PG_PASSWORD": secret,
     }
     if failure == "generated":
-        env.pop("VCP_TEST_PG_PASSWORD")
+        env.pop("MLVERIFY_TEST_PG_PASSWORD")
     script = r"""
 function docker {
     @{command="docker"; args=@($args); credentials=(Split-Path $env:PGPASSFILE)} |
@@ -130,7 +130,7 @@ function docker {
 function uv {
     @{command="uv"; args=@($args); serviceExists=(Test-Path $env:PGSERVICEFILE);
         passExists=(Test-Path $env:PGPASSFILE);
-        passwordPresent=([bool]$env:VCP_TEST_PG_PASSWORD)} |
+        passwordPresent=([bool]$env:MLVERIFY_TEST_PG_PASSWORD)} |
         ConvertTo-Json -Compress | Add-Content -LiteralPath $env:HARNESS_LOG
     if ($env:HARNESS_FAILURE -eq "tests") { $global:LASTEXITCODE = 13 }
     else { $global:LASTEXITCODE = 0 }

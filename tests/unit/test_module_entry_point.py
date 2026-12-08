@@ -1,4 +1,4 @@
-"""``python -m vcp`` must behave exactly like the ``vcp`` console script.
+"""``python -m mlverify`` must behave exactly like the ``mlverify`` console script.
 
 The quickstart example and any environment without the console script on PATH go through
 this entry point, so the VERDICT contract is asserted here too: plain mode puts VERDICT on
@@ -14,7 +14,7 @@ import sys
 
 def _run(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, "-m", "vcp", *args],
+        [sys.executable, "-m", "mlverify", *args],
         capture_output=True,
         text=True,
         encoding="utf-8",

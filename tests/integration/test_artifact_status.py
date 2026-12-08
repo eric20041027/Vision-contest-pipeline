@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from vcp.artifact.clean import scan
-from vcp.core.paths import artifacts_root
+from mlverify.artifact.clean import scan
+from mlverify.core.paths import artifacts_root
 
 pytestmark = pytest.mark.realdata
 

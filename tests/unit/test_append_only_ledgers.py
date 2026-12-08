@@ -1,6 +1,6 @@
 """No half lines in any append-only jsonl (item 11 of the 0.16.0 follow-ups).
 
-Every append-only file vcp keeps is written through ``vcp.core.atomic.append_whole_line``:
+Every append-only file mlverify keeps is written through ``mlverify.core.atomic.append_whole_line``:
 a write that dies partway (a full disk, a kill) leaves the file as it was, so the next append cannot
 join onto half a line and no strict reader (``bad ledger row``) or ``backup verify``
 (``bad_stamps:``) fails on it for ever. The helper's own contract is tested in
@@ -20,19 +20,19 @@ from typing import Any
 import pytest
 
 from helpers import full_disk_on_append, seed_tiny
-from vcp.artifact.ledger import append_supersession, read_supersession, supersession_log
-from vcp.artifact.schema import SupersessionRow
-from vcp.backup.ledger import BackupLedger
-from vcp.backup.schema import BackupRow
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import append_unseal
-from vcp.measure.anchors import load_anchors, set_anchor
-from vcp.measure.judge import _append_judgement
-from vcp.measure.ledger import ReadingsLedger, append_row, read_rows
-from vcp.measure.runs import append_history
-from vcp.measure.schema import Anchor, Judgement, Reading, SigmaEstimate, SubsetJudgement
-from vcp.submit.ledger import SubmissionLedger, append_ledger_row, complete_length
-from vcp.submit.schema import Gate, LedgerRow
+from mlverify.artifact.ledger import append_supersession, read_supersession, supersession_log
+from mlverify.artifact.schema import SupersessionRow
+from mlverify.backup.ledger import BackupLedger
+from mlverify.backup.schema import BackupRow
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import append_unseal
+from mlverify.measure.anchors import load_anchors, set_anchor
+from mlverify.measure.judge import _append_judgement
+from mlverify.measure.ledger import ReadingsLedger, append_row, read_rows
+from mlverify.measure.runs import append_history
+from mlverify.measure.schema import Anchor, Judgement, Reading, SigmaEstimate, SubsetJudgement
+from mlverify.submit.ledger import SubmissionLedger, append_ledger_row, complete_length
+from mlverify.submit.schema import Gate, LedgerRow
 
 T0 = "2026-09-05T00:00:00.000Z"
 
@@ -243,7 +243,7 @@ def _supersession_site(roots, monkeypatch) -> Site:
 
 
 def _history_site(roots, monkeypatch) -> Site:
-    monkeypatch.setattr("vcp.measure.runs.stamp", lambda: T0)
+    monkeypatch.setattr("mlverify.measure.runs.stamp", lambda: T0)
     path = roots.data / "runs" / "r1" / "history.jsonl"
     return Site(
         path,
@@ -254,7 +254,7 @@ def _history_site(roots, monkeypatch) -> Site:
 
 
 def _anchors_log_site(roots, monkeypatch) -> Site:
-    monkeypatch.setattr("vcp.measure.anchors.stamp", lambda: T0)
+    monkeypatch.setattr("mlverify.measure.anchors.stamp", lambda: T0)
     paths = DatasetPaths.resolve("d", data_root=roots.data, configs_root=roots.configs)
     path = paths.measure_dir / "anchors.log.jsonl"
     return Site(
@@ -266,7 +266,7 @@ def _anchors_log_site(roots, monkeypatch) -> Site:
 
 
 def _unseal_site(roots, monkeypatch) -> Site:
-    monkeypatch.setattr("vcp.data.dataset.stamp", lambda: T0)
+    monkeypatch.setattr("mlverify.data.dataset.stamp", lambda: T0)
     _, plan = seed_tiny(roots)
     paths = DatasetPaths.resolve("tiny", data_root=roots.data, configs_root=roots.configs)
     path = paths.unseal_jsonl(plan.plan_id)
@@ -370,7 +370,7 @@ def test_an_append_after_a_failed_one_leaves_every_line_parsable(site, monkeypat
 def test_a_failed_anchor_log_append_leaves_anchors_json_untouched(roots, monkeypatch):
     """The log is written first, then ``anchors.json``: a log row that did not fit must stop the
     anchor from being applied at all, and the retry must find both files whole."""
-    monkeypatch.setattr("vcp.measure.anchors.stamp", lambda: T0)
+    monkeypatch.setattr("mlverify.measure.anchors.stamp", lambda: T0)
     paths = DatasetPaths.resolve("d", data_root=roots.data, configs_root=roots.configs)
     log = paths.measure_dir / "anchors.log.jsonl"
     set_anchor(paths, "p/valA/m1/", _anchor(1))
@@ -389,7 +389,7 @@ def test_a_failed_anchor_log_append_leaves_anchors_json_untouched(roots, monkeyp
         "anchors.log.jsonl",
     ]  # and no stray temp file
     monkeypatch.undo()
-    monkeypatch.setattr("vcp.measure.anchors.stamp", lambda: T0)
+    monkeypatch.setattr("mlverify.measure.anchors.stamp", lambda: T0)
     set_anchor(paths, "p/valA/m2/", _anchor(2))
     assert sorted(load_anchors(paths)) == ["p/valA/m1/", "p/valA/m2/"]
     assert [row["key"] for row in _json_lines(log)] == ["p/valA/m1/", "p/valA/m2/"]

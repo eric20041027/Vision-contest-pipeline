@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import json
 
-from vcp.data.split import load_plan
-from vcp.fuse.build import load_record
-from vcp.measure.runs import FUSE_FRAMEWORK, load_run
-from vcp.submit.ledger import SubmissionLedger
+from mlverify.data.split import load_plan
+from mlverify.fuse.build import load_record
+from mlverify.measure.runs import FUSE_FRAMEWORK, load_run
+from mlverify.submit.ledger import SubmissionLedger
 
 from .builders import (
     fuse_ablate,

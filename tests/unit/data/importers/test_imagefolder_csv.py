@@ -4,10 +4,10 @@ import pytest
 from PIL import Image
 
 from helpers import write_exif_image
-from vcp.core.errors import ValidationFailed
-from vcp.data.importers import get_importer
-from vcp.data.importers.base import ImportSpec
-from vcp.data.importers.image_csv import infer_task
+from mlverify.core.errors import ValidationFailed
+from mlverify.data.importers import get_importer
+from mlverify.data.importers.base import ImportSpec
+from mlverify.data.importers.image_csv import infer_task
 
 
 def _img(path: Path) -> None:
@@ -102,7 +102,7 @@ def test_infer_task():
 
 
 def test_cls_categories_are_deterministic_for_equal_ints():
-    from vcp.data.importers.image_csv import _cls_categories
+    from mlverify.data.importers.image_csv import _cls_categories
 
     cats = _cls_categories(["1", "01", "b", "a", "1"])
     assert [(c.id, c.name) for c in cats] == [(0, "01"), (1, "1"), (2, "a"), (3, "b")]

@@ -2,10 +2,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from vcp.core.errors import ValidationFailed
-from vcp.core.time import parse_stamp
-from vcp.submit.schema import Quota
-from vcp.submit.timewin import local_text, parse_at, used_in, window_for
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.time import parse_stamp
+from mlverify.submit.schema import Quota
+from mlverify.submit.timewin import local_text, parse_at, used_in, window_for
 
 TPE = Quota(per_day=3, day_tz="Asia/Taipei")
 

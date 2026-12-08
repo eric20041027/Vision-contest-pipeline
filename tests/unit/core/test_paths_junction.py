@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from vcp.core import paths
+from mlverify.core import paths
 
 windows_only = pytest.mark.skipif(sys.platform != "win32", reason="junctions are a Windows thing")
 posix_only = pytest.mark.skipif(sys.platform == "win32", reason="the off-Windows answer")

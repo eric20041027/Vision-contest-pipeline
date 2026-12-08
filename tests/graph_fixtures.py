@@ -1,13 +1,13 @@
 """A hand-built provenance graph shaped like one small contest, for the drawing tests.
 
 Built through ``ProvenanceGraph`` directly (no files): every entity type the canonical scan emits
-appears once, so each fold rule of ``vcp.provenance.render`` has something to act on.
+appears once, so each fold rule of ``mlverify.provenance.render`` has something to act on.
 """
 
 from __future__ import annotations
 
-from vcp.provenance.graph import ProvenanceGraph
-from vcp.provenance.schema import EntityStatus, ProvenanceEntity, StatusRecord
+from mlverify.provenance.graph import ProvenanceGraph
+from mlverify.provenance.schema import EntityStatus, ProvenanceEntity, StatusRecord
 
 DS = "dataset:tiny@aaaa1111bbbb"
 DS2 = "dataset:tiny-v2@cccc2222dddd"

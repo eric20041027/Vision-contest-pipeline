@@ -4,9 +4,9 @@ import numpy as np
 import pytest
 
 from helpers import write_dicom_study, write_exif_image
-from vcp.core.errors import RegistryError, ValidationFailed
-from vcp.data.materialize.decoders import DECODERS, Decoded, decoder_for, get_decoder
-from vcp.data.materialize.window import resize_long_side, to_uint8
+from mlverify.core.errors import RegistryError, ValidationFailed
+from mlverify.data.materialize.decoders import DECODERS, Decoded, decoder_for, get_decoder
+from mlverify.data.materialize.window import resize_long_side, to_uint8
 
 
 def test_registry_and_dispatch():
@@ -96,7 +96,7 @@ def test_to_uint8_modes_and_resize():
 
 
 def test_rescale_dtype_ladder():
-    from vcp.data.materialize.decoders.dicom import rescale
+    from mlverify.data.materialize.decoders.dicom import rescale
 
     arr = np.array([[5, 7]], dtype=np.uint16)
     assert rescale(arr, 1.0, 0.0, False).dtype == np.uint16

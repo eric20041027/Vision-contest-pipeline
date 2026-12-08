@@ -19,14 +19,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from vcp.artifact import store
-from vcp.core.atomic import write_once_text
-from vcp.core.errors import ValidationFailed, VcpError
-from vcp.core.hashing import sha256_file, sha256_text
-from vcp.provenance.graph import build_graph
-from vcp.provenance.index import graph_hash
-from vcp.provenance.policy_bands import edges_decade
-from vcp.provenance.strategy import (
+from mlverify.artifact import store
+from mlverify.core.atomic import write_once_text
+from mlverify.core.errors import MLverifyError, ValidationFailed
+from mlverify.core.hashing import sha256_file, sha256_text
+from mlverify.provenance.graph import build_graph
+from mlverify.provenance.index import graph_hash
+from mlverify.provenance.policy_bands import edges_decade
+from mlverify.provenance.strategy import (
     CALIBRATION_SEEDS,
     HELDOUT_SEEDS,
     HELDOUT_V2_SEEDS,
@@ -61,7 +61,7 @@ _REQUESTED = {
     "postgres_adaptive": "auto",
     "postgres_adaptive_v1": "auto",
 }
-_STORAGE = "PostgreSQL pg_database_size plus vcp_provenance total relation and index bytes"
+_STORAGE = "PostgreSQL pg_database_size plus mlverify_provenance total relation and index bytes"
 
 
 class SafeArgumentParser(argparse.ArgumentParser):
@@ -91,7 +91,7 @@ class _Environment(_Strict):
     disk_total_bytes: int = Field(gt=0)
     disk_free_bytes: int = Field(ge=0)
     sqlite_version: str = Field(pattern=r"^\d+\.\d+\.\d+$")
-    vcp_commit: str = Field(pattern=r"^(?:[0-9a-f]{40}|unavailable)$")
+    mlverify_commit: str = Field(pattern=r"^(?:[0-9a-f]{40}|unavailable)$")
     postgresql_major: Literal[17]
     postgresql_version: int = Field(ge=170000, lt=180000)
     postgresql_server_version: str = Field(min_length=1)
@@ -488,7 +488,7 @@ def load_calibration(path: Path):
         if "band_comparison" in document:
             _check_band_comparison(path.parent, document["band_comparison"], verified)
         return verified, evidence
-    except (OSError, TypeError, ValueError, KeyError, VcpError):
+    except (OSError, TypeError, ValueError, KeyError, MLverifyError):
         raise ValidationFailed("invalid_calibration_artifact") from None
 
 
@@ -505,7 +505,7 @@ def policy_file_sha256(policy_from: Path, policy: ProvenancePolicy) -> str:
         if digest != _policy_sha256(policy):
             raise ValueError
         return digest
-    except (OSError, ValueError, VcpError, StopIteration):
+    except (OSError, ValueError, MLverifyError, StopIteration):
         raise ValidationFailed("invalid_calibration_artifact") from None
 
 
@@ -589,7 +589,7 @@ def prepare_workload(workload, policy, evidence, comparisons=()):
             raise ValidationFailed("invalid_policy_workload_oracle")
         write_policy_artifact(workload.data, comparison, evidence_path)
     baseline = build_graph(workload.data, workload.configs)
-    with tempfile.TemporaryDirectory(prefix="vcp-policy-oracle-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="mlverify-policy-oracle-") as temporary:
         data, configs = workload.clone(Path(temporary))
         workload.publish(data)
         expected = build_graph(data, configs)

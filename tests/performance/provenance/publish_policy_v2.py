@@ -17,11 +17,11 @@ import math
 import sys
 from pathlib import Path
 
-from vcp.core.atomic import write_once_text
-from vcp.core.errors import ValidationFailed
-from vcp.core.hashing import sha256_file, sha256_text
-from vcp.provenance.policy_bands import BAND_KINDS
-from vcp.provenance.strategy import (
+from mlverify.core.atomic import write_once_text
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.hashing import sha256_file, sha256_text
+from mlverify.provenance.policy_bands import BAND_KINDS
+from mlverify.provenance.strategy import (
     AdaptivePolicyV2,
     CostModel,
     calibration_text,

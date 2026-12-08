@@ -3,11 +3,11 @@ import json
 import pytest
 
 from helpers import det_samples, make_card
-from vcp.core.errors import PlanMismatchError, SealedSubsetError, ValidationFailed
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import Dataset
-from vcp.data.lineage import clean_eval_subsets
-from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets
+from mlverify.core.errors import PlanMismatchError, SealedSubsetError, ValidationFailed
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import Dataset
+from mlverify.data.lineage import clean_eval_subsets
+from mlverify.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets
 
 
 @pytest.fixture

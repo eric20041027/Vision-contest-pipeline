@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from vcp.data.access.schema import (
+from mlverify.data.access.schema import (
     GRADE_RANK,
     AccessedSubset,
     AccessReceipt,
@@ -28,7 +28,7 @@ def _receipt(**over) -> AccessReceipt:
         "outcome": "completed",
         "started_at": T0,
         "finished_at": T1,
-        "vcp_version": "0.5.0",
+        "mlverify_version": "0.5.0",
     }
     return AccessReceipt.model_validate({**base, **over})
 
@@ -146,7 +146,7 @@ def test_sha_format_validation_on_all_fields():
 
 
 def test_identity_fields_are_consistent():
-    from vcp.data.access.schema import AccessReceipt, AccessRef
+    from mlverify.data.access.schema import AccessReceipt, AccessRef
 
     base = dict(
         dataset="tiny",
@@ -162,7 +162,7 @@ def test_identity_fields_are_consistent():
         outcome="completed",
         started_at="2026-09-13T00:00:00.000Z",
         finished_at="2026-09-13T00:00:01.000Z",
-        vcp_version="0.6.0",
+        mlverify_version="0.6.0",
     )
     receipt = AccessReceipt(**base)
     assert receipt.identity == "full_hash" and receipt.source_audit is None

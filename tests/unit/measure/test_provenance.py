@@ -3,16 +3,16 @@ import json
 import pytest
 
 from helpers import det_with_runs
-from vcp.core.config import dump_yaml_model
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.core.paths import artifact_dir
-from vcp.data.access.access import DatasetAccess
-from vcp.data.access.schema import AccessRef
-from vcp.fuse.build import write_record
-from vcp.fuse.schema import FuseRecord, MemberRecord
-from vcp.measure.provenance import ProvenanceInfo, attach_receipts, provenance
-from vcp.measure.runs import FUSE_FRAMEWORK, load_run, save_run
-from vcp.measure.schema import RunCard, RunSource
+from mlverify.core.config import dump_yaml_model
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.core.paths import artifact_dir
+from mlverify.data.access.access import DatasetAccess
+from mlverify.data.access.schema import AccessRef
+from mlverify.fuse.build import write_record
+from mlverify.fuse.schema import FuseRecord, MemberRecord
+from mlverify.measure.provenance import ProvenanceInfo, attach_receipts, provenance
+from mlverify.measure.runs import FUSE_FRAMEWORK, load_run, save_run
+from mlverify.measure.schema import RunCard, RunSource
 
 
 def _receipt(roots, subsets, *, purpose="train", run_id=None):
@@ -208,7 +208,7 @@ def test_a_fused_run_takes_the_weakest_member_grade_and_unions_observations(root
                 MemberRecord(run="perfect", weight=1.0, trained_on=["train"]),
                 MemberRecord(run="noisy", weight=1.0, trained_on=["train"]),
             ],
-            vcp_version="0",
+            mlverify_version="0",
         ),
     )
     fused = load_run(roots.data, "fused")
@@ -267,7 +267,7 @@ def test_a_fused_run_takes_the_weakest_member_grade_and_unions_observations(root
             method_version="1",
             params={},
             members=[],
-            vcp_version="0",
+            mlverify_version="0",
         ),
     )
     empty = load_run(roots.data, "fused-empty")

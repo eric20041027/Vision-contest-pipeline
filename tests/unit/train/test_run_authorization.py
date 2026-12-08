@@ -1,4 +1,4 @@
-"""``vcp train run --authorization`` (spec 2026-10-31 §5.1 steps 6 and 8, §5.6, §10.2, §10.5,
+"""``mlverify train run --authorization`` (spec 2026-10-31 §5.1 steps 6 and 8, §5.6, §10.2, §10.5,
 §16 items 5-6): before its first write the run computes its own claims and holds them against the
 authorization -- a claim that differs is ``unauthorized:`` with nothing written -- and, with an
 authorization, a root whose snapshot cannot be written fails closed instead of degrading to a WARN.
@@ -14,20 +14,20 @@ import pytest
 from typer.testing import CliRunner
 
 from helpers import FAKE, git_repo, make_label_set, seed_train
-from vcp.artifact import store
-from vcp.artifact.authorization import AuthorizeSpec, authorize
-from vcp.cli import app
-from vcp.code import rules
-from vcp.code.snapshot import SnapshotOutcome
-from vcp.core.errors import IntegrityError, ValidationFailed, VcpError
-from vcp.core.hashing import sha256_file
-from vcp.data.split import SplitPlan
-from vcp.measure.runs import load_run, run_dir
-from vcp.train import coderun
-from vcp.train import run as run_module
-from vcp.train.authorize import run_claims
-from vcp.train.records import load_record, read_events
-from vcp.train.run import RunSpec, train_run
+from mlverify.artifact import store
+from mlverify.artifact.authorization import AuthorizeSpec, authorize
+from mlverify.cli import app
+from mlverify.code import rules
+from mlverify.code.snapshot import SnapshotOutcome
+from mlverify.core.errors import IntegrityError, MLverifyError, ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.data.split import SplitPlan
+from mlverify.measure.runs import load_run, run_dir
+from mlverify.train import coderun
+from mlverify.train import run as run_module
+from mlverify.train.authorize import run_claims
+from mlverify.train.records import load_record, read_events
+from mlverify.train.run import RunSpec, train_run
 
 # C1: a framework writes its settings and metrics into --cwd, untracked.
 OUTPUT_FAKE = (
@@ -147,7 +147,7 @@ def test_a_benchmark_run_authorizes_the_full_run(roots, repo):
     assert "authorization" in [r.name for r in load_run(roots.data, "R2").evidence]
     events = [e for e in read_events(roots.data, "R2") if e["event"] == "evidence"]
     assert [e["name"] for e in events if e["kind"] == "authorization"] == ["authorization"]
-    assert res.evidence == 2  # cfg and pseudo-v1: vcp's own refs are not counted
+    assert res.evidence == 2  # cfg and pseudo-v1: mlverify's own refs are not counted
 
 
 def test_the_claims_before_the_first_write_are_the_basis_claims(roots, repo, monkeypatch):
@@ -273,7 +273,7 @@ def test_with_an_authorization_a_snapshot_that_cannot_be_written_fails_closed(
         return SnapshotOutcome(str(scan.snapshot_id), None, reason, 0, 0)
 
     monkeypatch.setattr(coderun, "write_snapshot", refused)
-    with pytest.raises(VcpError) as ei:
+    with pytest.raises(MLverifyError) as ei:
         train_run(_spec(roots, plain, "R2", authorization="a1"))
     assert ei.value.status == status and str(ei.value).startswith(word)
     assert ei.value.fields["code_root"] == "cwd"

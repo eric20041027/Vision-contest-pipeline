@@ -220,6 +220,80 @@ wheels = [
 ]
 
 [[package]]
+name = "mlverify"
+source = { editable = "." }
+dependencies = [
+    { name = "iterative-stratification" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "pillow" },
+    { name = "pydantic" },
+    { name = "pyyaml" },
+    { name = "scikit-learn" },
+    { name = "typer" },
+    { name = "tzdata" },
+]
+
+[package.optional-dependencies]
+dicom = [
+    { name = "pydicom" },
+    { name = "pylibjpeg" },
+    { name = "pylibjpeg-libjpeg" },
+    { name = "pylibjpeg-openjpeg" },
+]
+eval = [
+    { name = "pycocotools" },
+]
+postgres = [
+    { name = "psycopg", extra = ["binary"] },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "psycopg", extra = ["binary"] },
+    { name = "pycocotools" },
+    { name = "pydicom" },
+    { name = "pylibjpeg" },
+    { name = "pylibjpeg-libjpeg" },
+    { name = "pylibjpeg-openjpeg" },
+    { name = "pytest" },
+    { name = "pytest-cov" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "iterative-stratification", specifier = ">=0.1.9" },
+    { name = "numpy", specifier = ">=1.26" },
+    { name = "pillow", specifier = ">=10.0" },
+    { name = "psycopg", extras = ["binary"], marker = "extra == 'postgres'", specifier = ">=3.2,<4" },
+    { name = "pycocotools", marker = "extra == 'eval'", specifier = ">=2.0.8" },
+    { name = "pydantic", specifier = ">=2.7" },
+    { name = "pydicom", marker = "extra == 'dicom'", specifier = ">=3.0" },
+    { name = "pylibjpeg", marker = "extra == 'dicom'", specifier = ">=2.0" },
+    { name = "pylibjpeg-libjpeg", marker = "extra == 'dicom'", specifier = ">=2.0" },
+    { name = "pylibjpeg-openjpeg", marker = "extra == 'dicom'", specifier = ">=2.0" },
+    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "scikit-learn", specifier = ">=1.4" },
+    { name = "typer", specifier = ">=0.12" },
+    { name = "tzdata", specifier = ">=2024.1" },
+]
+provides-extras = ["dicom", "eval", "postgres"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
+    { name = "pycocotools", specifier = ">=2.0.8" },
+    { name = "pydicom", specifier = ">=3.0" },
+    { name = "pylibjpeg", specifier = ">=2.0" },
+    { name = "pylibjpeg-libjpeg", specifier = ">=2.0" },
+    { name = "pylibjpeg-openjpeg", specifier = ">=2.0" },
+    { name = "pytest", specifier = ">=8.0" },
+    { name = "pytest-cov", specifier = ">=5.0" },
+    { name = "ruff", specifier = ">=0.5" },
+]
+
+[[package]]
 name = "narwhals"
 version = "2.25.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1269,78 +1343,4 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/92/ff/5a28bdfd8c3ebec42564ac7d0e54ca3db65044a9314a97f9564fa7a1e926/tzdata-2026.3.tar.gz", hash = "sha256:4a1518b8993086a7982523e071643f3c0e5f213e75b21318e78bcabfff9d1415", size = 198674, upload-time = "2026-07-10T08:50:37.887Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e5/6d/b53b99a9f2766d095985947a5782f1702cabb129a34f7a802d7197af832f/tzdata-2026.3-py2.py3-none-any.whl", hash = "sha256:dc096730c87af6cab1b171c9d532be840741ff5d459015e7f6947bd7d7e54931", size = 348168, upload-time = "2026-07-10T08:50:36.46Z" },
-]
-
-[[package]]
-name = "vcp"
-source = { editable = "." }
-dependencies = [
-    { name = "iterative-stratification" },
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "numpy", version = "2.5.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "pillow" },
-    { name = "pydantic" },
-    { name = "pyyaml" },
-    { name = "scikit-learn" },
-    { name = "typer" },
-    { name = "tzdata" },
-]
-
-[package.optional-dependencies]
-dicom = [
-    { name = "pydicom" },
-    { name = "pylibjpeg" },
-    { name = "pylibjpeg-libjpeg" },
-    { name = "pylibjpeg-openjpeg" },
-]
-eval = [
-    { name = "pycocotools" },
-]
-postgres = [
-    { name = "psycopg", extra = ["binary"] },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "psycopg", extra = ["binary"] },
-    { name = "pycocotools" },
-    { name = "pydicom" },
-    { name = "pylibjpeg" },
-    { name = "pylibjpeg-libjpeg" },
-    { name = "pylibjpeg-openjpeg" },
-    { name = "pytest" },
-    { name = "pytest-cov" },
-    { name = "ruff" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "iterative-stratification", specifier = ">=0.1.9" },
-    { name = "numpy", specifier = ">=1.26" },
-    { name = "pillow", specifier = ">=10.0" },
-    { name = "psycopg", extras = ["binary"], marker = "extra == 'postgres'", specifier = ">=3.2,<4" },
-    { name = "pycocotools", marker = "extra == 'eval'", specifier = ">=2.0.8" },
-    { name = "pydantic", specifier = ">=2.7" },
-    { name = "pydicom", marker = "extra == 'dicom'", specifier = ">=3.0" },
-    { name = "pylibjpeg", marker = "extra == 'dicom'", specifier = ">=2.0" },
-    { name = "pylibjpeg-libjpeg", marker = "extra == 'dicom'", specifier = ">=2.0" },
-    { name = "pylibjpeg-openjpeg", marker = "extra == 'dicom'", specifier = ">=2.0" },
-    { name = "pyyaml", specifier = ">=6.0" },
-    { name = "scikit-learn", specifier = ">=1.4" },
-    { name = "typer", specifier = ">=0.12" },
-    { name = "tzdata", specifier = ">=2024.1" },
-]
-provides-extras = ["dicom", "eval", "postgres"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
-    { name = "pycocotools", specifier = ">=2.0.8" },
-    { name = "pydicom", specifier = ">=3.0" },
-    { name = "pylibjpeg", specifier = ">=2.0" },
-    { name = "pylibjpeg-libjpeg", specifier = ">=2.0" },
-    { name = "pylibjpeg-openjpeg", specifier = ">=2.0" },
-    { name = "pytest", specifier = ">=8.0" },
-    { name = "pytest-cov", specifier = ">=5.0" },
-    { name = "ruff", specifier = ">=0.5" },
 ]

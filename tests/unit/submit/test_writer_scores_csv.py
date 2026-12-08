@@ -1,12 +1,12 @@
 import pytest
 
 from helpers import REG_CATS, cls_samples, make_card, regression_samples
-from vcp.core.errors import ValidationFailed
-from vcp.data.dataset import Dataset
-from vcp.measure.converters import ConvertContext, ScoresCsvConverter
-from vcp.measure.schema import Prediction
-from vcp.submit.writers import get_writer
-from vcp.submit.writers.base import WriteContext
+from mlverify.core.errors import ValidationFailed
+from mlverify.data.dataset import Dataset
+from mlverify.measure.converters import ConvertContext, ScoresCsvConverter
+from mlverify.measure.schema import Prediction
+from mlverify.submit.writers import get_writer
+from mlverify.submit.writers.base import WriteContext
 
 
 def _cls(n=4):

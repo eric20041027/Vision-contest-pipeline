@@ -1,4 +1,4 @@
-"""``vcp code snapshot | verify | diff | export`` through the CLI (spec 2026-10-31 §5.7, §6,
+"""``mlverify code snapshot | verify | diff | export`` through the CLI (spec 2026-10-31 §5.7, §6,
 §10.6; controller ruling C4; audit §12 release gate item 10): the VERDICT of each, ``--json``, the
 refusals, and the two questions kept apart -- ``verify`` asks whether a snapshot still holds and
 never looks at the working tree, ``diff`` asks whether the working tree has moved from it."""
@@ -14,12 +14,12 @@ from typer.testing import CliRunner
 
 from code_fixtures import write_file
 from helpers import seed_train
-from vcp.cli import app
-from vcp.code import process, rules
-from vcp.code.scan import scan_root, snapshot_json_bytes
-from vcp.code.snapshot import FILES_DIR, SnapshotOutcome, parse_index, write_snapshot
-from vcp.core.paths import artifact_dir
-from vcp.train.run import RunSpec, train_run
+from mlverify.cli import app
+from mlverify.code import process, rules
+from mlverify.code.scan import scan_root, snapshot_json_bytes
+from mlverify.code.snapshot import FILES_DIR, SnapshotOutcome, parse_index, write_snapshot
+from mlverify.core.paths import artifact_dir
+from mlverify.train.run import RunSpec, train_run
 
 runner = CliRunner()
 BIG = b"# " + b"x" * 1_500_000 + b"\n"  # 1.5 MiB: past the 1 MiB a capped snapshot keeps
@@ -55,7 +55,7 @@ def _tree(tmp_path: Path, files: dict[str, bytes], name: str = "code") -> Path:
 
 
 def _snapshot(tmp_path: Path, files: dict[str, bytes] | None = None) -> tuple[Path, str]:
-    """A root and the id ``vcp code snapshot`` made of it."""
+    """A root and the id ``mlverify code snapshot`` made of it."""
     root = _tree(tmp_path, files or {"a.py": b"a = 1\n", "b.py": b"b = 2\n"})
     r = _code("snapshot", "--root", str(root))
     assert r.exit_code == 0, r.output
@@ -162,7 +162,7 @@ def test_code_snapshot_of_a_directory_that_is_not_there_is_not_found(roots, tmp_
 
 def test_code_snapshot_leaves_the_data_and_configs_roots_out(roots, tmp_path):
     root = _tree(tmp_path, {"a.py": b"a = 1\n"}, "proj")
-    data, configs = root / "vcp-data", root / "configs"
+    data, configs = root / "mlverify-data", root / "configs"
     write_file(data / "d.py")
     write_file(configs / "c.py")
     r = _code(
@@ -256,8 +256,8 @@ def test_export_writes_the_kept_files(roots, tmp_path):
     assert r.exit_code == 0 and "status=OK" in v and "cmd=code.export" in v
     assert "files=2" in v and "exported=2" in v and "not_kept=0" in v and f"id={sid}" in v
     assert (out / "a.py").read_bytes() == (root / "a.py").read_bytes()
-    assert (out / ".vcp-code" / "index.jsonl").is_file()
-    assert (out / ".vcp-code" / "snapshot.json").is_file()
+    assert (out / ".mlverify-code" / "index.jsonl").is_file()
+    assert (out / ".mlverify-code" / "snapshot.json").is_file()
 
 
 def test_export_then_verify_dir_round_trip(roots, tmp_path):
@@ -305,7 +305,7 @@ def test_verify_dir_needs_no_git(roots, tmp_path, monkeypatch):
     out = tmp_path / "bundle"
     assert _code("export", "--id", sid, "--out", str(out)).exit_code == 0
     monkeypatch.setenv("PATH", "")  # no git, no anything
-    monkeypatch.setenv("VCP_DATA_ROOT", str(tmp_path / "another-machine"))  # nor the data root
+    monkeypatch.setenv("MLVERIFY_DATA_ROOT", str(tmp_path / "another-machine"))  # nor the data root
     r = _code("verify", "--dir", str(out))
     assert r.exit_code == 0 and "status=OK" in _verdict(r.output)
 
@@ -507,18 +507,18 @@ def test_a_long_list_of_differences_is_cut_in_the_reason_and_the_lines(
 
 def _rewrite(out: Path, *, snapshot_json: bool) -> None:
     """Put other bytes in ``a.py`` of an exported directory and give its index row the new sha and
-    size; with ``snapshot_json`` also write the ``.vcp-code/snapshot.json`` that index
+    size; with ``snapshot_json`` also write the ``.mlverify-code/snapshot.json`` that index
     makes."""
     data = b"a = 999\n"
     (out / "a.py").write_bytes(data)
-    index = out / ".vcp-code" / "index.jsonl"
+    index = out / ".mlverify-code" / "index.jsonl"
     rows = [json.loads(line) for line in index.read_text(encoding="utf-8").splitlines()]
     for row in rows:
         if row["path"] == "a.py":
             row["sha256"], row["bytes"] = hashlib.sha256(data).hexdigest(), len(data)
     index.write_bytes("".join(json.dumps(row) + "\n" for row in rows).encode("utf-8"))
     if snapshot_json:
-        (out / ".vcp-code" / "snapshot.json").write_bytes(
+        (out / ".mlverify-code" / "snapshot.json").write_bytes(
             snapshot_json_bytes(parse_index(index.read_bytes()))
         )
 
@@ -552,7 +552,7 @@ def test_a_directory_rewritten_without_its_snapshot_json_is_a_mismatch_with_no_i
     _rewrite(out, snapshot_json=False)
     r = _code("verify", "--dir", str(out), "--id", sid)
     v = _verdict(r.output)
-    assert r.exit_code == 1 and "status=FAIL" in v and ".vcp-code/snapshot.json" in v
+    assert r.exit_code == 1 and "status=FAIL" in v and ".mlverify-code/snapshot.json" in v
     assert "mismatch=1" in v and "id=" not in v
 
 

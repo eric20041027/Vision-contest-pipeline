@@ -1,4 +1,4 @@
-"""``vcp train run`` snapshots the code it runs (spec 2026-10-31 §5.1 steps 2-5 and 7-9,
+"""``mlverify train run`` snapshots the code it runs (spec 2026-10-31 §5.1 steps 2-5 and 7-9,
 §10.2): every root is planned and scanned before the first write, written or reused under
 ``own_writes``, recorded in ``env.<n>.json`` and bound to the run as a ``code.<label>`` ref; a child
 that uses ``Session`` traces what it imported into a ``code_trace.a<n>.<seq>`` ref (§5.2)."""
@@ -19,26 +19,26 @@ import pytest
 from typer.testing import CliRunner
 
 import helpers
-import vcp
+import mlverify
 from helpers import FAKE, git_repo, seed_train
-from vcp.artifact.store import load_manifest
-from vcp.cli import app
-from vcp.code import roots as code_roots
-from vcp.code import rules, trace
-from vcp.code import snapshot as snapshot_module
-from vcp.code.grade import code_info
-from vcp.code.roots import Editable, canonical_name
-from vcp.code.schema import Distribution
-from vcp.code.snapshot import SnapshotOutcome, load_index
-from vcp.core.errors import IntegrityError, ValidationFailed, VcpError
-from vcp.core.legacy import DISTRIBUTION_RENAMED
-from vcp.core.paths import artifact_dir, store_path
-from vcp.measure.runs import load_run, run_dir
-from vcp.train import coderun
-from vcp.train import env as envmod
-from vcp.train import run as run_module
-from vcp.train.records import events_path, load_record, read_events, train_yaml
-from vcp.train.run import RunSpec, train_run
+from mlverify.artifact.store import load_manifest
+from mlverify.cli import app
+from mlverify.code import roots as code_roots
+from mlverify.code import rules, trace
+from mlverify.code import snapshot as snapshot_module
+from mlverify.code.grade import code_info
+from mlverify.code.roots import Editable, canonical_name
+from mlverify.code.schema import Distribution
+from mlverify.code.snapshot import SnapshotOutcome, load_index
+from mlverify.core.errors import IntegrityError, MLverifyError, ValidationFailed
+from mlverify.core.legacy import DISTRIBUTION_RENAMED
+from mlverify.core.paths import artifact_dir, store_path
+from mlverify.measure.runs import load_run, run_dir
+from mlverify.train import coderun
+from mlverify.train import env as envmod
+from mlverify.train import run as run_module
+from mlverify.train.records import events_path, load_record, read_events, train_yaml
+from mlverify.train.run import RunSpec, train_run
 
 IGNORE_WEIGHTS = b"weights/\n"
 
@@ -110,13 +110,13 @@ def _never_touch(monkeypatch, names):
     monkeypatch.setattr(os, "lstat", guarded(real_lstat))
 
 
-def _with_vcp(report: envmod.ProbeReport, version: str) -> envmod.ProbeReport:
+def _with_mlverify(report: envmod.ProbeReport, version: str) -> envmod.ProbeReport:
     """``report`` whose environment has this tool's distribution at ``version``."""
     name = envmod.TOOL_DISTRIBUTION
     canonical = canonical_name(name)
     others = [d for d in report.distributions if canonical_name(d.name) != canonical]
-    vcp_row = Distribution(name=name, version=version, record_sha256=None)
-    return replace(report, distributions=[*others, vcp_row])
+    mlverify_row = Distribution(name=name, version=version, record_sha256=None)
+    return replace(report, distributions=[*others, mlverify_row])
 
 
 # -- a run's code ---------------------------------------------------------------------------------
@@ -321,7 +321,7 @@ def test_a_full_disk_while_snapshotting_is_disk_full(roots, work, monkeypatch):
         raise OSError(errno.ENOSPC, "No space left on device")
 
     monkeypatch.setattr(coderun, "write_snapshot", full)
-    with pytest.raises(VcpError, match="^disk_full:") as ei:
+    with pytest.raises(MLverifyError, match="^disk_full:") as ei:
         train_run(_spec(roots, work))
     assert ei.value.status == "ABORT" and not run_dir(roots.data, "r").exists()
 
@@ -329,42 +329,42 @@ def test_a_full_disk_while_snapshotting_is_disk_full(roots, work, monkeypatch):
 # -- before the first write -----------------------------------------------------------------------
 
 
-def test_the_child_vcp_must_share_the_minor(roots, work, tmp_path, monkeypatch):
+def test_the_child_mlverify_must_share_the_minor(roots, work, tmp_path, monkeypatch):
     seed_train(roots)
     venv = tmp_path / "venv"
     for python in (venv / "Scripts" / "python.exe", venv / "bin" / "python"):
         python.parent.mkdir(parents=True)
         python.write_bytes(b"")
-    major, minor, *_ = vcp.__version__.split(".")
+    major, minor, *_ = mlverify.__version__.split(".")
     other = f"{major}.{int(minor) - 1 if int(minor) else int(minor) + 1}.0"
     real = envmod.probe(None)
-    monkeypatch.setattr(run_module, "probe", lambda python: _with_vcp(real, other))
-    with pytest.raises(ValidationFailed, match="^vcp_mismatch:") as ei:
+    monkeypatch.setattr(run_module, "probe", lambda python: _with_mlverify(real, other))
+    with pytest.raises(ValidationFailed, match="^mlverify_mismatch:") as ei:
         train_run(_spec(roots, work, venv=venv))
-    assert ei.value.fields["child_vcp"] == other and f"vcp {other}" in str(ei.value)
+    assert ei.value.fields["child_mlverify"] == other and f"mlverify {other}" in str(ei.value)
     assert not run_dir(roots.data, "r").exists()
     # without --venv the wrapper's own environment runs the command: nothing to compare
     assert train_run(_spec(roots, work)).attempt.status == "finished"
     # the same MINOR, another patch, is the same contract
     same = f"{major}.{minor}.999"
-    monkeypatch.setattr(run_module, "probe", lambda python: _with_vcp(real, same))
+    monkeypatch.setattr(run_module, "probe", lambda python: _with_mlverify(real, same))
     assert train_run(_spec(roots, work, run_id="r2", venv=venv)).attempt.status == "finished"
 
 
-def test_a_release_candidate_checks_the_child_vcp_minor(
+def test_a_release_candidate_checks_the_child_mlverify_minor(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setattr(vcp, "__version__", "1.0.0rc1")
+    monkeypatch.setattr(mlverify, "__version__", "1.0.0rc1")
     report = envmod.probe(None)
-    matching = _with_vcp(report, "1.0.0")
+    matching = _with_mlverify(report, "1.0.0")
     assert matching.child_tool == (envmod.TOOL_DISTRIBUTION, "1.0.0")
-    coderun.check_child_vcp(matching, tmp_path)
+    coderun.check_child_mlverify(matching, tmp_path)
 
-    mismatching = _with_vcp(report, "0.18.0")
+    mismatching = _with_mlverify(report, "0.18.0")
     assert mismatching.child_tool == (envmod.TOOL_DISTRIBUTION, "0.18.0")
-    with pytest.raises(ValidationFailed, match="^vcp_mismatch:") as ei:
-        coderun.check_child_vcp(mismatching, tmp_path)
-    assert ei.value.fields["child_vcp"] == "0.18.0"
+    with pytest.raises(ValidationFailed, match="^mlverify_mismatch:") as ei:
+        coderun.check_child_mlverify(mismatching, tmp_path)
+    assert ei.value.fields["child_mlverify"] == "0.18.0"
 
 
 def test_the_old_name_in_the_venv_is_a_mismatch_at_the_same_minor(monkeypatch, tmp_path):
@@ -374,30 +374,30 @@ def test_the_old_name_in_the_venv_is_a_mismatch_at_the_same_minor(monkeypatch, t
     new = "mlverify"
     old = DISTRIBUTION_RENAMED[new]  # the table's: the rename leaves it as it is
     monkeypatch.setattr(envmod, "TOOL_DISTRIBUTION", new)  # what the rename makes it
-    monkeypatch.setattr(vcp, "__version__", "0.18.0")
+    monkeypatch.setattr(mlverify, "__version__", "0.18.0")
     report = replace(
         envmod.probe(None),
         distributions=[Distribution(name=old, version="0.18.5", record_sha256=None)],
     )
-    with pytest.raises(ValidationFailed, match="^vcp_mismatch:") as ei:
-        coderun.check_child_vcp(report, tmp_path)
+    with pytest.raises(ValidationFailed, match="^mlverify_mismatch:") as ei:
+        coderun.check_child_mlverify(report, tmp_path)
     assert f"{old} 0.18.5" in str(ei.value) and f"install {new} " in str(ei.value)
-    assert ei.value.fields["child_vcp"] == "0.18.5"
+    assert ei.value.fields["child_mlverify"] == "0.18.5"
 
 
 def test_the_old_name_in_the_venv_is_a_mismatch(monkeypatch, tmp_path):
     new = "mlverify"
     old = DISTRIBUTION_RENAMED[new]  # the table's: the rename leaves it as it is
     monkeypatch.setattr(envmod, "TOOL_DISTRIBUTION", new)  # what the rename makes it
-    monkeypatch.setattr(vcp, "__version__", "1.0.0")
+    monkeypatch.setattr(mlverify, "__version__", "1.0.0")
     report = replace(
         envmod.probe(None),
         distributions=[Distribution(name=old, version="0.18.0", record_sha256=None)],
     )
     assert report.child_tool == (old, "0.18.0")
-    with pytest.raises(ValidationFailed, match="^vcp_mismatch:") as ei:
-        coderun.check_child_vcp(report, tmp_path)
-    assert f"{old} 0.18.0" in str(ei.value) and ei.value.fields["child_vcp"] == "0.18.0"
+    with pytest.raises(ValidationFailed, match="^mlverify_mismatch:") as ei:
+        coderun.check_child_mlverify(report, tmp_path)
+    assert f"{old} 0.18.0" in str(ei.value) and ei.value.fields["child_mlverify"] == "0.18.0"
 
 
 def test_a_failing_probe_aborts_before_any_write(roots, work, monkeypatch):
@@ -405,10 +405,10 @@ def test_a_failing_probe_aborts_before_any_write(roots, work, monkeypatch):
     train_run(_spec(roots, work))
     before = train_yaml(roots.data, "r").read_bytes()
     monkeypatch.setattr(envmod, "PROBE", "import sys; sys.exit(3)")
-    with pytest.raises(VcpError, match="environment probe failed") as ei:
+    with pytest.raises(MLverifyError, match="environment probe failed") as ei:
         train_run(_spec(roots, work, run_id="r2"))
     assert ei.value.status == "ABORT" and not run_dir(roots.data, "r2").exists()
-    with pytest.raises(VcpError, match="environment probe failed"):
+    with pytest.raises(MLverifyError, match="environment probe failed"):
         train_run(_spec(roots, work, resume=True))
     assert train_yaml(roots.data, "r").read_bytes() == before  # no `running` attempt left behind
 
@@ -636,7 +636,9 @@ def test_a_listed_file_that_cannot_be_read_back_is_a_change(roots, work, monkeyp
         return real(path)
 
     monkeypatch.setattr(coderun, "sha256_file", denied)
-    res = train_run(_spec(roots, work))  # the child touched nothing; vcp just cannot confirm it
+    res = train_run(
+        _spec(roots, work)
+    )  # the child touched nothing; mlverify just cannot confirm it
     (note,) = _code_changed_notes(roots)
     assert (note["value"], note["paths"]) == (1, ["cwd:helper.py"])
     assert res.attempt.status == "finished" and res.code_changed == 1
@@ -672,7 +674,7 @@ def test_a_snapshot_damaged_during_the_run_does_not_cost_the_run(roots, work, da
 
 # -- what the child imported (spec §5.2, §5.3 third point) ----------------------------------------
 
-SESSION_CHILD = "from vcp.train import Session\nSession.current()\n"
+SESSION_CHILD = "from mlverify.train import Session\nSession.current()\n"
 
 
 def _child_first(work: Path, head: str) -> None:
@@ -717,7 +719,7 @@ def test_a_session_child_importing_only_root_code_is_traced(roots, work, monkeyp
         "code_trace.a1.1"
     ]
     assert (ref.artifact_id, ref.binding, ref.attempt) == ("r-a1-t1", "session", 1)
-    assert doc["counts"]["root"] >= 3  # fake_train.py, helper.py and the vcp modules it loaded
+    assert doc["counts"]["root"] >= 3  # fake_train.py, helper.py and the mlverify modules it loaded
     assert (doc["run_id"], doc["attempt"], doc["unlisted"], doc["changed"]) == ("r", 1, [], [])
     events = [e for e in read_events(roots.data, "r") if e["event"] == "evidence"]
     assert [e["name"] for e in events if e["kind"] == "code_trace"] == ["code_trace.a1.1"]
@@ -741,7 +743,7 @@ def test_a_module_outside_every_root_makes_the_trace_incomplete(roots, work, tmp
 BRACKETED_SESSION = """import atexit, sys
 _seen = {}
 atexit.register(lambda: print("NEW_AT_EXIT", sorted(set(sys.modules) - _seen["before"])))
-from vcp.train import Session
+from mlverify.train import Session
 Session.current()
 atexit.register(lambda: _seen.update(before=set(sys.modules)))
 """
@@ -760,12 +762,12 @@ def test_the_trace_imports_nothing_at_exit(roots, work, monkeypatch):
 def test_a_failing_trace_keeps_the_exit_code(roots, work, monkeypatch):
     seed_train(roots)
     helpers.trace_on(monkeypatch)
-    broken = "import vcp.code.trace as t\nt.write_trace = lambda *a, **k: 1 / 0\n"
+    broken = "import mlverify.code.trace as t\nt.write_trace = lambda *a, **k: 1 / 0\n"
     _child_first(work, broken + SESSION_CHILD)
     res = train_run(_spec(roots, work, command=[sys.executable, "fake_train.py", "3"]))
     assert res.attempt.exit_code == 3 and res.code_trace == "none"
     console_text = (run_dir(roots.data, "r") / res.attempt.console).read_text(encoding="utf-8")
-    assert "[vcp] code trace skipped: ZeroDivisionError" in console_text
+    assert "[mlverify] code trace skipped: ZeroDivisionError" in console_text
     assert not _trace_refs(roots) and not (roots.data / "artifacts" / "code_trace").exists()
 
 
@@ -775,15 +777,15 @@ def test_a_trace_that_cannot_be_imported_keeps_the_exit_code(roots, work, monkey
     seed_train(roots)
     helpers.trace_on(monkeypatch)
     poisoned = (
-        "import sys\nimport vcp.code\nfrom vcp.train import Session\n"
-        "vars(vcp.code).pop('trace', None)\nsys.modules['vcp.code.trace'] = None\n"
+        "import sys\nimport mlverify.code\nfrom mlverify.train import Session\n"
+        "vars(mlverify.code).pop('trace', None)\nsys.modules['mlverify.code.trace'] = None\n"
         "Session.current()\n"
     )
     _child_first(work, poisoned)
     res = train_run(_spec(roots, work, command=[sys.executable, "fake_train.py", "3"]))
     assert res.attempt.exit_code == 3 and res.code_trace == "none"
     console_text = (run_dir(roots.data, "r") / res.attempt.console).read_text(encoding="utf-8")
-    assert "[vcp] code trace skipped: ModuleNotFoundError" in console_text
+    assert "[mlverify] code trace skipped: ModuleNotFoundError" in console_text
     assert "Traceback" not in console_text
     assert not _trace_refs(roots) and not (roots.data / "artifacts" / "code_trace").exists()
 
@@ -791,7 +793,7 @@ def test_a_trace_that_cannot_be_imported_keeps_the_exit_code(roots, work, monkey
 def test_the_trace_at_exit_starts_no_git(roots, work, monkeypatch):
     """``build_string()`` may run git (three subprocesses, no timeout); it is asked when the trace
     is armed -- it is cached for the process -- so the exit asks git nothing (final review)."""
-    from vcp.core import build
+    from mlverify.core import build
 
     seed_train(roots)
     train_run(_spec(roots, work))  # a child without Session: no trace yet
@@ -865,11 +867,13 @@ def test_the_verdict_always_says_code_trace(roots, work, tmp_path, monkeypatch):
 
 
 def test_code_tracking_is_off_unless_a_test_turns_it_on(monkeypatch):
-    assert os.environ["VCP_CODE_TRACE"] == "0" and code_roots.editables_of([{"name": "x"}]) == []
+    assert (
+        os.environ["MLVERIFY_CODE_TRACE"] == "0" and code_roots.editables_of([{"name": "x"}]) == []
+    )
     helpers.trace_on(monkeypatch)
-    assert "VCP_CODE_TRACE" not in os.environ
-    assert code_roots.editables_of([]) == [Editable("vcp", helpers.VCP_PACKAGE)]
-    assert (helpers.VCP_PACKAGE / "__init__.py").is_file()
+    assert "MLVERIFY_CODE_TRACE" not in os.environ
+    assert code_roots.editables_of([]) == [Editable("mlverify", helpers.MLVERIFY_PACKAGE)]
+    assert (helpers.MLVERIFY_PACKAGE / "__init__.py").is_file()
 
 
 # -- the code grade (spec §5.4) --------------------------------------------------------------------

@@ -15,7 +15,7 @@ from helpers import (
     seg_samples,
     write_images,
 )
-from vcp.core.errors import (
+from mlverify.core.errors import (
     GuardrailError,
     IntegrityError,
     PlanMismatchError,
@@ -23,18 +23,18 @@ from vcp.core.errors import (
     SealedSubsetError,
     ValidationFailed,
 )
-from vcp.data.access.access import DatasetAccess
-from vcp.data.dataset import Dataset
-from vcp.data.source_audit import KIND as AUDIT_KIND
-from vcp.measure.anchors import anchor_key, set_anchor
-from vcp.measure.ingest import IngestSpec, ingest
-from vcp.measure.ledger import ReadingsLedger
-from vcp.measure.measure import MeasureSpec, default_subsets, measure_run
-from vcp.measure.metrics import METRICS, get_metric, register_metric
-from vcp.measure.predictions import write_predictions
-from vcp.measure.provenance import attach_receipts, provenance
-from vcp.measure.runs import load_run, prediction_path, save_run
-from vcp.measure.schema import Anchor, MetricResult
+from mlverify.data.access.access import DatasetAccess
+from mlverify.data.dataset import Dataset
+from mlverify.data.source_audit import KIND as AUDIT_KIND
+from mlverify.measure.anchors import anchor_key, set_anchor
+from mlverify.measure.ingest import IngestSpec, ingest
+from mlverify.measure.ledger import ReadingsLedger
+from mlverify.measure.measure import MeasureSpec, default_subsets, measure_run
+from mlverify.measure.metrics import METRICS, get_metric, register_metric
+from mlverify.measure.predictions import write_predictions
+from mlverify.measure.provenance import attach_receipts, provenance
+from mlverify.measure.runs import load_run, prediction_path, save_run
+from mlverify.measure.schema import Anchor, MetricResult
 
 ANCHORED_PARAMS = "iou=50:95,max_dets=100"
 
@@ -70,7 +70,7 @@ def test_measure_default_subsets_and_cache(roots, tmp_path):
     sealed = measure_run(_spec(roots, "perfect", subsets=["holdout"], unseal=True, reason="final"))
     assert sealed.new == 1
     after = unseal_log.read_text(encoding="utf-8").splitlines()
-    assert len(after) == len(before) + 1 and '"caller": "vcp eval measure"' in after[-1]
+    assert len(after) == len(before) + 1 and '"caller": "mlverify eval measure"' in after[-1]
     with pytest.raises(ValidationFailed, match="not applicable"):
         measure_run(_spec(roots, "perfect", metrics=["accuracy"]))
     card = load_run(roots.data, "perfect")
@@ -379,7 +379,7 @@ def test_readings_carry_the_runs_grade_and_measure_leaves_its_own_receipt(roots,
     )
     measure_receipts = [r for r in receipts if r.startswith("measure-tiny-fixed-v1-")]
     assert len(measure_receipts) == 1
-    from vcp.data.access.receipt import read_receipt
+    from mlverify.data.access.receipt import read_receipt
 
     receipt = read_receipt(roots.data, measure_receipts[0]).receipt
     assert receipt.run_id == "perfect" and set(receipt.accessed) == {"valA", "valB"}

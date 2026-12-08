@@ -1,5 +1,9 @@
 import pytest
 
+from mlverify.core.errors import ValidationFailed
+from mlverify.submit.ledger import TWIN_WINDOW, SubmissionLedger, append_ledger_row, complete_length
+from mlverify.submit.schema import Gate, LedgerRow
+from mlverify.submit.select import label
 from submit_fixtures import (
     errored_row,
     foreign_row,
@@ -8,10 +12,6 @@ from submit_fixtures import (
     staged_row,
     uploaded_row,
 )
-from vcp.core.errors import ValidationFailed
-from vcp.submit.ledger import TWIN_WINDOW, SubmissionLedger, append_ledger_row, complete_length
-from vcp.submit.schema import Gate, LedgerRow
-from vcp.submit.select import label
 
 T0 = "2026-09-05T00:00:00.000Z"
 T1 = "2026-09-05T01:00:00.000Z"
@@ -169,7 +169,7 @@ def _at(hour, minute=0, day=5):
 
 
 def test_an_upload_absorbs_its_own_twin_before_a_nearby_web_upload(tmp_path):
-    """Closest pairs first: S1 went up through vcp at 10:00 (another ledger wrote its platform
+    """Closest pairs first: S1 went up through mlverify at 10:00 (another ledger wrote its platform
     copy kV as foreign) and by hand at 09:55 (kW, never recorded). Taking refs in time order
     would hand the upload to kW and leave its own twin counted."""
     path = tmp_path / "s.jsonl"
@@ -228,7 +228,7 @@ def test_a_ref_tied_to_two_ids_goes_to_the_one_with_an_upload_to_absorb_it(tmp_p
 
 
 def test_the_twin_window_is_syncs_match_window():
-    from vcp.submit.sync import MATCH_WINDOW
+    from mlverify.submit.sync import MATCH_WINDOW
 
     assert TWIN_WINDOW == MATCH_WINDOW
 

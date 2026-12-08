@@ -7,14 +7,14 @@ import sys
 from typer.testing import CliRunner
 
 from helpers import seed_tiny
-from vcp.cli import app
-from vcp.measure.runs import load_run
-from vcp.provenance.graph import build_graph, entity_id
+from mlverify.cli import app
+from mlverify.measure.runs import load_run
+from mlverify.provenance.graph import build_graph, entity_id
 
 runner = CliRunner()
 LOOP = """
 from pathlib import Path
-from vcp.train import Session
+from mlverify.train import Session
 
 Path("teacher.jsonl").write_text("t")
 Session.current().attach_evidence("teacher", "teacher.jsonl")

@@ -18,10 +18,10 @@ from helpers import (
     write_images,
     write_yolo_txt,
 )
-from vcp.cli import app
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import Dataset, write_samples_jsonl
-from vcp.data.split import load_plan
+from mlverify.cli import app
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import Dataset, write_samples_jsonl
+from mlverify.data.split import load_plan
 
 runner = CliRunner()
 
@@ -111,7 +111,7 @@ def test_eval_flow(roots, tmp_path):
         exports[subset] = out
 
     # The framework side of the contract: predictions arrive as a training framework wrote them
-    # (ultralytics label files), not as vcp's own jsonl.
+    # (ultralytics label files), not as mlverify's own jsonl.
     for run_id, maker in (
         ("base", lambda s: noisy_predictions(s, ds.card, seed=7, flip=0.5)),
         ("cand", lambda s: perfect_predictions(s, ds.card)),

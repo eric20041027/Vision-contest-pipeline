@@ -9,13 +9,13 @@ from pathlib import Path
 
 import pytest
 
+from mlverify.backup import evidence
+from mlverify.backup.evidence import Collector, build_manifest
+from mlverify.backup.manifest import local_path
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import DatasetPaths, logs_dir
 from submit_fixtures import EVAL, TEST
-from vcp.backup import evidence
-from vcp.backup.evidence import Collector, build_manifest
-from vcp.backup.manifest import local_path
-from vcp.core.errors import ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import DatasetPaths, logs_dir
 
 
 def _kw(world):
@@ -201,7 +201,7 @@ def _never_hashed(*_args, **_kwargs):
 
 def _write_log(world):
     logs_dir(world.roots.data).mkdir(parents=True, exist_ok=True)
-    (logs_dir(world.roots.data) / "vcp-2026-09-06.jsonl").write_text(
+    (logs_dir(world.roots.data) / "mlverify-2026-09-06.jsonl").write_text(
         '{"ts": "2026-09-06T00:00:00.000Z"}\n', encoding="utf-8", newline="\n"
     )
 

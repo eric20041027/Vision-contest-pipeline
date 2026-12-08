@@ -21,10 +21,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from vcp.core.atomic import write_once_text
-from vcp.core.hashing import sha256_file
-from vcp.provenance.policy_bands import band_allows_incremental, edges_decade, fit_band, width
-from vcp.provenance.strategy import (
+from mlverify.core.atomic import write_once_text
+from mlverify.core.hashing import sha256_file
+from mlverify.provenance.policy_bands import band_allows_incremental, edges_decade, fit_band, width
+from mlverify.provenance.strategy import (
     CALIBRATION_SEEDS,
     CalibrationEvidence,
     CalibrationObservation,
@@ -38,8 +38,8 @@ _SIDES = (("incremental", "incremental_p50_ms"), ("full", "full_p50_ms"))
 REPOSITORY = Path(__file__).resolve().parents[3]
 PINNED = (
     "tests/performance/provenance/compare_bands.py",
-    "src/vcp/provenance/policy_bands.py",
-    "src/vcp/provenance/strategy.py",
+    "src/mlverify/provenance/policy_bands.py",
+    "src/mlverify/provenance/strategy.py",
 )
 
 

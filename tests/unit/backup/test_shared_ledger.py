@@ -7,18 +7,18 @@ import hashlib
 
 import pytest
 
+from mlverify.backup.evidence import Collector, build_manifest
+from mlverify.backup.push import push
+from mlverify.backup.verify import verify
+from mlverify.core.config import dump_yaml_model
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.paths import DatasetPaths
+from mlverify.submit.adopt import adopt
+from mlverify.submit.ledger import SubmissionLedger
+from mlverify.submit.location import shared_ledger
+from mlverify.submit.profile import load_profile
+from mlverify.submit.schema import LedgerRow
 from submit_fixtures import TEST
-from vcp.backup.evidence import Collector, build_manifest
-from vcp.backup.push import push
-from vcp.backup.verify import verify
-from vcp.core.config import dump_yaml_model
-from vcp.core.errors import ValidationFailed
-from vcp.core.paths import DatasetPaths
-from vcp.submit.adopt import adopt
-from vcp.submit.ledger import SubmissionLedger
-from vcp.submit.location import shared_ledger
-from vcp.submit.profile import load_profile
-from vcp.submit.schema import LedgerRow
 
 SHARED = ("data", f"submit/{TEST}/submissions.jsonl")
 

@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
+from mlverify.core.errors import ValidationFailed
 from performance.provenance import break_even_predictions as predictions
 from performance.provenance.evaluate_adaptive import prepare_workload
 from performance.provenance.workloads import DENSE_LEVELS, Scenario, build_scenario
-from vcp.core.errors import ValidationFailed
 
 BENCHMARKS = Path(__file__).resolve().parents[3] / "docs" / "benchmarks"
 V2_DOCUMENT = BENCHMARKS / "postgres-provenance-policy-v2.json"

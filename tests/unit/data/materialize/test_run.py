@@ -6,15 +6,15 @@ import pytest
 from PIL import Image
 
 from helpers import det_samples, make_card, write_dicom_study, write_exif_image, write_images
-from vcp.core.errors import ValidationFailed
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import Dataset
-from vcp.data.importers import get_importer
-from vcp.data.importers.base import ImportSpec
-from vcp.data.materialize import MaterializeSpec, materialize
-from vcp.data.materialize.base import safe_dir_name
-from vcp.data.materialize.manifest import read_manifest, row_key
-from vcp.data.schema import Sample, View
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import Dataset
+from mlverify.data.importers import get_importer
+from mlverify.data.importers.base import ImportSpec
+from mlverify.data.materialize import MaterializeSpec, materialize
+from mlverify.data.materialize.base import safe_dir_name
+from mlverify.data.materialize.manifest import read_manifest, row_key
+from mlverify.data.schema import Sample, View
 
 
 def _image_ds(roots, name="tiny", n=6):
@@ -433,7 +433,7 @@ def test_appending_a_slice_invalidates_the_stack_cache(roots):
 def test_current_stack_rows_still_supersede_per_view_rows(roots):
     """F3: supersession must come from the final row set, not from this run's todo. A stack
     row that is already current is filtered out of todo, so the per-view rows it replaced used
-    to survive every later run (the mixed manifest pre-branch vcp left behind)."""
+    to survive every later run (the mixed manifest pre-branch mlverify left behind)."""
     _dicom_ds(roots, "dcm")
     plain = materialize(_spec(roots, name="dcm", mode="npy"))
     assert plain.materialized == 6

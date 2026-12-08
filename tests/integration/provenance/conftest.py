@@ -17,15 +17,15 @@ from uuid import uuid4
 
 import pytest
 
-from vcp.core.errors import ValidationFailed
-from vcp.provenance import postgres
-from vcp.provenance.backend import BackendConfig, BackendName
+from mlverify.core.errors import ValidationFailed
+from mlverify.provenance import postgres
+from mlverify.provenance.backend import BackendConfig, BackendName
 
 NOT_CONFIGURED = "PostgreSQL integration service is not configured"
 
 
 def configured_driver():
-    service = os.environ.get("VCP_TEST_PG_SERVICE")
+    service = os.environ.get("MLVERIFY_TEST_PG_SERVICE")
     if not service or any(
         not os.environ.get(key) or not Path(os.environ[key]).is_file()
         for key in ("PGSERVICEFILE", "PGPASSFILE")
@@ -100,7 +100,7 @@ class PostgresHarness:
     def reader_generation(self, connection=None):
         if connection is not None:
             return connection.execute(
-                "SELECT generation_id FROM vcp_provenance.active_generation WHERE singleton"
+                "SELECT generation_id FROM mlverify_provenance.active_generation WHERE singleton"
             ).fetchone()[0]
         with self.connect() as reader:
             return self.reader_generation(reader)
@@ -110,13 +110,13 @@ class PostgresHarness:
         with self.connect() as reader, reader.transaction():
             reader.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             tables = reader.execute(
-                "SELECT tablename FROM pg_tables WHERE schemaname='vcp_provenance' "
+                "SELECT tablename FROM pg_tables WHERE schemaname='mlverify_provenance' "
                 "ORDER BY tablename"
             ).fetchall()
             return {
                 table: reader.execute(
                     self.factory.driver.sql.SQL(
-                        "SELECT to_jsonb(t)::text FROM vcp_provenance.{} AS t ORDER BY 1"
+                        "SELECT to_jsonb(t)::text FROM mlverify_provenance.{} AS t ORDER BY 1"
                     ).format(self.factory.driver.sql.Identifier(table))
                 ).fetchall()
                 for (table,) in tables
@@ -129,7 +129,7 @@ class PostgresHarness:
 
         def pause(query, stage, connection):
             if stage == "before" and query.startswith(
-                "INSERT INTO vcp_provenance.active_generation"
+                "INSERT INTO mlverify_provenance.active_generation"
             ):
                 reached.set()
                 if not release.wait(20):
@@ -158,7 +158,7 @@ class PostgresHarness:
         fired = Event()
 
         def fail(query, stage, connection):
-            if stage == "after" and query.startswith(f"INSERT INTO vcp_provenance.{table}"):
+            if stage == "after" and query.startswith(f"INSERT INTO mlverify_provenance.{table}"):
                 fired.set()
                 raise RuntimeError(f"injected rollback after {table}")
 
@@ -186,7 +186,7 @@ class HarnessFactory:
             yield connection
 
     def create(self):
-        database = "vcp_test_" + uuid4().hex
+        database = "mlverify_test_" + uuid4().hex
         with self.connect() as admin:
             admin.execute(
                 self.driver.sql.SQL("CREATE DATABASE {}").format(

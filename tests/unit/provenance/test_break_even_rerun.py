@@ -10,6 +10,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.provenance.strategy import HELDOUT_V2_SEEDS
 from performance.provenance import adaptive_benchmark as benchmark
 from performance.provenance import break_even_rerun_analysis as analysis
 from performance.provenance import break_even_rerun_evaluation as runner
@@ -23,9 +26,6 @@ from performance.provenance.workloads import (
     dense_matrix,
 )
 from unit.provenance.test_break_even_evaluation import _features, _row
-from vcp.core.errors import ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.provenance.strategy import HELDOUT_V2_SEEDS
 
 BENCHMARKS = Path(__file__).resolve().parents[3] / "docs" / "benchmarks"
 POLICY = BENCHMARKS / "postgres-provenance-policy-v2.json"
@@ -383,11 +383,15 @@ def _contract(*paths, **extra):
 
 
 def test_a_module_named_like_a_secret_does_not_make_the_contract_unsafe(tmp_path):
-    """0.18.0 added ``src/vcp/artifact/authorization.py``; the contract's text filter refused
+    """0.18.0 added ``src/mlverify/artifact/authorization.py``; the contract's text filter refused
     every run for it. The real source snapshot must pass."""
-    benchmark.CheckpointStore(tmp_path, _contract("src/vcp/artifact/authorization.py", "uv.lock"))
+    benchmark.CheckpointStore(
+        tmp_path, _contract("src/mlverify/artifact/authorization.py", "uv.lock")
+    )
     snapshot = benchmark._source_tree_snapshot()
-    assert "src/vcp/artifact/authorization.py" in {entry["path"] for entry in snapshot["files"]}
+    assert "src/mlverify/artifact/authorization.py" in {
+        entry["path"] for entry in snapshot["files"]
+    }
     identity = {"source_tree": snapshot}
     benchmark.CheckpointStore(
         tmp_path,
@@ -401,10 +405,10 @@ def test_a_module_named_like_a_secret_does_not_make_the_contract_unsafe(tmp_path
 @pytest.mark.parametrize(
     "contract",
     [
-        _contract("src/vcp/a b.py"),
+        _contract("src/mlverify/a b.py"),
         _contract("../pgpass.conf"),
         _contract("postgresql://example/x.py"),
-        _contract("src/vcp/ok.py", note="password"),
+        _contract("src/mlverify/ok.py", note="password"),
         {"execution_identity": {"source_tree": {"files": [{"sha256": "0" * 64}]}}},
     ],
 )

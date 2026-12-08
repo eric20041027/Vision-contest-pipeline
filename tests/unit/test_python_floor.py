@@ -6,11 +6,11 @@ import ast
 import tomllib
 from pathlib import Path
 
-import vcp
-from vcp.train import env
+import mlverify
+from mlverify.train import env
 
 FLOOR = (3, 11)
-SRC = Path(vcp.__file__).parent
+SRC = Path(mlverify.__file__).parent
 PYPROJECT = Path(__file__).parents[2] / "pyproject.toml"
 
 

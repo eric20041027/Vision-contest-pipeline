@@ -12,17 +12,17 @@ from types import SimpleNamespace
 
 import pytest
 
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import artifact_dir
+from mlverify.provenance import strategy
+from mlverify.provenance.graph import build_graph
+from mlverify.provenance.index import graph_hash
+from mlverify.provenance.policy_bands import edges_decade
 from performance.provenance import calibrate_adaptive as calibration
 from performance.provenance import evaluate_adaptive as evaluation
 from performance.provenance import publish_policy_v2 as publish_v2
 from performance.provenance.workloads import Scenario, build_scenario, scenario_matrix
-from vcp.core.errors import ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import artifact_dir
-from vcp.provenance import strategy
-from vcp.provenance.graph import build_graph
-from vcp.provenance.index import graph_hash
-from vcp.provenance.policy_bands import edges_decade
 
 
 def observations(seeds=(20260913, 20260914)):
@@ -135,7 +135,7 @@ def test_calibration_and_evaluation_outputs_are_write_once(tmp_path, monkeypatch
 
 
 def test_runners_fail_without_pg_and_do_not_emit_json(tmp_path, monkeypatch, capsys):
-    monkeypatch.delenv("VCP_TEST_PG_SERVICE", raising=False)
+    monkeypatch.delenv("MLVERIFY_TEST_PG_SERVICE", raising=False)
     output = tmp_path / "result.json"
     assert calibration.main(["--output", str(output)]) == 1
     assert evaluation.main(["--policy-from", str(output), "--output", str(output)]) == 1
@@ -247,7 +247,7 @@ def benchmark_rows(seeds, policy=None, comparison=None, total_edges=2000):
                     disk_total_bytes=100 * 1024**3,
                     disk_free_bytes=50 * 1024**3,
                     sqlite_version="3.50.0",
-                    vcp_commit="a" * 40,
+                    mlverify_commit="a" * 40,
                     postgresql_major=17,
                     postgresql_version=170011,
                     postgresql_server_version="17.11",

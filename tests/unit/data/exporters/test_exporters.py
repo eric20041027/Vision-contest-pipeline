@@ -8,18 +8,18 @@ import yaml
 from PIL import Image
 
 from helpers import CATS, det_samples, make_card, write_exif_image, write_images
-from vcp.artifact import store
-from vcp.core.errors import RegistryError, SealedSubsetError, ValidationFailed, VcpError
-from vcp.core.paths import DatasetPaths
-from vcp.data.access.receipt import read_receipt
-from vcp.data.dataset import Dataset
-from vcp.data.exporters import EXPORTERS, ExportOutput, get_exporter, register_exporter
-from vcp.data.exporters.base import ExportSpec, export_subset, select_view
-from vcp.data.exporters.yolo import _place_image
-from vcp.data.schema import Labels, Mask, Sample, View
-from vcp.data.source_audit import KIND as AUDIT_KIND
-from vcp.data.source_audit import write_source_audit
-from vcp.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
+from mlverify.artifact import store
+from mlverify.core.errors import MLverifyError, RegistryError, SealedSubsetError, ValidationFailed
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.access.receipt import read_receipt
+from mlverify.data.dataset import Dataset
+from mlverify.data.exporters import EXPORTERS, ExportOutput, get_exporter, register_exporter
+from mlverify.data.exporters.base import ExportSpec, export_subset, select_view
+from mlverify.data.exporters.yolo import _place_image
+from mlverify.data.schema import Labels, Mask, Sample, View
+from mlverify.data.source_audit import KIND as AUDIT_KIND
+from mlverify.data.source_audit import write_source_audit
+from mlverify.data.split import DEFAULT_SUBSETS, build_plan, parse_subsets, save_plan
 
 
 @pytest.fixture
@@ -62,7 +62,7 @@ def test_registry_and_select_view():
     )
     assert select_view(multi, "1")[1].path == "b.jpg"
     assert select_view(multi, "nir")[1].path == "b.jpg"
-    with pytest.raises(VcpError, match="views"):
+    with pytest.raises(MLverifyError, match="views"):
         select_view(multi, None)
     with pytest.raises(ValidationFailed):
         select_view(multi, "depth")
@@ -141,7 +141,7 @@ def test_export_coco_seg_rle_roundtrip(roots, tmp_path):
 
 
 def test_polygon_area_and_mask_area():
-    from vcp.data.exporters.coco import mask_area, polygon_area
+    from mlverify.data.exporters.coco import mask_area, polygon_area
 
     assert polygon_area([[0, 0, 4, 0, 4, 4]]) == 8.0
     assert polygon_area([[0, 0, 2, 0, 2, 2, 0, 2], [0, 0, 1, 0, 1, 1]]) == 4.5
@@ -286,7 +286,7 @@ def test_yolo_manifest_records_the_exported_view_index(roots, tmp_path):
     assert set(rows) == {f"nir__{sid}.jpg" for sid in exported}
     assert all(r["view"] == 1 for r in rows.values())
     # Without --opt view= the exporter still refuses to guess (unchanged behaviour).
-    with pytest.raises(VcpError, match="views"):
+    with pytest.raises(MLverifyError, match="views"):
         export_subset(
             ExportSpec(
                 name="twoview",
@@ -588,7 +588,7 @@ def test_export_of_a_sealed_subset_records_the_unseal_and_the_receipt(roots, tmp
     receipt = read_receipt(roots.data, res.receipt).receipt
     assert receipt.sealed_accessed and receipt.unseal_event_sha256 is not None
     rows = paths.unseal_jsonl("fixed-v1").read_text(encoding="utf-8").splitlines()
-    assert len(rows) == 1 and json.loads(rows[0])["caller"] == "vcp data export"
+    assert len(rows) == 1 and json.loads(rows[0])["caller"] == "mlverify data export"
 
 
 def test_export_reports_identity_and_warns_without_an_audit(roots, tmp_path, det_ds):

@@ -7,15 +7,15 @@ from types import SimpleNamespace
 import pytest
 
 from helpers import det_samples
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.provenance import postgres
-from vcp.provenance.backend import RequestedStrategy
-from vcp.provenance.diff import DatasetDiffSpec, create_dataset_diff
-from vcp.provenance.graph import ProvenanceGraph
-from vcp.provenance.policy_bands import EdgesStratum, StratifiedEdgesBand, edges_decade
-from vcp.provenance.schema import ProvenanceEntity
-from vcp.provenance.strategy import (
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.provenance import postgres
+from mlverify.provenance.backend import RequestedStrategy
+from mlverify.provenance.diff import DatasetDiffSpec, create_dataset_diff
+from mlverify.provenance.graph import ProvenanceGraph
+from mlverify.provenance.policy_bands import EdgesStratum, StratifiedEdgesBand, edges_decade
+from mlverify.provenance.schema import ProvenanceEntity
+from mlverify.provenance.strategy import (
     FULL_FEATURE_ORDER,
     INCREMENTAL_FEATURE_ORDER,
     POLICY_VERSION,
@@ -265,7 +265,7 @@ def test_failure_after_decision_rolls_back_every_table(
 
     def fail_after_decision(query, params=()):
         result = original(query, params)
-        if "INSERT INTO vcp_provenance.maintenance_decisions" in query:
+        if "INSERT INTO mlverify_provenance.maintenance_decisions" in query:
             raise RuntimeError("after decision write")
         return result
 

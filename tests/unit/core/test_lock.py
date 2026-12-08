@@ -1,4 +1,4 @@
-"""``vcp.core.lock`` (spec 2026-09-28 §3.3, §4.2): one exclusive lock per ledger, between
+"""``mlverify.core.lock`` (spec 2026-09-28 §3.3, §4.2): one exclusive lock per ledger, between
 processes. A waiter gives up after the wait and names the holder; the operating system drops a
 dead holder's lock; a process that asks again for a lock it holds is refused at once."""
 
@@ -10,16 +10,16 @@ from pathlib import Path
 
 import pytest
 
-from vcp.core import lock
-from vcp.core.errors import VcpError
-from vcp.core.lock import Holder, file_lock, lock_path, read_holder
+from mlverify.core import lock
+from mlverify.core.errors import MLverifyError
+from mlverify.core.lock import Holder, file_lock, lock_path, read_holder
 
 # Holds the lock named by argv[1] until a line arrives on stdin. It prints its own pid: on
 # Windows the venv's python.exe is a launcher, so Popen.pid is not the interpreter's pid.
 HOLDER = """
 import os, sys
 from pathlib import Path
-from vcp.core.lock import file_lock
+from mlverify.core.lock import file_lock
 with file_lock(Path(sys.argv[1]), command="test.holder", label=sys.argv[2]):
     print(f"held {os.getpid()}", flush=True)
     sys.stdin.readline()
@@ -30,13 +30,13 @@ with file_lock(Path(sys.argv[1]), command="test.holder", label=sys.argv[2]):
 WAITER = """
 import sys
 from pathlib import Path
-from vcp.core import lock
-from vcp.core.errors import VcpError
+from mlverify.core import lock
+from mlverify.core.errors import MLverifyError
 lock.WAIT_SECONDS, lock.RETRY_SECONDS = 0.3, 0.05
 try:
     with lock.file_lock(Path(sys.argv[1]), command="submit.sync", label="the ledger"):
         print("got it")
-except VcpError as e:
+except MLverifyError as e:
     print(e.status)
     print(e)
 """
@@ -114,7 +114,9 @@ def test_the_wait_is_a_minute_in_half_second_steps(tmp_path, monkeypatch):
         # ``_release`` polls with ``time.sleep`` too: patch it only while the lock is asked for.
         with monkeypatch.context() as m:
             m.setattr(lock.time, "sleep", slept.append)
-            with pytest.raises(VcpError, match=rf"locked: l held by test\.holder \(pid {pid} on "):
+            with pytest.raises(
+                MLverifyError, match=rf"locked: l held by test\.holder \(pid {pid} on "
+            ):
                 with file_lock(path, command="b", label="l"):
                     pass
     finally:
@@ -133,7 +135,7 @@ def test_a_lock_this_process_holds_is_refused_at_once(tmp_path, monkeypatch):
         spellings.append(Path(str(path).upper()))
     with file_lock(path, command="submit.upload", label="the ledger"):
         for spelled in spellings:
-            with pytest.raises(VcpError) as ei:
+            with pytest.raises(MLverifyError) as ei:
                 with file_lock(spelled, command="submit.sync", label="the ledger"):
                     pass
             assert ei.value.status == "ABORT"
@@ -152,7 +154,7 @@ def test_a_holder_in_another_process_blocks_until_it_is_killed(tmp_path, monkeyp
     proc, pid = _hold(path)
     try:
         expected = rf"locked: the ledger held by test\.holder \(pid {pid} on "
-        with pytest.raises(VcpError, match=expected):
+        with pytest.raises(MLverifyError, match=expected):
             with file_lock(path, command="me", label="the ledger"):
                 pass
         assert read_holder(path).pid == pid

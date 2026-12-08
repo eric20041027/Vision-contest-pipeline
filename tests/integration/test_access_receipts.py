@@ -9,11 +9,11 @@ import shutil
 import pytest
 
 from integration_helpers import load_real
-from vcp.core.errors import AccessDeniedError
-from vcp.core.hashing import sha256_text
-from vcp.core.paths import DatasetPaths
-from vcp.data.access.access import DatasetAccess
-from vcp.data.split import load_plan
+from mlverify.core.errors import AccessDeniedError
+from mlverify.core.hashing import sha256_text
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.access.access import DatasetAccess
+from mlverify.data.split import load_plan
 
 pytestmark = pytest.mark.realdata
 NAME = "rsna-knee"

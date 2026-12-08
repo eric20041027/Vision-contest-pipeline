@@ -3,14 +3,14 @@ from datetime import timedelta
 
 import pytest
 
-from vcp.artifact import store
-from vcp.artifact.clean import clean
-from vcp.artifact.schema import ArtifactSpec, FailureRecord, InputRef, SpecRecord
-from vcp.artifact.writer import ArtifactWriter
-from vcp.core import atomic
-from vcp.core.errors import IntegrityError, ValidationFailed
-from vcp.core.hashing import sha256_file
-from vcp.core.paths import artifact_dir
+from mlverify.artifact import store
+from mlverify.artifact.clean import clean
+from mlverify.artifact.schema import ArtifactSpec, FailureRecord, InputRef, SpecRecord
+from mlverify.artifact.writer import ArtifactWriter
+from mlverify.core import atomic
+from mlverify.core.errors import IntegrityError, ValidationFailed
+from mlverify.core.hashing import sha256_file
+from mlverify.core.paths import artifact_dir
 
 SECRET = "fakesecretfakesecretfakesecret1234"
 
@@ -24,7 +24,7 @@ def test_open_claims_the_id_and_writes_spec_json(roots):
         d = artifact_dir(roots.data, "receipt", "r1")
         assert art.dir == d and d.is_dir() and art.manifest is None
         rec = SpecRecord.model_validate_json((d / "spec.json").read_text(encoding="utf-8"))
-        assert rec.spec.seed == 7 and rec.opened_at.endswith("Z") and rec.vcp_version
+        assert rec.spec.seed == 7 and rec.opened_at.endswith("Z") and rec.mlverify_version
         assert not (d / "manifest.json").exists()
         with pytest.raises(ValidationFailed, match="^exists: artifact receipt/r1") as ei:
             ArtifactWriter.create(_spec(), data_root=roots.data)

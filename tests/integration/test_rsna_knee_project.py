@@ -7,10 +7,10 @@ import pytest
 
 from helpers import contest_module
 from integration_helpers import load_real
-from vcp.core.paths import DatasetPaths
-from vcp.data.dataset import Dataset
-from vcp.data.materialize import MaterializeSpec, materialize
-from vcp.train import MaterializedReader
+from mlverify.core.paths import DatasetPaths
+from mlverify.data.dataset import Dataset
+from mlverify.data.materialize import MaterializeSpec, materialize
+from mlverify.train import MaterializedReader
 
 pytestmark = pytest.mark.realdata
 

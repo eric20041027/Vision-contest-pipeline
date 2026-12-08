@@ -1,4 +1,4 @@
-"""``vcp backup`` through the CLI: VERDICT lines, exit codes, --json. Later tasks append."""
+"""``mlverify backup`` through the CLI: VERDICT lines, exit codes, --json. Later tasks append."""
 
 import json
 
@@ -6,11 +6,11 @@ import pytest
 from typer.testing import CliRunner
 
 from backup_fixtures import make_world
-from vcp.backup import dest as destmod
-from vcp.cli import app
-from vcp.measure.runs import load_run, run_dir
-from vcp.train.checkpoints import register
-from vcp.train.records import load_record, save_record
+from mlverify.backup import dest as destmod
+from mlverify.cli import app
+from mlverify.measure.runs import load_run, run_dir
+from mlverify.train.checkpoints import register
+from mlverify.train.records import load_record, save_record
 
 runner = CliRunner()
 
@@ -158,7 +158,7 @@ def test_a_leftover_rclone_config_alone_does_not_warn(world, monkeypatch):
     common = ["--dataset", "beach-test", "--manifest", "m1", "--dest", str(vault)]
     assert _run("push", *common, "--tier", "3").exit_code == 0
     assert _run("verify", *common).exit_code == 0
-    monkeypatch.setattr("vcp.backup.status.rclone_conf_state", lambda runner=None: "present")
+    monkeypatch.setattr("mlverify.backup.status.rclone_conf_state", lambda runner=None: "present")
     r = _run("status", "--dataset", "beach-test")
     v = _verdict(r.output)
     assert r.exit_code == 0 and "status=OK" in v and "rclone_conf=present" in v

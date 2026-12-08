@@ -8,18 +8,18 @@ import yaml
 from PIL import Image
 from typer.testing import CliRunner
 
-import vcp
+import mlverify
 from helpers import CATS, det_samples, write_dicom_study, write_exif_image, write_images
-from vcp.cli import app, parse_opts, render_table
-from vcp.cli_common import CmdResult, run_command
-from vcp.core.build import build_info, build_string
-from vcp.core.errors import ValidationFailed
-from vcp.core.legacy import ENV_RENAMED
-from vcp.data.dataset import write_samples_jsonl
-from vcp.data.exporters import EXPORTERS, ExportOutput, register_exporter
-from vcp.data.importers import IMPORTERS, get_importer, register_importer
-from vcp.data.importers.base import ImportSpec
-from vcp.data.schema import Box, Labels, Mask, Sample, View
+from mlverify.cli import app, parse_opts, render_table
+from mlverify.cli_common import CmdResult, run_command
+from mlverify.core.build import build_info, build_string
+from mlverify.core.errors import ValidationFailed
+from mlverify.core.legacy import ENV_RENAMED
+from mlverify.data.dataset import write_samples_jsonl
+from mlverify.data.exporters import EXPORTERS, ExportOutput, register_exporter
+from mlverify.data.importers import IMPORTERS, get_importer, register_importer
+from mlverify.data.importers.base import ImportSpec
+from mlverify.data.schema import Box, Labels, Mask, Sample, View
 
 runner = CliRunner()
 
@@ -69,14 +69,14 @@ def test_help_and_version():
     r = runner.invoke(app, ["version"])
     assert r.exit_code == 0 and build_string() in r.output
     v = _last_verdict(r.output)
-    assert v.startswith(f"VERDICT cmd=version status=OK version={vcp.__version__} build=")
+    assert v.startswith(f"VERDICT cmd=version status=OK version={mlverify.__version__} build=")
     assert f"build={build_string()}" in v
     if info.commit is not None:
         assert f"commit={info.commit}" in v and f"dirty={'true' if info.dirty else 'false'}" in v
     r = runner.invoke(app, ["version", "--json"])
     assert r.exit_code == 0
     doc = json.loads(next(line for line in r.output.splitlines() if line.startswith("{")))
-    assert doc["cmd"] == "version" and doc["result"]["version"] == vcp.__version__
+    assert doc["cmd"] == "version" and doc["result"]["version"] == mlverify.__version__
     assert doc["result"]["build"] == build_string()
     assert doc["result"]["commit"] == info.commit and doc["result"]["dirty"] == info.dirty
 
@@ -267,15 +267,15 @@ def test_logger_falls_back_to_plain_logger_on_error(roots, monkeypatch, error):
     def _boom(*args, **kwargs):
         raise error("boom")
 
-    monkeypatch.setattr("vcp.cli_common.setup_logging", _boom)
+    monkeypatch.setattr("mlverify.cli_common.setup_logging", _boom)
     r = runner.invoke(app, ["version"])
     assert r.exit_code == 0
     assert _last_verdict(r.output).startswith(
-        f"VERDICT cmd=version status=OK version={vcp.__version__} build="
+        f"VERDICT cmd=version status=OK version={mlverify.__version__} build="
     )
 
 
-def test_run_command_wraps_non_vcp_error_as_abort(roots, tmp_path):
+def test_run_command_wraps_non_mlverify_error_as_abort(roots, tmp_path):
     class _BoomImporter:
         name = "boom"
         version = "0.0.0"
@@ -938,7 +938,7 @@ def test_export_verdict_reports_identity_and_missing_audit(roots, tmp_path):
 
 def test_renamed_env_is_a_fail_verdict(monkeypatch, tmp_path):
     new = "MLVERIFY_DATA_ROOT"
-    monkeypatch.setattr("vcp.core.paths.ENV_DATA_ROOT", new)  # what the rename makes it
+    monkeypatch.setattr("mlverify.core.paths.ENV_DATA_ROOT", new)  # what the rename makes it
     monkeypatch.delenv(new, raising=False)
     monkeypatch.setenv(ENV_RENAMED[new], str(tmp_path))
     r = runner.invoke(app, ["eval", "status", "--dataset", "d"])

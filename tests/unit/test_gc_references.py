@@ -1,4 +1,4 @@
-"""``vcp.gc.references``: every file and directory the canonical records name, and who names it
+"""``mlverify.gc.references``: every file and directory the canonical records name, and who names it
 (0.17.0 spec 5.3). The records are read, never hashed, and never through the provenance index."""
 
 from __future__ import annotations
@@ -10,24 +10,24 @@ from pathlib import Path
 import pytest
 
 from backup_fixtures import FakeRemote, make_world
+from mlverify.artifact.schema import ArtifactSpec, InputRef
+from mlverify.artifact.writer import ArtifactWriter
+from mlverify.backup import evidence
+from mlverify.backup.evidence import Collector, build_manifest
+from mlverify.backup.push import push
+from mlverify.backup.schema import RemoteCopy
+from mlverify.core.config import dump_yaml_model
+from mlverify.core.errors import MLverifyError
+from mlverify.core.paths import DatasetPaths, artifact_dir
+from mlverify.data.dataset import Dataset
+from mlverify.gc.references import Reference, ReferenceRecorder, collect_references, path_key
+from mlverify.measure.runs import run_dir, save_run
+from mlverify.measure.schema import RunCard, RunSource
+from mlverify.submit.stage import stage_json
+from mlverify.train.checkpoints import register
+from mlverify.train.records import append_event, load_record, save_record
+from mlverify.train.schema import Attempt, ConfigRef, ExportRef, TrainRecord, UploadRecord
 from submit_fixtures import EVAL, STAMP, TEST
-from vcp.artifact.schema import ArtifactSpec, InputRef
-from vcp.artifact.writer import ArtifactWriter
-from vcp.backup import evidence
-from vcp.backup.evidence import Collector, build_manifest
-from vcp.backup.push import push
-from vcp.backup.schema import RemoteCopy
-from vcp.core.config import dump_yaml_model
-from vcp.core.errors import VcpError
-from vcp.core.paths import DatasetPaths, artifact_dir
-from vcp.data.dataset import Dataset
-from vcp.gc.references import Reference, ReferenceRecorder, collect_references, path_key
-from vcp.measure.runs import run_dir, save_run
-from vcp.measure.schema import RunCard, RunSource
-from vcp.submit.stage import stage_json
-from vcp.train.checkpoints import register
-from vcp.train.records import append_event, load_record, save_record
-from vcp.train.schema import Attempt, ConfigRef, ExportRef, TrainRecord, UploadRecord
 
 
 @pytest.fixture
@@ -443,7 +443,7 @@ def test_the_recorder_resolves_paths_and_a_rollback_truncates(tmp_path):
     ]
     book.rollback(mark)
     assert len(book.refs) == 1
-    assert issubclass(OSError, book.tolerates) and issubclass(VcpError, book.tolerates)
+    assert issubclass(OSError, book.tolerates) and issubclass(MLverifyError, book.tolerates)
     assert not issubclass(KeyError, book.tolerates)
 
 

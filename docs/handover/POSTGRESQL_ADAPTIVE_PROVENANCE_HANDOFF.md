@@ -38,7 +38,7 @@ PR 合併並 tag `v0.8.0`。
   dirty closure並維持 exact graph/status/head parity。
 - `auto` 用 immutable `provenance_policy` artifact內的 frozen nonnegative cost models與 RMSE band；沒有
   policy 時非零 semantic work安全選 FULL + WARN。explicit bad policy在寫入前 FAIL。
-- VCP只接受 allowlisted libpq service name；不接受 connection URI/secret flags、不讀 credential file，
+- MLverify只接受 allowlisted libpq service name；不接受 connection URI/secret flags、不讀 credential file，
   driver failure只輸出 fixed reason、backend、allowlisted SQLSTATE。
 - PostgreSQL decision rows、index與benchmark telemetry全是 derived；不能反向成為 canonical evidence。
 
@@ -46,16 +46,16 @@ PR 合併並 tag `v0.8.0`。
 
 ```powershell
 uv sync --extra postgres
-uv run vcp provenance rebuild --backend postgresql --pg-service <SERVICE>
-uv run vcp provenance sync --backend postgresql --pg-service <SERVICE>
-uv run vcp provenance ingest --artifact DIFF_ID --backend postgresql --pg-service <SERVICE> --strategy incremental
-uv run vcp provenance ingest --artifact DIFF_ID --backend postgresql --pg-service <SERVICE> --strategy full
-uv run vcp provenance ingest --artifact DIFF_ID --backend postgresql --pg-service <SERVICE> --strategy auto --policy POLICY_ID
-uv run vcp provenance impact --dataset DATASET --backend postgresql --pg-service <SERVICE>
-uv run vcp provenance stale --head DATASET --backend postgresql --pg-service <SERVICE>
-uv run vcp provenance explain --entity type:id --backend postgresql --pg-service <SERVICE>
-uv run vcp provenance status --backend postgresql --pg-service <SERVICE>
-uv run vcp provenance verify-index --backend postgresql --pg-service <SERVICE>
+uv run mlverify provenance rebuild --backend postgresql --pg-service <SERVICE>
+uv run mlverify provenance sync --backend postgresql --pg-service <SERVICE>
+uv run mlverify provenance ingest --artifact DIFF_ID --backend postgresql --pg-service <SERVICE> --strategy incremental
+uv run mlverify provenance ingest --artifact DIFF_ID --backend postgresql --pg-service <SERVICE> --strategy full
+uv run mlverify provenance ingest --artifact DIFF_ID --backend postgresql --pg-service <SERVICE> --strategy auto --policy POLICY_ID
+uv run mlverify provenance impact --dataset DATASET --backend postgresql --pg-service <SERVICE>
+uv run mlverify provenance stale --head DATASET --backend postgresql --pg-service <SERVICE>
+uv run mlverify provenance explain --entity type:id --backend postgresql --pg-service <SERVICE>
+uv run mlverify provenance status --backend postgresql --pg-service <SERVICE>
+uv run mlverify provenance verify-index --backend postgresql --pg-service <SERVICE>
 ```
 
 所有命令都有 `--json`、`--data-root`、`--configs-root`；實際參數以 `--help` 為準。完整 service setup、
@@ -110,7 +110,7 @@ current full regression:
 - Task 11 final focused re-review：142 passed；上一輪完整 provenance scope為338 passed、43 skips；
   implementation review clean。
 - Task 12 package/document contract after an explicit editable-metadata refresh: 7 passed. The refresh command
-  was `uv sync --extra postgres --reinstall-package vcp`; an ordinary sync did not refresh the installed
+  was `uv sync --extra postgres --reinstall-package mlverify`; an ordinary sync did not refresh the installed
   `0.7.0` metadata, so the version contract first failed until that explicit reinstall.
 - Task 12 provenance scope: 342 passed, 43 unconfigured PostgreSQL skips. It reported 51.52% total coverage and
   exit 1 only because this intentionally partial scope cannot satisfy repository-wide `fail_under = 80`; the
@@ -119,9 +119,9 @@ current full regression:
   That originating integration-harness defect was independently corrected and reviewed in `9150735`; it is no
   longer a full-suite limitation of this branch.
 - Historical full regression executed at `915073588a26fd468c626fc4874b315ac770d631`:
-  `uv run pytest --cov=vcp` → 1,498 passed, 59 skipped, 94.73% total coverage, exit 0 (384.40s).
+  `uv run pytest --cov=mlverify` → 1,498 passed, 59 skipped, 94.73% total coverage, exit 0 (384.40s).
 - Current code-head full regression executed at `7eaef001c987af4f341ec8533ca33b4d9e00fed9`:
-  `uv run pytest --cov=vcp` → 1,539 passed, 59 skipped, 94.86% total coverage, exit 0 (464.94s). In both runs,
+  `uv run pytest --cov=mlverify` → 1,539 passed, 59 skipped, 94.86% total coverage, exit 0 (464.94s). In both runs,
   skips, including unconfigured PostgreSQL cases, remain skips rather than live database passes.
 - Task 12 continuation static gates passed: `uv run ruff check .`, `uv run ruff format --check .` (348 files),
   and `git diff --check`.
@@ -168,7 +168,7 @@ database、security 與 whole-branch reviews 在 `7eaef001c987af4f341ec8533ca33b
 先讀 `AGENTS.md`、本文件、`docs/guides/POSTGRESQL_PROVENANCE.md` 與
 `docs/benchmarks/postgres-provenance-v1.md`。核對 branch/HEAD/status，不讀或抄出 operator credential
 material。若只有 review權限就保持 read-only。Benchmark/calibration/held-out 前須完成其 separate opt-in
-preflight：`VCP_TEST_PG_SERVICE`、`PGSERVICEFILE`、`PGPASSFILE` 全部存在，後兩者為權限受限的 absolute
-temporary file paths，且 disposable service 有 `CREATE DATABASE` privilege；這不能由 ordinary VCP/libpq
+preflight：`MLVERIFY_TEST_PG_SERVICE`、`PGSERVICEFILE`、`PGPASSFILE` 全部存在，後兩者為權限受限的 absolute
+temporary file paths，且 disposable service 有 `CREATE DATABASE` privilege；這不能由 ordinary MLverify/libpq
 defaults 推定。再依操作指南的 integration → six-method → calibration → held-out順序執行；任何 failed
 row或 gate必須保留並如實報告，不得用 held-out refit。

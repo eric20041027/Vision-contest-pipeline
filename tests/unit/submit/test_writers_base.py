@@ -1,9 +1,9 @@
 import pytest
 
-from vcp.core.errors import RegistryError, ValidationFailed
-from vcp.data.schema import Sample, View
-from vcp.submit.writers import WRITERS, get_writer, register_writer, writer_for
-from vcp.submit.writers.base import (
+from mlverify.core.errors import RegistryError, ValidationFailed
+from mlverify.data.schema import Sample, View
+from mlverify.submit.writers import WRITERS, get_writer, register_writer, writer_for
+from mlverify.submit.writers.base import (
     check_options,
     fmt_float,
     option_is_true,

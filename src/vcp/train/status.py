@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePath, PurePosixPath
 
 from vcp.code.grade import CodeInfo, code_info
-from vcp.core.paths import resolve_stored_path, store_path
+from vcp.core.paths import is_junction, resolve_stored_path, store_path
 from vcp.data.evidence import IntactMemo, broken_refs
 from vcp.measure.runs import run_dir
 from vcp.train.checkpoints import drift as _drift
@@ -65,7 +65,7 @@ class StatusResult:
 def _is_plain_dir(entry: os.DirEntry[str]) -> bool:
     """A directory the walk may enter: not a symlink and not a junction (``is_symlink()`` is
     False for one, and a junction that points at an ancestor loops to the reparse limit)."""
-    return not (entry.is_symlink() or entry.is_junction()) and entry.is_dir(follow_symlinks=False)
+    return not (entry.is_symlink() or is_junction(entry)) and entry.is_dir(follow_symlinks=False)
 
 
 def _tmp_in(

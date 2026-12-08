@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import stat
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -95,6 +96,25 @@ def key_within(key: str, base: str) -> bool:
     """``key`` is ``base`` or lies below it; both are ``path_key`` strings (or built from one), so
     nothing here touches the disk."""
     return key == base or key.startswith(base if base.endswith(os.sep) else base + os.sep)
+
+
+# Python 3.11's os.DirEntry has no is_junction(); 3.12 added it.
+_ENTRY_HAS_IS_JUNCTION = hasattr(os.DirEntry, "is_junction")
+
+
+def is_junction(entry: os.DirEntry[str]) -> bool:
+    """The one way the directory walkers ask whether an entry is a Windows junction.
+
+    Where ``DirEntry.is_junction`` exists (3.12+) it answers. Otherwise (3.11) the answer is read
+    from ``entry.stat(follow_symlinks=False)``: on Windows that is served from the same cached
+    directory-listing data ``is_junction`` reads, makes no system call and cannot fail for an
+    entry removed after the listing, so both routes give the same answer. Nothing is caught here,
+    just as the native method catches nothing."""
+    if _ENTRY_HAS_IS_JUNCTION:
+        return entry.is_junction()
+    if sys.platform != "win32":
+        return False
+    return entry.stat(follow_symlinks=False).st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT
 
 
 def is_under(path: Path, directory: Path) -> bool:

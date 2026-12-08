@@ -13,7 +13,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 from pydantic import BaseModel
 
@@ -25,6 +25,8 @@ from vcp.core.errors import VcpError
 from vcp.core.time import stamp
 from vcp.train.gitstate import record as git_record
 from vcp.train.schema import DiskCheck, EnvSnapshot, GitInfo
+
+_ModelT = TypeVar("_ModelT", bound=BaseModel)
 
 # Standard library only, and it prints nothing from the environment. The distributions come from
 # the reader ``local_distributions`` runs too; the identity's python string is built here because
@@ -218,7 +220,7 @@ class EnvSections:
     identity: EnvIdentity | None
 
 
-def _section[T: BaseModel](data: dict[str, Any], key: str, model: type[T]) -> T | None:
+def _section(data: dict[str, Any], key: str, model: type[_ModelT]) -> _ModelT | None:
     try:
         return model.model_validate(data.get(key))
     except ValueError:  # pydantic's ValidationError is one; a missing or null section lands here

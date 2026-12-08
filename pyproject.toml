@@ -3,7 +3,7 @@ name = "vcp"
 dynamic = ["version"]
 description = "vision contest pipeline: reusable data / eval / submission framework for image competitions"
 readme = "README.md"
-requires-python = ">=3.12,<3.13"
+requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Yuan Yan Peng" }]
@@ -22,7 +22,10 @@ classifiers = [
   "Intended Audience :: Science/Research",
   "Intended Audience :: Developers",
   "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Topic :: Scientific/Engineering :: Artificial Intelligence",
   "Topic :: Scientific/Engineering :: Image Recognition",
   "Typing :: Typed",
@@ -83,7 +86,7 @@ packages = ["src/vcp"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py311"
 src = ["src", "tests"]
 extend-exclude = ["projects", "docs"]
 

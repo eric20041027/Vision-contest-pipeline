@@ -20,6 +20,10 @@ def test_version_is_semver_and_single_sourced():
     assert importlib.metadata.version("vcp") == vcp.__version__
 
 
+def test_the_python_floor_is_3_11_and_there_is_no_cap():
+    assert importlib.metadata.metadata("vcp")["Requires-Python"] == ">=3.11"
+
+
 def test_dev_group_pins_every_optional_extra():
     pyproject = ROOT / "pyproject.toml"
     doc = tomllib.loads(pyproject.read_text(encoding="utf-8"))

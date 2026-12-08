@@ -80,6 +80,31 @@ Windows 的全套沒有在本機重跑，由 CI 的三個 Windows job 驗。
 - `CHANGELOG.md` 的兩行留給 W9 的 release commit（這條分支不動 CHANGELOG）。
 - `main` 的必要檢查已在 2026-12-07 換成新的八個名稱（`Lint and format` 與七個 `Tests (<os>, py<版本>)`），其餘保護設定沒有動。
 
+### 推 W4 之前的 Linux 預檢找到的（2026-12-07）
+
+推 `feat/legacy-name-reading` 之前在 WSL 跑全套，`tests/unit/submit/test_sync.py::test_a_score_withdrawn_and_given_back_ends_scored` 失敗一次。重跑的結果：W4 的試算合併 40 次裡失敗 4 次，`main` 當時的程式碼（PR #75 的 head）60 次裡失敗 3 次。所以跟 W3、W4 無關：這兩個測試是 0.14.0 加 `errored` 事件時寫的，被它們碰到的那個比較在那之前就有。GitHub 的 CI 還沒遇過。這個修正是獨立的 PR，從 `main` 開，不在 1.0 的分支串裡。
+
+- 原因：`assign_scores` 在同一筆上傳的兩列結果 `ts` 相同時，留下較早的那一列（`s.ts > assigned[winner].ts`）。`ts` 是毫秒。WSL 的 `/tmp` 在記憶體裡（tmpfs），兩次 `sync` 寫得夠快就落在同一毫秒。三列結果裡後兩列同毫秒、第一列較早時，結果停在第二列：「分數被收回又給回來」停在 `errored`，反方向的 `test_an_error_scored_and_then_withdrawn_again_ends_errored` 停在 `scored`。三列全在同一毫秒時留下的是第一列，這兩個測試反而會過。
+- 這不只是測試的問題，但實際遇到的機會很小：要在同一毫秒內替同一筆上傳寫下兩列結果，`status`、`report`、`final` 才會讀到平台已經改掉的那一列。
+- 修正（`fix(submit): give a tie on ts to the outcome row written later`）：`>` 改成 `>=`，`ts` 相同時 `scores` 裡排後面的那一列贏。台帳把自己的列照檔案順序傳進去，所以是後寫的贏。位置：`src/vcp/submit/ledger.py` 的 `assign_scores`。
+- 裁決 4：`ts` 相同時照台帳順序，後寫的贏。台帳只增不改，後面那一列是後來才知道的事；`latest_score` 對同一時刻的更正分數也是這樣處理（spec 2026-09-28 §4.6），`score_for_ref`、`outcome_for_ref` 取的本來就是最後一列。沒有新的 `reason=` 字，沒有欄位變動，是 PATCH 等級的修正。
+- 測試：`tests/unit/submit/test_report.py::test_assign_scores_gives_a_tie_on_ts_to_the_row_given_later`（直接給兩列 `ts` 相同的結果，兩種順序都試）與 `tests/unit/submit/test_sync.py::test_results_written_in_the_same_millisecond_end_on_the_last_one`（把 `sync` 的 `stamp` 固定住，先有分數、再被收回）。兩個在修正前都紅，都不看時鐘。
+
+修正之後的測試（`ab7269a`）：
+
+| 環境 | passed | skipped | failed | 備註 |
+|---|---|---|---|---|
+| WSL（Ubuntu 26.04、系統的 Python 3.14.4、uv 0.12.6），全套含 `--cov` | 3989 | 110 | 0 | 4 分 51 秒，96.31% |
+| 同上，原本會失敗的兩個測試加新的一個，連跑 80 次 | 每次 3 | 0 | 0 | 修正前是 100 次裡 7 次失敗 |
+| Windows 3.11（`--isolated`），`tests/unit/submit`、`tests/unit/gates`、`tests/unit/test_cli_next.py` | 658 | 0 | 0 | 2 分 34 秒 |
+
+Windows 的全套沒有在本機重跑，由 CI 的三個 Windows job 驗。
+
+- 審查（code-reviewer，唯讀，範圍 `ab7269a`）：0 Critical、0 Important。Minor：docstring 把「`scores` 是台帳順序」寫成事實，函式自己驗不了，也拿 `latest_score` 來比，但那邊比的是 `at` 不是 `ts`；已由 `docs(submit): say whose order breaks the tie in assign_scores` 改成只說函式做的事與台帳傳進來的順序。審查也確認 `src/` 裡每個呼叫端傳的都是台帳順序（只有 `SubmissionLedger.assigned_outcomes` 直接呼叫），`sync.py` 的四個 `stamp()` 都不帶參數，所以測試裡的替換是完整的。
+- 審查列出、這次沒有動的同類位置：`SubmissionLedger.latest_outcome` 用 `max` 挑最新的上傳，鍵是 `(at, ts)`，沒有以位置當最後一關，兩筆上傳的 `at` 與 `ts` 都相同時挑到較早的那筆（`latest_score` 有加位置）；`src/vcp/gates/rules_final.py` 的 `_uploaded_since` 用嚴格的 `>` 比 `ts`，跟 `final` 同一毫秒寫下的上傳不算「之後」。兩處都要兩列在同一毫秒才會不同，沒有測試因此失敗，留著。
+- `adopt` 合併幾份台帳時照 `ts` 做穩定排序，`ts` 相同的列照來源的順序排；`ts` 相同時誰贏因此跟著合併後的檔案順序走。修正前也是這樣，只是方向相反。
+- `CHANGELOG.md` 的一行同樣留給 W9 的 release commit。
+
 ### 開放待辦
 
 - `tests/performance/provenance/evaluate_adaptive.py` 的 `_Environment.python_version` 仍限 `3.12.x`。這是「證據只收 3.12 校準」的規則，沒有動；若要接受別的版本的量測列，是另一個決定。

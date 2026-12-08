@@ -981,6 +981,13 @@ spec 第 5 節：草稿不進 repo。草稿放在開發機桌面的 `mlverify-la
 
 12/5 盤點開放待辦時，1.0 前還要實作的只剩 W7 的 `--plugin` 與 W1 的 DICOM `**`；使用者選「照建議做兩項」。分支 `fix/plugin-cwd-dicom-glob`，疊在 `chore/release-1.0.0rc1`（`04a117e`）上，8 個 commit（`1cae578` 到 `ac28a85`），再加這份紀錄。12/7 之後推的時候，這幾個 commit 要排在 W9 的發版 commit 之前（或把 W9 rebase 到它們上面），跟 W8（`fix/open-minors`）一樣；W6 重新產生之後也要跟著 rebase。
 
+2026-12-08，實際的順序跟上一段不同：W9 的發版分支先推上去並合併（#82），本分支的 9 個 commit 再接到那之後的 main 上。#82 把版本改成 `1.0.0rc1`，但 CHANGELOG 條目的標題仍是「未發版」、沒有打 tag，所以這兩項修正照樣在發版日與 tag 之前；這裡加的 CHANGELOG 幾行直接落在 `1.0.0rc1` 的條目裡。前 8 個 commit 沒有衝突，每個 commit 的改動與原本相同。第 9 個（這份紀錄）在 W1 開放待辦的清單有一處要手動合併：main 上「換 branch protection 的必要檢查」那一行多了「2026-12-07 已換」，兩邊的字都留著。本節引用的 hash（`04a117e`、`1cae578` 到 `ac28a85`）屬於沒有 push 的本機分支，在 GitHub 上找不到。接上去之後重新驗的（這一段寫進來之前的那棵樹）：
+
+- Linux 全套（WSL，Ubuntu 26.04、系統的 Python 3.14.4）：4352 passed、124 skipped、0 failed，覆蓋率 96.37%。比 #82 的 4333 多 19 個，就是這條分支加的測試。
+- Windows，`tests/unit/measure`、`tests/unit/data/importers`、`tests/unit/test_cli_eval.py`，3.11、3.12、3.13、3.14：每個版本 405 passed。
+- `ruff`、改名腳本的 `--check`、`uv build`、`scripts/check_dist.py`（3.11 到 3.14 四個版本的 smoke）、`twine check --strict`、`examples/quickstart.py`、`claude plugin validate` 對 plugin 與 marketplace。
+- 沒有重做：審查（程式碼沒有變）。Windows 的全套沒有在本機重跑，由 CI 的三個 Windows job 驗。CI 沒有 macOS 的 job，下面「測試結果」說的 macOS 仍然沒有人跑過。
+
 ### 做了什麼
 
 - **`--plugin`**（`src/mlverify/measure/plugins.py`，所有收 `--plugin` 的命令都經過它）：Python 找不到那個模組、或它所在的套件時，把目前資料夾加在 `sys.path` 最後再找一次；成功就留著，失敗就拿掉，訊息多一句 `(also looked in the current folder, <資料夾>)`。頂層套件已經是別處的一般套件時，再加 `'<名字>' already comes from <檔案>`。模組自己 import 的套件不存在時照報，不找第二次。目前資料夾已在 `sys.path` 上（`python -m mlverify`）時也不找。

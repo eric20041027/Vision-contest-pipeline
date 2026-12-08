@@ -840,6 +840,44 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 4. **草稿的後記不搬**：它的內容濃縮成本節「草稿做了什麼」，草稿時記下的開放待辦逐項對過現況，寫在本節最後。
 5. 草稿時的裁決照舊（hero 用 FAIL、新增 agent 一節與第五張分節圖、quickstart 下載網址釘在 tag、PyPI 動態 badge、比較表不點名三個外掛）。
 
+### 圖改成開放式排版（2026-12-08）
+
+使用者給了兩條版面規則，要 README 照著改：
+
+1. 不用側邊強調色卡片、圓角矩形容器、重複的網格卡片與懸浮陰影；用留白、對齊、字級與細分割線分出層級。
+2. 不用沒有意義的漸層、發光、玻璃擬態、裝飾幾何、膠囊標籤與氾濫的線性圖示；每個視覺元素都要表達資訊。
+
+改在分支 `docs/readme-open-layout`，疊在 `fix/pre-1.0-format` 上，是整疊的最後一條：`9b107f0`（圖、`<picture>`、PyPI 的替換規則、測試）與 `4dec4c8`（徽章）。
+
+| 哪裡 | 原本 | 現在 |
+|---|---|---|
+| 十二張 SVG | 整張圖鋪一塊圓角底板（`rx` 20 或 24，`#F4F6FA`） | 沒有底板，字直接落在頁面上 |
+| hero 右側的範例 | 白底、圓角、有邊框的終端機卡片 | 同樣七行字，沒有框；標題列下面一條細線，輸出與結論之間一條細線 |
+| 分節圖 | 底板裡的編號、標題與右側的一行證據 | 上緣一條細線，右側那一行的基線對齊標題 |
+| README 開頭 | 五個 shields 徽章 | 一行文字連結 |
+
+**裁決**
+
+1. **圖的左右邊界貼齊內文**（x 從 0 到 1200；hero 的大標題是 -4，抵掉字形左邊的空白）。有底板時 64 的內縮是卡片的內距；底板拿掉之後，內縮會讓圖裡的字比下面的內文往右偏。
+2. **每張圖多一個 `-dark.svg`，README 用 `<picture>` 加 `prefers-color-scheme` 選檔。** 沒有底板的圖在深色頁面上要換顏色，`<picture>` 是 GitHub 文件記載的、依主題指定圖片的寫法（2022-08 起）。**還沒驗證的**：只在本機瀏覽器看過，沒在 GitHub 上看過。GitHub 的主題與系統設定不同時拿到哪一個檔、手機 App 的深色模式拿到哪一個檔（有一份外部說明寫 App 一律回報亮色），要等這條分支推上去之後實際看；拿錯檔的話字會跟頁面接近同色。暗色檔是亮色檔換四個顏色（`#14213D→#E6EDF3`、`#52607A→#9AA4B2`、`#1F5FBF→#6EA8FE`、`#D5DBE5→#30363D`）；`tests/unit/test_readme_assets.py` 逐字比對，改圖要兩個檔一起改。同一份測試也擋住文字與線條以外的元素。
+3. **PyPI 的說明頁只留 `<img>`。** `pyproject.toml` 多一條替換規則，刪掉 `<picture>`、`</picture>` 與 `<source>` 那幾行。PyPI 的頁面是白底（查過，沒找到它有深色主題的說明）；不刪的話，`srcset` 的相對路徑會留在說明裡（`check_dist.py` 會擋），系統是深色的讀者也可能在白底頁面上拿到暗色檔。
+4. **徽章改成文字**（CI、PyPI、Python 3.11+、測試數、授權），取代上面第 5 點的「PyPI 動態 badge」。代價：CI 的狀態與 PyPI 的版本要點進去才看得到；測試數與授權原本就是靜態的字。這一項獨立一個 commit（`4dec4c8`），要改回來只要 revert 它。
+5. **mermaid 流程圖留著**：它表達順序與兩條回頭的分支，方框是直角的。
+6. **`.github/social-preview.png` 沒動**：它還有左側色條與一排標籤，但它不在 README 裡。要不要照同樣的規則重畫，問過使用者再做。
+7. **產生圖的腳本沒進 repo**：十二張圖共用兩個版型，這次用草稿區的腳本產生；之後手改也行，測試會看住亮暗兩份一致。
+
+**驗證**
+
+- 瀏覽器以 900px 與 360px 寬預覽兩個語言、兩種主題（Windows 的字型）。每行字的寬度量過：hero 左欄最寬 616、右欄從 772 開始；分節圖的標題最寬 668，右側那一行最早從 793 開始。
+- 360px 寬時 hero 右側那七行小到讀不出來，改之前也一樣；同樣的內容在「Now make it fail」一節有文字版。
+- `uv build`、`scripts/check_dist.py --smoke 3.12`、`twine check --strict` 通過；wheel 的說明裡六張圖都只剩 `<img>`，沒有 `<picture>`、`<source>`。
+- `audit_readme.py` 兩份 README 都通過；`ruff check` 與 `ruff format --check` 乾淨。
+- 新測試先紅後綠：加規則與 `<picture>` 之前 3 個失敗（兩份 README 各一個、替換規則一個）。
+- 全套測試（Linux，Ubuntu 26.04、系統 Python 3.14.4）：4441 passed、122 skipped、7 failed。7 個都是 trace 的測試（`tests/unit/train/test_run_code.py` 六個、`tests/unit/backup/test_evidence_code.py` 一個），在基底 `68ced22` 上同一個環境裡同樣是這 7 個失敗：那是 W1 一節「push 之後 CI 找到的」Ubuntu 系統 Python 的問題，修正（`61cbec8`、`80863db`、`baed2bd`）已經在 main，這一疊本機分支還沒有，搬到 main 上時會帶進來。Windows 只跑了讀 README 與 `pyproject.toml` 的六個測試檔（105 passed）。
+- 交給一個獨立代理審查這兩個 commit（替換規則會不會刪到別的行、測試會不會空過、二十四張圖的結構與顏色、兩份 README 是否同步、私人資訊）：五項都沒有發現。
+
+**給 W9 的事**：上面「每次發版要改」說的測試數 badge，現在是兩份 README 開頭那一行的「4,333 tests」與「4,333 個測試」。
+
 ### 給 W9 的事
 
 - 每次發版要改：兩份 README 的 quickstart 下載網址（`v1.0.0rc1`）、「Use it in a real contest」的 `pip install "mlverify==1.0.0rc1"`、「Status and roadmap」的版本、測試數 badge。

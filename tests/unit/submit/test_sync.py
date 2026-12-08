@@ -750,6 +750,21 @@ def test_an_error_scored_and_then_withdrawn_again_ends_errored(pair):
     assert status(TEST, **_kw(pair)).errored == ["S1"]
 
 
+def test_results_written_in_the_same_millisecond_end_on_the_last_one(pair, monkeypatch):
+    """A fast machine gives two syncs' rows the same ``ts``. The later row is still the
+    platform's last word; the earlier one used to win, so the two tests above failed whenever
+    their last two rows shared a millisecond."""
+    frozen = stamp()
+    monkeypatch.setattr("vcp.submit.sync.stamp", lambda: frozen)
+    assert _flip(pair, 68, ["0.8", ""]) == [(1, 0), (0, 1)]
+    assert [(r.event, r.ts) for r in _ledger(pair).outcomes("S1")] == [
+        ("scored", frozen),
+        ("errored", frozen),
+    ]
+    assert _ledger(pair).latest_outcome("S1").event == "errored"
+    assert status(TEST, **_kw(pair)).errored == ["S1"]
+
+
 def test_an_errored_entry_the_ledger_never_recorded_is_bound_then_errored(pair):
     """spec 2026-10-09 §4.1: the binding (spec 2026-09-28 §4.4) comes first, as for a score."""
     _only_s1(pair)

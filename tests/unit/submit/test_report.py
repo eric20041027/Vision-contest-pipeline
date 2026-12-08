@@ -197,6 +197,18 @@ def test_assign_scores():
     assert [a.public if a else None for a in tie] == [0.5, None]
 
 
+def test_assign_scores_gives_a_tie_on_ts_to_the_row_given_later():
+    """Two results of one upload stamped in the same millisecond: the row given later wins, the
+    way ledger order breaks a tie for ``latest_score`` (spec 2026-09-28 §4.6). The earlier row
+    used to win, so what the platform said last was not the upload's outcome."""
+    base = utc_now()
+    upload = _upload(0, base=base)
+    first, second = _platform_score(1, 0.6, base=base), _platform_score(1, 0.61, base=base)
+    assert first.ts == second.ts
+    assert assign_scores([upload], [first, second]) == [second]
+    assert assign_scores([upload], [second, first]) == [first]
+
+
 def test_report_scores_each_upload(pair):
     _seed(pair, _profile())
     score(TEST, "S2", public=0.7, **_kw(pair))

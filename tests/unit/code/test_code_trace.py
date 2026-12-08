@@ -132,6 +132,71 @@ def test_site_packages_inside_the_standard_library_is_a_distribution(tmp_path):
     assert classify_file(_write(lib / "json" / "__init__.py"), **kw).cls == "stdlib"
 
 
+def _link(link: Path, target: Path) -> Path:
+    """``link`` as a symlink to ``target``; a skip where this account cannot make one."""
+    link.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.symlink(target, link, target_is_directory=target.is_dir())
+    except (OSError, NotImplementedError):
+        pytest.skip("this OS cannot create symlinks here")
+    return link
+
+
+def test_a_file_the_standard_library_holds_as_a_link_is_stdlib(tmp_path):
+    """Debian and Ubuntu ship ``<stdlib>/sitecustomize.py`` as a link to ``/etc/python3.X/`` and
+    every interpreter imports it: the directory holding the name decides, wherever the link leads.
+    Only the standard library's: a link in a site directory is whatever it leads to."""
+    lib = tmp_path / "py" / "lib"
+    site = lib / "site-packages"
+    kw = dict(roots=[], generated={}, stdlib=[lib], site=[site])
+    hook = _link(lib / "sitecustomize.py", _write(tmp_path / "etc" / "sitecustomize.py"))
+    assert classify_file(hook, **kw).cls == "stdlib"
+    res = classify_modules({"sitecustomize": _module("sitecustomize", hook)}, **kw)
+    assert (res.counts["stdlib"], res.counts["outside"], res.complete) == (1, 0, True)
+    linked = _link(site / "dev_pkg.py", _write(tmp_path / "project" / "dev_pkg.py"))
+    found = classify_file(linked, **kw)
+    assert (found.cls, found.shown) == ("outside", _posix(tmp_path / "project" / "dev_pkg.py"))
+
+
+def test_a_linked_directory_in_the_standard_library_is_where_it_leads(tmp_path):
+    """The exception is for a file's own name. A directory the standard library holds as a link
+    (a project made importable by linking it there) is not the standard library's code: calling
+    it ``stdlib`` would hide what the run executed."""
+    lib = tmp_path / "py" / "lib"
+    kw = dict(roots=[], generated={}, stdlib=[lib], site=[])
+    model = _write(tmp_path / "project" / "mylib" / "model.py")
+    imported = _link(lib / "mylib", tmp_path / "project" / "mylib") / "model.py"
+    found = classify_file(imported, **kw)
+    assert (found.cls, found.shown) == ("outside", _posix(model))
+    res = classify_modules({"mylib.model": _module("mylib.model", imported)}, **kw)
+    assert (res.counts["stdlib"], res.outside, res.complete) == (0, [_posix(model)], False)
+
+
+def test_a_linked_standard_library_directory_still_holds_its_links(tmp_path):
+    """The directory is compared with its own links followed (a prefix reached through a link, a
+    junction on Windows), so only the file's own link is left unfollowed."""
+    real = tmp_path / "opt" / "python" / "lib"
+    hook = _link(real / "sitecustomize.py", _write(tmp_path / "etc" / "sitecustomize.py"))
+    alias = _link(tmp_path / "usr" / "lib", real)
+    kw = dict(roots=[], generated={}, stdlib=[real], site=[])
+    assert classify_file(alias / "sitecustomize.py", **kw).cls == "stdlib"
+    assert classify_file(hook, **{**kw, "stdlib": [alias]}).cls == "stdlib"
+
+
+def test_a_stdlib_link_into_a_root_is_the_roots_file(tmp_path):
+    """The classes keep their order: where the link leads is asked first, so a root's file is the
+    root's (and is hashed) even when the standard library holds a name for it."""
+    lib, work = tmp_path / "py" / "lib", tmp_path / "work"
+    mine = _write(work / "mine.py")
+    index = {"mine.py": sha256_file(mine), "edited.py": "0" * 64}
+    root = TracedRoot(label="cwd", path=work, snapshot="code-0000000000000000", index=index)
+    kw = dict(roots=[root], generated={}, stdlib=[lib], site=[])
+    found = classify_file(_link(lib / "mine.py", mine), **kw)
+    assert (found.cls, found.shown) == ("root", "cwd:mine.py")
+    edited = _link(lib / "edited.py", _write(work / "edited.py"))
+    assert classify_file(edited, **kw).cls == "changed"
+
+
 def test_windows_dlls_are_stdlib(tmp_path, monkeypatch):
     """Review Focus 2 / open point 5 (R5: the gate is ``trace._WINDOWS``, never ``os.name``)."""
     base, venv = tmp_path / "base", tmp_path / "venv"

@@ -7,7 +7,7 @@
 
 [English](README.md) · **繁體中文**
 
-[CI](https://github.com/eric20041027/Vision-contest-pipeline/actions/workflows/ci.yml) · [PyPI](https://pypi.org/project/mlverify/) · Python 3.11+ · [4,333 個測試](CONTRIBUTING.md) · [MIT 授權](LICENSE)
+[CI](https://github.com/eric20041027/Vision-contest-pipeline/actions/workflows/ci.yml) · [PyPI](https://pypi.org/project/mlverify/) · Python 3.11+ · [4,459 個測試](CONTRIBUTING.md) · [MIT 授權](LICENSE)
 
 **你的 agent 負責訓練，哪個分數算數，由 MLverify 決定。**
 

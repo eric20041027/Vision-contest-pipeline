@@ -7,7 +7,7 @@
 
 **English** · [繁體中文](README.zh-TW.md)
 
-[CI](https://github.com/eric20041027/Vision-contest-pipeline/actions/workflows/ci.yml) · [PyPI](https://pypi.org/project/mlverify/) · Python 3.11+ · [4,333 tests](CONTRIBUTING.md) · [MIT license](LICENSE)
+[CI](https://github.com/eric20041027/Vision-contest-pipeline/actions/workflows/ci.yml) · [PyPI](https://pypi.org/project/mlverify/) · Python 3.11+ · [4,459 tests](CONTRIBUTING.md) · [MIT license](LICENSE)
 
 **Your agent trains. MLverify decides which score counts.**
 

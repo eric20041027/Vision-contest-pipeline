@@ -75,8 +75,8 @@ python quickstart.py
 ```text
 VERDICT cmd=data.split status=OK dataset=demo plan=fixed-v1 train=120 valA=60 valB=60 seed=42
 VERDICT cmd=eval.preregister status=OK dataset=demo prereg=p1 candidate=candidate baseline=baseline metric=accuracy subsets=valA,valB …
-valA  baseline=0.6833333333333333 candidate=0.8833333333333333 delta=0.19999999999999996 t=2.98
-valB  baseline=0.6833333333333333 candidate=0.9333333333333333 delta=0.25 t=4.01
+valA  baseline=0.6833 candidate=0.8833 delta=0.2 t=2.98
+valB  baseline=0.6833 candidate=0.9333 delta=0.25 t=4.01
 VERDICT cmd=eval.judge status=OK dataset=demo prereg=p1 verdict=PASS bases_positive=2 provenance=declared
 VERDICT cmd=code.verify status=OK id=code-… files=1 kept=1
 ```
@@ -88,13 +88,13 @@ VERDICT cmd=code.verify status=OK id=code-… files=1 kept=1
 打開 `quickstart.py`，把 `CANDIDATE_ACCURACY` 從 `0.93` 降到 `0.80`，再跑一次：
 
 ```text
-valA  baseline=0.6833333333333333 candidate=0.7333333333333333 delta=0.04999999999999993 t=0.60
-valB  baseline=0.6833333333333333 candidate=0.8 delta=0.1166666666666667 t=1.46
+valA  baseline=0.6833 candidate=0.7333 delta=0.05 t=0.60
+valB  baseline=0.6833 candidate=0.8 delta=0.1167 t=1.46
 reason: bases_positive 0 < 2
 VERDICT cmd=eval.judge status=OK dataset=demo prereg=p1 verdict=FAIL bases_positive=0 provenance=declared
 ```
 
-候選在兩個子集上的分數都還是比較高，判決卻是 `FAIL`。兩個子集都沒過預登記的門檻（t ≥ 2.0），這個差距有可能只是雜訊。只是看起來比較好的模型進不來。MLverify 整個工具就是圍繞這件事設計的。
+候選在兩個子集上的分數都還是比較高，判決卻是 `FAIL`。兩個子集都沒過預登記的門檻：`t` 是分數差除以它的雜訊（MLverify 重抽子集估出雜訊），主張要求 t ≥ 2.0，也就是差距至少是雜訊的兩倍。0.60 與 1.46 的差距有可能只是雜訊。只是看起來比較好的模型進不來。MLverify 整個工具就是圍繞這件事設計的。
 
 ### 從 clone 下來的 repo 跑
 

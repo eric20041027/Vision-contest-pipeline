@@ -75,8 +75,8 @@ The steps print their `VERDICT` lines. These are taken from the output:
 ```text
 VERDICT cmd=data.split status=OK dataset=demo plan=fixed-v1 train=120 valA=60 valB=60 seed=42
 VERDICT cmd=eval.preregister status=OK dataset=demo prereg=p1 candidate=candidate baseline=baseline metric=accuracy subsets=valA,valB …
-valA  baseline=0.6833333333333333 candidate=0.8833333333333333 delta=0.19999999999999996 t=2.98
-valB  baseline=0.6833333333333333 candidate=0.9333333333333333 delta=0.25 t=4.01
+valA  baseline=0.6833 candidate=0.8833 delta=0.2 t=2.98
+valB  baseline=0.6833 candidate=0.9333 delta=0.25 t=4.01
 VERDICT cmd=eval.judge status=OK dataset=demo prereg=p1 verdict=PASS bases_positive=2 provenance=declared
 VERDICT cmd=code.verify status=OK id=code-… files=1 kept=1
 ```
@@ -88,13 +88,13 @@ The claim on the second line was written down before the candidate was measured.
 Open `quickstart.py`, lower `CANDIDATE_ACCURACY` from `0.93` to `0.80`, and run it again:
 
 ```text
-valA  baseline=0.6833333333333333 candidate=0.7333333333333333 delta=0.04999999999999993 t=0.60
-valB  baseline=0.6833333333333333 candidate=0.8 delta=0.1166666666666667 t=1.46
+valA  baseline=0.6833 candidate=0.7333 delta=0.05 t=0.60
+valB  baseline=0.6833 candidate=0.8 delta=0.1167 t=1.46
 reason: bases_positive 0 < 2
 VERDICT cmd=eval.judge status=OK dataset=demo prereg=p1 verdict=FAIL bases_positive=0 provenance=declared
 ```
 
-The candidate still scores higher on both subsets, and the verdict is `FAIL`. Neither subset clears the pre-registered threshold (t ≥ 2.0), so the difference could be noise. A model that only looks better does not get in. That is the idea MLverify is built around.
+The candidate still scores higher on both subsets, and the verdict is `FAIL`. Neither subset clears the pre-registered threshold: `t` is the gain divided by its noise, which MLverify estimates by resampling the subset, and the claim asked for t ≥ 2.0, a gain at least twice its noise. At 0.60 and 1.46 the difference could be noise. A model that only looks better does not get in. That is the idea MLverify is built around.
 
 ### From a clone
 

@@ -1146,7 +1146,15 @@ GitHub 自己的功能（2026-12-08 用 API 查）：secret scanning 與 push pr
   - social preview：只剩 MLverify（156）與主句兩行（54），垂直置中，上下留白各 165。
   - README：hero 的 alt 只寫名字與主句，分節圖的 alt 只寫大標題；hero 正下方那行粗體主句刪掉（hero 已經是同一句）。適用範圍與例子在正文第一段與「Try it in two minutes」都有，沒有因此少掉資訊。
   - 產生這些 SVG 的腳本照舊不進 repo；`tests/unit/test_readme_assets.py` 照舊看住亮暗一致、只有字與線。
-- 還沒做的：上傳新的 social preview（使用者）；W10 的投稿；第 9 步（這台機器的 data root、訓練 venv、plugin）。
+- 使用者看了 hero 與分節圖後說：「不喜歡這種標語，幫我維持專業，整篇 README 都使用專業語氣，並且參考其他知名開源專案將它重寫」。README 整份重寫（取代上面三條對圖的描述）：
+  - 參考 uv、ruff、pytest、DVC、MLflow、Great Expectations 的 README：純文字的 `# MLverify` 標題、一行連結、兩段事實性的說明、Highlights（粗體開頭的條列）、Installation、Quick start、其餘細節。中英兩份同結構，中文用書面語（「競賽」「採用」「預先登記」）。
+  - 拿掉的：hero 與五張分節圖、hero 下方的粗體主句、「Your agent trains. MLverify decides which score counts.」這類標語、修辭句（「A model that only looks better does not get in. That is the idea MLverify is built around.」、「Left alone, an agent can…」）、連結列的測試數（會隨每次改動漂移）。
+  - 移位或改寫的：原本第二段的拒絕清單變成「How it works → Enforcement」；「Why MLverify exists」拆成「Failure modes addressed」（表格，第一欄改成中性的失敗模式名稱）與「Background」（起源與兩場競賽）；「What MLverify does not do」改名「Scope」；狀態一節拆成 Stability / Migrating from vcp / Roadmap 三個小節；安裝獨立成一節。內容與事實沒有刪，數字、命令、輸出都照舊（輸出是 `fix/judge-readable-scores` 合併進來之後的四位有效數字版）。
+  - `t` 的說明改成「分數差除以標準誤（重抽子集估計），主張要求兩個子集都 t ≥ 2.0」，比上一版的「雜訊」更準確。
+  - 圖：README 不再放圖。`docs/assets/readme/` 裡 1.0.0rc1 在 PyPI 上的說明頁會從 main 讀的六個檔留著（PyPI 的替換把相對路徑改寫成 `raw.githubusercontent.com/.../main/`，刪掉就會讓已發布的頁面破圖）：`hero.svg` 只剩 MLverify 字標，五張分節圖只剩一條細線。暗色版與中文版十八個檔刪掉。`tests/unit/test_readme_assets.py` 改成看住這六個檔存在、只有字與線；1.0.0 上了 PyPI 之後就可以刪。
+  - social preview：MLverify（156）加一行描述「Auditable model evaluation / for image-recognition competitions」（50，灰色 `#52607A`），上下留白 173 / 172。
+  - `pyproject.toml` 的 `description` 也是同一句標語，改成「Auditable model evaluation for image-recognition competitions: leakage audits, write-once splits, a sealed holdout, pre-registered model comparisons and a submission ledger.」。PyPI 要到下一次發版才會換；GitHub 的 About 是另一個對外動作，等使用者說要才改。
+- 還沒做的：上傳新的 social preview（使用者）；GitHub About 換成新的描述（等使用者同意）；W10 的投稿；第 9 步（這台機器的 data root、訓練 venv、plugin）。
 
 裁決：
 

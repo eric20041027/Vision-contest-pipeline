@@ -7,7 +7,7 @@
 
 **English** · [繁體中文](README.zh-TW.md)
 
-[CI](https://github.com/eric20041027/Vision-contest-pipeline/actions/workflows/ci.yml) · [PyPI](https://pypi.org/project/mlverify/) · Python 3.11+ · [4,333 tests](CONTRIBUTING.md) · [MIT license](LICENSE)
+[CI](https://github.com/eric20041027/mlverify/actions/workflows/ci.yml) · [PyPI](https://pypi.org/project/mlverify/) · Python 3.11+ · [4,459 tests](CONTRIBUTING.md) · [MIT license](LICENSE)
 
 **Your agent trains. MLverify decides which score counts.**
 
@@ -56,7 +56,7 @@ You need Python 3.11 or newer.
 
 ```bash
 pip install mlverify
-curl -LO https://raw.githubusercontent.com/eric20041027/Vision-contest-pipeline/v1.0.0rc1/examples/quickstart.py
+curl -LO https://raw.githubusercontent.com/eric20041027/mlverify/v1.0.0rc1/examples/quickstart.py
 python quickstart.py
 ```
 
@@ -103,7 +103,7 @@ The candidate still scores higher on both subsets, and the verdict is `FAIL`. Ne
 To read the code or change it, run the same script from a checkout. This route needs [uv](https://docs.astral.sh/uv/), which installs the Python 3.12 the repository develops on if you do not have it.
 
 ```bash
-git clone https://github.com/eric20041027/Vision-contest-pipeline && cd Vision-contest-pipeline
+git clone https://github.com/eric20041027/mlverify && cd mlverify
 uv sync
 uv run python examples/quickstart.py
 ```
@@ -142,11 +142,11 @@ This is the last step of the quickstart, with the `next:` line shortened. The de
 Ten skills teach an agent the rules, so it does not have to guess. An agent learns, for example, not to pre-register after measuring, not to open the holdout casually, and not to stage a candidate whose verdict was `FAIL`. They ship as a Claude Code plugin:
 
 ```bash
-claude plugin marketplace add eric20041027/Vision-contest-pipeline
+claude plugin marketplace add eric20041027/mlverify
 claude plugin install mlverify@mlverify
 ```
 
-In any project the skills then answer to `/mlverify:<skill>`; start a session with `/mlverify:mlverify-orientation`. The agent also needs the tool itself, so install `mlverify` in the environment it runs commands from. Inside this repository the same skills live in `.claude/skills/` for Claude Code and `.agents/skills/` for Codex. A local checkout works as a marketplace too (`claude plugin marketplace add C:/path/to/Vision-contest-pipeline`); the plugin is installed as a copy, so after a `git pull`, update it (`claude plugin update mlverify@mlverify`) and restart.
+In any project the skills then answer to `/mlverify:<skill>`; start a session with `/mlverify:mlverify-orientation`. The agent also needs the tool itself, so install `mlverify` in the environment it runs commands from. Inside this repository the same skills live in `.claude/skills/` for Claude Code and `.agents/skills/` for Codex. A local checkout works as a marketplace too (`claude plugin marketplace add C:/path/to/mlverify`); the plugin is installed as a copy, so after a `git pull`, update it (`claude plugin update mlverify@mlverify`) and restart.
 
 [docs/guides/AGENT_SKILLS.md](docs/guides/AGENT_SKILLS.md) lists every skill, when it fires, what it stops the agent from doing wrong, and the prompt to delegate a whole contest.
 

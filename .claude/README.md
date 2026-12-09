@@ -6,7 +6,7 @@ The skills are instructions only. The CLI is a separate install:
 
 ```
 pip install mlverify
-claude plugin marketplace add eric20041027/Vision-contest-pipeline
+claude plugin marketplace add eric20041027/mlverify
 claude plugin install mlverify@mlverify
 ```
 
@@ -31,5 +31,5 @@ Kaggle, rclone and PostgreSQL are configured outside MLverify. MLverify passes t
 
 ## More
 
-- Full documentation: the repository [README](https://github.com/eric20041027/Vision-contest-pipeline#readme) and the [command reference](https://github.com/eric20041027/Vision-contest-pipeline/blob/main/docs/reference/cli.md)
-- License: MIT, see [LICENSE](https://github.com/eric20041027/Vision-contest-pipeline/blob/main/LICENSE)
+- Full documentation: the repository [README](https://github.com/eric20041027/mlverify#readme) and the [command reference](https://github.com/eric20041027/mlverify/blob/main/docs/reference/cli.md)
+- License: MIT, see [LICENSE](https://github.com/eric20041027/mlverify/blob/main/LICENSE)

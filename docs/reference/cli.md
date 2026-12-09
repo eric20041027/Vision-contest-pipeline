@@ -667,7 +667,7 @@ uv run mlverify data materialize --name rsna-knee --mode npy --stack-seq --worke
 ### 在 Kaggle notebook 上跑
 
 ```bash
-pip install git+https://github.com/eric20041027/Vision-contest-pipeline
+pip install git+https://github.com/eric20041027/mlverify
 export MLVERIFY_DATA_ROOT=/kaggle/working/mlverify-data MLVERIFY_CONFIGS_ROOT=/kaggle/working/mlverify-configs
 mlverify data import --importer dicom --src /kaggle/input/<comp>/train_series --name <name> ... --raw-manifest sizes
 mlverify data materialize --name <name> --mode png --resize 256 --workers 4

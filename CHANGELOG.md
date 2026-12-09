@@ -26,7 +26,7 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
   在 PyPI 建 pending publisher，project 填 `mlverify`，owner、repo 填屆時的 GitHub 擁有者與 repo 名，workflow 填 `publish.yml`，environment 填 `pypi`。在 GitHub 先建 `pypi` environment、設必要的核准者，並把部署限制在符合 `v*` 的 tag。若等到 job 第一次引用它，GitHub 會直接建立一個沒有保護規則的 environment。
 - 產物不可改寫（專案鐵則）：舊版本寫下的版本欄位（1.0 之前是 `vcp_version`）永遠留著，本檔是它們的解析路徑。
 
-## [1.0.0rc1] - 未發版
+## [1.0.0rc1] - 2026-12-08
 
 1.0.0 的候選版。專案改名為 MLverify：指令、import、PyPI 發行名、環境變數、Claude Code plugin 與十個 skill
 一律是 `mlverify`。另外收掉 1.0 凍結前的契約項，加上 `mlverify next`、Python 3.11 支援與 PyPI 發行。設計見
@@ -77,7 +77,7 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
    乾淨的 database 再 `provenance rebuild`（索引是衍生資料，不遷移）。SQLite 索引不受影響。
 6. **Claude Code plugin**：移除 `vcp@vision-contest-pipeline`（`claude plugin uninstall`、
    `claude plugin marketplace remove vision-contest-pipeline`），再加回新的 marketplace
-   （`claude plugin marketplace add eric20041027/Vision-contest-pipeline`，或本機 checkout 的路徑），然後
+   （`claude plugin marketplace add eric20041027/mlverify`，或本機 checkout 的路徑），然後
    `claude plugin install mlverify@mlverify`；skill 從 `/vcp:vcp-…` 變成 `/mlverify:mlverify-…`。從本機 checkout 裝的 plugin 是一份複本，`git pull` 之後要
    `claude plugin update mlverify@mlverify` 並重開。
 7. **打過舊比賽的程式碼**（例如 `projects/rsna-knee/`）仍然 import `vcp`，要再跑就用那場比賽釘住的 tag。
@@ -101,6 +101,9 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
 14. **新的拒絕**：新建 id 或 evidence 名稱時，結尾是 `.`、或第一個 `.` 之前是 Windows 保留裝置名的名字被拒絕；
     已經存在的 run、產物、dataset 與 evidence 名稱照常讀、照常用。指標參數的 key 或 value 含 `,`、`=`、`|` 或
     換行時被拒絕；錯誤帶的 `status` 不是 FAIL 或 ABORT 時，命令以 ABORT 收尾。細節見 Changed 的「輸入的邊界」。
+15. **GitHub repo 的名字**：`eric20041027/Vision-contest-pipeline` 改成 `eric20041027/mlverify`（2026-12-08）。GitHub 會把
+    舊網址轉到新的，既有的 clone 照常 fetch 與 push；要換成新網址就
+    `git remote set-url origin https://github.com/eric20041027/mlverify.git`。本機的目錄名不用跟著改。
 
 ### Added
 
@@ -233,6 +236,9 @@ VERDICT 的值：
 - `eval judge` 嚴格讀 `judgements.jsonl` 與 run 的 `history.jsonl`（讀不動的一列、不是物件的一列、格式不對的
   `replace` 列、非 UTF-8 位元組都是 `bad ledger row`）；INVALID 四種原因依
   `contaminated`、`measured_before_prereg`、`measured_as_another_run`、`prediction_replaced` 的順序，只記第一種。
+- Windows 上 `provenance graph --out` 的長路徑前綴少打一個反斜線（`\?\C:\…`）時，在每個 Python 版本都是 FAIL
+  `out_not_absolute:`。CPython 3.14.8 改了路徑的解析（3.13 的維護分支也有），這樣的 `--out` 在那之後會通過檢查，
+  到寫檔時才以 ABORT 結束。現在解析後的路徑在磁碟機之後又出現一段帶冒號的名字就拒絕；寫對的路徑不受影響。
 
 寫下或推導出的資料：
 
@@ -247,6 +253,13 @@ VERDICT 的值：
 - `path_key` 去掉 Windows 的 `\\?\` 前綴：解析後路徑帶這個前綴的 root，鎖檔名與 provenance 索引檔名會變一次。
 - `data labels` 的空白 `meta.<key>` 不再撞成 `duplicate_id:`。
 - 兩個內容逐位元相同的程式碼 root 不再誤報 `code_outside:`。
+- import 追蹤：放在 stdlib 目錄裡、檔名本身是符號連結的檔算 `stdlib`（以前照連到的地方算，成了 `outside`）。
+  Debian / Ubuntu 的系統 Python 把 `sitecustomize.py` 連到 `/etc`，所以從 0.18.0 起，在那個 Python 與從它建的 venv
+  上每個 trace 都是 `incomplete`、到不了 `code=traced`，帶 `code_snapshot.*` 輸入的 `ArtifactWriter` 在 commit 時
+  `code_outside:`。stdlib 裡連結的目錄與 site-packages 裡的連結照舊算連到的地方；連到有快照的 root 裡的檔仍算那個
+  root 的。
+- 同一筆上傳的兩列結果 `ts` 相同（同一毫秒寫下）時，台帳裡後寫的那一列算數（以前是先寫的），讀結果的命令不再
+  停在平台已經改掉的那一列。
 - 無法解析資料根目錄時（例如 `renamed:`），stderr 不再先印一整段 traceback；VERDICT 照樣印出原因。
 
 命令列輸出：

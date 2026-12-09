@@ -896,7 +896,7 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 
 - 每次發版要改：兩份 README 的 quickstart 下載網址（`v1.0.0rc1`）、「Use it in a real contest」的 `pip install "mlverify==1.0.0rc1"`、「Status and roadmap」的版本、測試數 badge。
 - rc1 上傳後，在乾淨環境照 README 的三行指令實際跑一次（目前驗的是本地 wheel）。只有 rc 時 `pip install mlverify` 會裝到 rc。
-- **repo 改名**（對外動作，使用者決定）時要手改的 `Vision-contest-pipeline`：兩份 README 各 5 處、`pyproject.toml` 8 處（`[project.urls]` 與兩條 README 替換規則）、`.claude-plugin/marketplace.json` 1 處、`.claude/.claude-plugin/plugin.json` 2 處、`SECURITY.md`、`CONTRIBUTING.md`、`.github/ISSUE_TEMPLATE/config.yml`、`docs/guides/AGENT_SKILLS.md`、`docs/handover/HANDOVER.md`、三個 skill（`mlverify-contest-onboarding`、`mlverify-release-and-environments`、`mlverify-running-contests/operator-guide.md`）。skill 與文件裡 `../Vision-contest-pipeline-v<XYZ>-<contest>` 這類本機 worktree 目錄名是命名慣例，不一定要跟著改。改完 clone 後的目錄名也會變（README 的 `cd Vision-contest-pipeline`）。
+- **repo 改名**（對外動作，使用者決定）時要手改的 `Vision-contest-pipeline`：兩份 README 各 5 處、`pyproject.toml` 8 處（`[project.urls]` 與兩條 README 替換規則）、`.claude-plugin/marketplace.json` 1 處、`.claude/.claude-plugin/plugin.json` 2 處、`SECURITY.md`、`CONTRIBUTING.md`、`.github/ISSUE_TEMPLATE/config.yml`、`docs/guides/AGENT_SKILLS.md`、`docs/handover/HANDOVER.md`、三個 skill（`mlverify-contest-onboarding`、`mlverify-release-and-environments`、`mlverify-running-contests/operator-guide.md`）。skill 與文件裡 `../Vision-contest-pipeline-v<XYZ>-<contest>` 這類本機 worktree 目錄名是命名慣例，不一定要跟著改。改完 clone 後的目錄名也會變（README 的 `cd Vision-contest-pipeline`）。 2026-12-08 改了，連同這份清單沒列到的幾處，見 W9 一節「repo 改名」。
 - 對外動作（使用者自己做或明確同意）：GitHub 的 About 與 topics、上傳新的 social preview。
 - CHANGELOG 的 1.0.0 條目：README「Coming from vcp」說「完整清單在 changelog 的 1.0.0 條目」，那份清單在 W6 一節「給 W9 的事」。
 
@@ -983,15 +983,88 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 7. **上傳之後**：在乾淨環境照 README 的三行指令跑一次（`pip install mlverify` 在只有 rc 時會裝到 rc）；看一次 PyPI 頁面上的 SVG 有沒有顯示（W5 待辦）；`gh release create v1.0.0rc1 --verify-tag --prerelease --title "mlverify 1.0.0rc1" --notes-file <條目>`。
 8. **GitHub 頁面**（使用者）：上傳新的 `.github/social-preview.png`，About 與 topics 照新定位。W10 的外掛清單投稿在 rc1 上傳之後。
 9. **這台機器**（使用者自己的環境）：`C:/vcp-data` 要搬成 `C:/mlverify-data` 或設 `MLVERIFY_DATA_ROOT`（其他 RSNA worktree 仍用舊版，共用同一個目錄時用環境變數）；訓練 venv 重裝 `mlverify`；Claude Code plugin 換成 `mlverify@mlverify`（W7 一節）。
-10. **repo 要不要改名**：使用者決定；改了之後要手改的清單在 W7 一節。
+10. **repo 要不要改名**：使用者決定；改了之後要手改的清單在 W7 一節。2026-12-08 提前到第 6 步之前做了，改成 `eric20041027/mlverify`，見下面「repo 改名」一小節；第 4 步的「屆時的 repo 名」就是 `mlverify`。
 11. **`1.0.0`**（rc 期間結束、2027-01-10 前）：`__version__`、`plugin.json`、`EXPECTED_CANDIDATE_VERSION` 改成 `1.0.0`；CHANGELOG 加 `## [1.0.0]` 條目（指向 rc1 的條目，加 rc 期間的修正）；README 的 `pip install "mlverify==…"`、quickstart 下載網址的 tag、「Status and roadmap」、「1.0.0rc1 條目」的說法；HANDOVER 的現況；同樣的 tag 與上傳步驟，GitHub Release 不加 `--prerelease`。發版當天的 Hacker News / Reddit 貼文屬於 W10。
+
+### 發版 commit（2026-12-08）
+
+#73 到 #84 都合併了，最後一條 #85 開著，CI 還在跑。使用者說「準備發版 commit」，先只在本機：分支 `chore/release-v1.0.0rc1`，疊在 #85 的 head（`5a5dcb1`）上，沒有 push。上面的步驟裡，第 1 到 3 步做完了，第 4 步（PyPI 的 pending publisher 與 GitHub 的 `pypi` environment）是使用者的，這是第 5 步。
+
+`chore(release): v1.0.0rc1` 改了五個檔：
+
+- `CHANGELOG.md`：條目標題填日期；補上 W1 一節留給這個 commit 的三行。三行放在 Changed 底下既有的分組裡，條目沒有 Fixed 一節：
+  - 「新增的拒絕（用既有的字）」：`provenance graph --out` 打錯的長路徑前綴在每個 Python 版本都是 `out_not_absolute:`。
+  - 「寫下或推導出的資料」：import 追蹤把 stdlib 目錄裡檔名是連結的檔算成 `stdlib`；同一毫秒寫下的兩列提交結果，後寫的算數。
+- 兩份 README 開頭那一行的測試數：4,333 改成 4,459。
+- `HANDOVER.md` 的「版本」與「測試」兩條、`CODEX_PROMPT.md` 第 4 條：原本寫發版 commit 還在本地分支，改成發版後的現況。
+- 沒有動 `__version__`、`plugin.json` 與 `EXPECTED_CANDIDATE_VERSION`：#82 已經改成 `1.0.0rc1`。
+
+裁決：
+
+14. **日期填 commit 當天（2026-12-08）。** tag 要等使用者做完第 4 步。推這個 commit 的那天如果不是 12/8，先把 CHANGELOG 標題、`HANDOVER.md` 與 `CODEX_PROMPT.md` 的日期改成當天再推；commit 還在本機，改它不影響任何人。
+15. **測試數取 CI 的 Linux job 通過的數目。** #85 的 head 上，`Tests (ubuntu-latest, py3.13)` 與 `py3.14` 都是 4459 passed、120 skipped（覆蓋率 96.42% 與 96.41%）；寫這一段時另外兩個 Linux job 與三個 Windows job 還在跑。本機 WSL 是 4455 passed、124 skipped：同一批測試，CI 少 skip 四個。Windows 的 skip 數不同，所以各 job 通過的數目不會全部相同；README 寫的是 Linux 的。這個 commit 沒有加測試，數字與 #85 的 head 相同。
+16. **`HANDOVER.md` 寫「tag `v1.0.0rc1`」**，照以前每個版本的寫法（發版 commit 先寫，tag 打在它的合併 commit 上）。tag 還沒打。
+
+驗證（Windows，3.12）：`ruff check` 與 `ruff format --check` 乾淨；改名腳本的 `--check` exit 0；`CLAUDE.md` 與 `AGENTS.md` 相同，兩個 skills 目錄相同；讀 CHANGELOG、README、plugin 與打包的七個測試檔 99 passed；`uv build`、`check_dist.py` 加四個版本的 smoke（3.11 到 3.14）與 `twine check --strict` 通過。Linux 的全套留到推之前跑，那時分支要先換到 #85 的合併 commit 上。
+
+三行對過程式碼：`src/mlverify/code/trace.py` 的 `_stdlib_holds`、`src/mlverify/provenance/render_mermaid.py` 的 `_drive_inside`、`src/mlverify/submit/ledger.py` 的 `assign_scores`。沒有另外送審。
+
+推之前要做的：#85 合併後把這條分支換到 main 的合併 commit 上；對一次其餘五個 job 的數字；跑 Linux 全套；照裁決 14 對日期。
+
+同一天做完，使用者說「看 CI，接著推」：
+
+- #85 合併（main `111261e`），這條分支的兩個 commit 換到它上面。兩棵樹相同，`git range-diff` 兩個 commit 都沒變。
+- 七個測試 job 在 #85 的 head 上的數字：四個 Linux job（3.11 到 3.14）都是 4459 passed、120 skipped；三個 Windows job（3.11、3.12、3.14）都是 4481 passed、98 skipped。覆蓋率 96.41% 到 96.47%。README 的 4,459 是每個 job 都通過的數目。
+- Linux 全套（WSL，Ubuntu 26.04、系統的 Python 3.14.4），在這條分支搬動前的 head 上：4455 passed、124 skipped、0 failed，覆蓋率 96.41%。
+- 日期仍是 2026-12-08，沒有改。
+
+### repo 改名（2026-12-08）
+
+#86 開著時，使用者問 PyPI pending publisher 的 Repository name 該填哪個名字，並選了「先改名再發 rc1」。上面「12/7 之後的發版步驟」的第 10 步因此提前到第 6 步（打 tag）之前。
+
+為什麼先改：
+
+- PyPI 的 trusted publisher 比對的是推 tag 當下的 repo 名。PyPI 的文件（`docs.pypi.org/trusted-publishers/troubleshooting/`）寫明：repo 改名後設定還留著舊名字，上傳會被拒絕（`invalid-publisher`）。先改名，pending publisher 只要設一次。
+- rc1 在 PyPI 頁面上的連結與圖片網址在上傳時就固定，之後改不了。
+
+做了什麼：
+
+- `gh repo rename mlverify`：`eric20041027/Vision-contest-pipeline` 改成 `eric20041027/mlverify`。本機的 `origin` 換成新網址（同一個 `.git` 底下的 worktree 共用這份設定）。
+- `chore: point the project's URLs at the renamed repository`（`39ddba4`，加在 #86 的分支上），21 個檔。W7 一節「給 W9 的事」的清單之外，還有清單沒列到的 `.claude/README.md`、`CODE_OF_CONDUCT.md`、`docs/reference/cli.md`、`tests/unit/test_check_dist.py`、兩份 README 第 149 行的本機路徑範例，與 CHANGELOG 升級說明第 6 點的 marketplace 來源。CHANGELOG「從 0.18 升上來」加了第 15 點（repo 的名字、舊網址會轉址、`git remote set-url`）。
+- 先改測試（`test_pypi_substitutions_use_raw_images_and_blob_links` 對舊的 `pyproject.toml` 失敗），再改 `pyproject.toml`。
+
+留著舊拼法的：舊的 marketplace 名 `vision-contest-pipeline`（CHANGELOG 升級說明、`AGENT_SKILLS.md`、改名腳本的規則）、CHANGELOG 的舊條目、`HANDOVER.md` 裡現有 worktree 的目錄名 `Vision-contest-pipeline-v081-rsna`，以及 `CLAUDE.md` 列的歷史資料夾。
+
+裁決：
+
+17. **網址的修改加在 #86，不另開 PR。** 兩邊都改兩份 README 的第 10 行（CI 連結與測試數在同一行），分開做會衝突；`main` 的保護是 strict，分開也多一輪 CI。commit 仍然是分開的。代價：發版的 PR 不再只有發版 commit。
+18. **skill 裡的 worktree 命名範例改成 `../mlverify-v<XYZ>-<contest>`，main checkout 寫成 `mlverify/`。** 新使用者 clone 下來的目錄是這個名字。這台機器上既有的目錄（`Vision-contest-pipeline/` 與各個 `Vision-contest-pipeline-v<XYZ>-<contest>`）沒有改名，也不需要改。
+19. **日期仍是 2026-12-08。** 改名與這個 commit 都在同一天。這台機器的時區是 UTC−5，GitHub 上的時戳是 UTC，那邊已經是 12/9。
+
+改名之後查到的（2026-12-08）：
+
+- 舊網址 `github.com/eric20041027/Vision-contest-pipeline` 回 301，轉到新名字。tag `v0.18.0` 的頁面與 `exp/e5-rerun-prereg` 分支上的檔案連結（課程繳交的文件用的）都轉得過去。舊的 git 網址能 `ls-remote`。
+- `raw.githubusercontent.com` 用舊名字也回 200（直接給內容，沒有轉址）；新名字回 200、`image/svg+xml`。
+- `main` 的保護（strict、8 個必要檢查）、PR #86、分支 `exp/e5-rerun-prereg` 與 tag `v0.18.0` 都跟著 repo 過來。
+- 打包後的 metadata（`uv build`）：`Project-URL` 與說明裡的連結都是新名字，舊名字 0 處。`check_dist.py`（3.11 與 3.14 的 smoke）與 `twine check --strict` 通過。
+- 本機：`ruff check`、`ruff format --check`、改名腳本的 `--check`、`CLAUDE.md` 與 `AGENTS.md` 相同、兩份 skill 目錄相同、`claude plugin validate`（plugin 與 marketplace）、README 的稽核腳本都過。Windows 3.12 上讀這些檔的六個測試檔：98 passed。
+- Linux 全套（WSL，Ubuntu 26.04、系統的 Python 3.14.4），在 `39ddba4` 上：寫這一段時還在跑。這個 commit 推上去之後，CI 的四個 Linux job 跑的是同一套測試。
+
+之後不能做的事：這個帳號底下不要再建一個叫 `Vision-contest-pipeline` 的 repo。GitHub 的文件寫明，那樣舊網址就不再轉址，課程文件裡的連結會斷。
+
+還沒做的（使用者的）：
+
+- PyPI 的 pending publisher：Repository name 填 `mlverify`。先前若照舊名字建過，刪掉重建。
+- GitHub 的 `pypi` environment 還不存在（2026-12-08 查 `environments`，改名前後都是 0 個）。沒有它就推 tag，GitHub 會在 job 第一次用到時自動建一個沒有保護的，上傳不會等人核准。
+- About 的 homepage 還是舊網址（會轉址）。About、topics 與 social preview 照第 8 步。
+- 這台機器上其他 clone 的 `origin` 還是舊網址，靠轉址能用。
 
 ### 開放待辦
 
 - 公開 Python API 的清單在 rc 期間若要增減（例如 notebook 用的 API、`register_generated`），在 1.0.0 之前決定；1.0.0 之後拿掉清單上的名稱就是 MAJOR。
-- CHANGELOG 條目的日期要在發版 commit 填（裁決 1）。
+- CHANGELOG 條目的日期要在發版 commit 填（裁決 1）。2026-12-08 填了，見上一小節的裁決 14。
 - 建置相依沒有釘版本（裁決 4，W5 的待辦）。
-- 測試數 badge 現在是 Windows 3.12 的 4333；發版 commit 換成 CI 的數字。
+- 測試數 badge 現在是 Windows 3.12 的 4333；發版 commit 換成 CI 的數字。2026-12-08 換了，見上一小節的裁決 15。
 - `HANDOVER.md` 與 `CODEX_PROMPT.md` 只改了版本那幾行（裁決 6）。
 - 從前面的工作流帶過來、1.0 之前要決定的：`--plugin` 無法從目前資料夾匯入（W7）；訓練腳本讀舊的 `VCP_SEED` 拿到空值（W6 開放待辦第 1 項，現在寫在升級說明裡）。2026-12-05：`--plugin` 已修（「rc1 前補的兩項」一節）；`VCP_SEED` 維持現況（`projects/` 與 `examples/` 都不讀它，使用者選「照建議做」，沒有要求改）。
 

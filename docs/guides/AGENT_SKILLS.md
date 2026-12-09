@@ -36,8 +36,8 @@ Project skills load only in sessions opened in this repository. The same directo
 
 | Source | Add the marketplace | Keeps up to date by |
 |---|---|---|
-| A local checkout (your own machine) | `claude plugin marketplace add C:/path/to/Vision-contest-pipeline` | Loading in place: after `git pull`, the next session has the new skills |
-| GitHub (another machine, other people) | `claude plugin marketplace add eric20041027/Vision-contest-pipeline` (append `@v<X.Y.Z>` to pin a release; a tag before 1.0 has the old names, plugin `vcp` in marketplace `vision-contest-pipeline`) | `claude plugin marketplace update mlverify`; the plugin's `version` follows `__version__` |
+| A local checkout (your own machine) | `claude plugin marketplace add C:/path/to/mlverify` | Loading in place: after `git pull`, the next session has the new skills |
+| GitHub (another machine, other people) | `claude plugin marketplace add eric20041027/mlverify` (append `@v<X.Y.Z>` to pin a release; a tag before 1.0 has the old names, plugin `vcp` in marketplace `vision-contest-pipeline`) | `claude plugin marketplace update mlverify`; the plugin's `version` follows `__version__` |
 
 ```bash
 claude plugin install mlverify@mlverify --scope user

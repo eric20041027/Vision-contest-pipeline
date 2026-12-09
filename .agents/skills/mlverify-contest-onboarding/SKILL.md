@@ -10,7 +10,7 @@ description: Use on day 1 of a new image contest (Kaggle, AIdea, any organiser d
 命令與判決的細節在 mlverify-data-pipeline，這裡只定順序與決定。
 
 ## 檢查清單（照順序）
-0. **環境**：比賽用釘在 tag 的 worktree（`git worktree add --detach ../Vision-contest-pipeline-v<XYZ>-<contest> v<X.Y.Z>` → `uv sync --frozen [--extra dicom]`）；比賽工作區的核心 venv 與訓練 venv 以 `uv pip install --no-deps -e "<worktree>[dicom]"` 指向它，路徑寫進工作區的 `ENVIRONMENT.md`。不要用主 checkout 的 `.venv` 跑比賽（mlverify-release-and-environments）。
+0. **環境**：比賽用釘在 tag 的 worktree（`git worktree add --detach ../mlverify-v<XYZ>-<contest> v<X.Y.Z>` → `uv sync --frozen [--extra dicom]`）；比賽工作區的核心 venv 與訓練 venv 以 `uv pip install --no-deps -e "<worktree>[dicom]"` 指向它，路徑寫進工作區的 `ENVIRONMENT.md`。不要用主 checkout 的 `.venv` 跑比賽（mlverify-release-and-environments）。
 1. **讀組織方文件**：授權、來源 URL、格式、評分方式、test 有無標籤。記下你「實際下載的 UTC 日期」（`--downloaded-at` 用這個，不是文件上的日期）。
 2. **Windows 注意**：沒有 symlink 權限是常態，匯出會自動複製；訓練用專案 venv 的絕對 interpreter。
 3. **放資料**：組織方下載複製到 `<MLVERIFY_DATA_ROOT>/raw/<name>/`，之後不再動它（card 會存相對路徑，跨機器可用）。太大搬不動時 `--src` 直接指向原位置也合法（card 存絕對路徑），Kaggle notebook 端就是這樣用。

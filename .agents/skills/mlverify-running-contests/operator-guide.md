@@ -14,7 +14,7 @@ mlverify 是影像比賽的流程與證據管理框架：它不取代 PyTorch、
 
 ## 第一次使用的最短路徑
 
-1. 安裝 uv；開一個釘在最新 tag 的 worktree（`git worktree add --detach ../Vision-contest-pipeline-v<XYZ>-<contest> v<X.Y.Z>`），在裡面 `uv sync --frozen`（DICOM 加 `--extra dicom`），確認 `.venv/Scripts/mlverify.exe version`。之後這場比賽只從它啟動 mlverify（mlverify-release-and-environments）。
+1. 安裝 uv；開一個釘在最新 tag 的 worktree（`git worktree add --detach ../mlverify-v<XYZ>-<contest> v<X.Y.Z>`），在裡面 `uv sync --frozen`（DICOM 加 `--extra dicom`），確認 `.venv/Scripts/mlverify.exe version`。之後這場比賽只從它啟動 mlverify（mlverify-release-and-environments）。
 2. 設定 `MLVERIFY_DATA_ROOT`（預設 Windows `C:/mlverify-data`、Linux `~/mlverify-data`）；通常不設定 `MLVERIFY_CONFIGS_ROOT`，讓 configs 直接進 repo。
 3. 選一個小型、可在當天完成的 baseline；先跑 `mlverify-contest-onboarding` 的 Day 1 流程。
 4. 跑資料層到固定 plan 與 materialize/export；確認 train、兩個 eval、sealed 的 group 不洩漏。

@@ -6,7 +6,7 @@ This project is pre-1.0. Fixes land on `main` and go out in the next release; ol
 
 ## Reporting a vulnerability
 
-Please report privately through [GitHub's security advisory form](https://github.com/eric20041027/Vision-contest-pipeline/security/advisories/new) rather than a public issue. Include what you did, what happened, and the `mlverify version` build string. Expect a first response within a week.
+Please report privately through [GitHub's security advisory form](https://github.com/eric20041027/mlverify/security/advisories/new) rather than a public issue. Include what you did, what happened, and the `mlverify version` build string. Expect a first response within a week.
 
 Please do not include real credentials, tokens or private competition data in a report. If a reproduction seems to need them, say so and we will work out a safe way to reproduce it.
 

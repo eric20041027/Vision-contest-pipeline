@@ -7,7 +7,7 @@
 
 [English](README.md) · **繁體中文**
 
-[CI](https://github.com/eric20041027/Vision-contest-pipeline/actions/workflows/ci.yml) · [PyPI](https://pypi.org/project/mlverify/) · Python 3.11+ · [4,333 個測試](CONTRIBUTING.md) · [MIT 授權](LICENSE)
+[CI](https://github.com/eric20041027/mlverify/actions/workflows/ci.yml) · [PyPI](https://pypi.org/project/mlverify/) · Python 3.11+ · [4,459 個測試](CONTRIBUTING.md) · [MIT 授權](LICENSE)
 
 **你的 agent 負責訓練，哪個分數算數，由 MLverify 決定。**
 
@@ -56,7 +56,7 @@ MLverify 目前處理的是影像資料。表格和文字資料排在 2.0，見[
 
 ```bash
 pip install mlverify
-curl -LO https://raw.githubusercontent.com/eric20041027/Vision-contest-pipeline/v1.0.0rc1/examples/quickstart.py
+curl -LO https://raw.githubusercontent.com/eric20041027/mlverify/v1.0.0rc1/examples/quickstart.py
 python quickstart.py
 ```
 
@@ -103,7 +103,7 @@ VERDICT cmd=eval.judge status=OK dataset=demo prereg=p1 verdict=FAIL bases_posit
 想讀程式碼或改程式碼的話，從 checkout 跑同一個腳本。這條路需要 [uv](https://docs.astral.sh/uv/)；你沒有 repo 開發用的 Python 3.12 時，uv 會自己裝。
 
 ```bash
-git clone https://github.com/eric20041027/Vision-contest-pipeline && cd Vision-contest-pipeline
+git clone https://github.com/eric20041027/mlverify && cd mlverify
 uv sync
 uv run python examples/quickstart.py
 ```
@@ -142,11 +142,11 @@ VERDICT cmd=next status=OK dataset=demo plan=fixed-v1 gate=3 step=claim pending=
 十個 skill 把規則教給 agent，agent 就不用猜。例如 agent 會學到不在量完之後才預登記、不隨手打開 holdout、不把判決是 `FAIL` 的候選 stage 上去。它們做成了 Claude Code plugin：
 
 ```bash
-claude plugin marketplace add eric20041027/Vision-contest-pipeline
+claude plugin marketplace add eric20041027/mlverify
 claude plugin install mlverify@mlverify
 ```
 
-之後在任何專案都用 `/mlverify:<skill>` 呼叫，session 一開始先用 `/mlverify:mlverify-orientation`。agent 也需要工具本身，所以要在它下命令的那個環境裝 `mlverify`。在這個 repo 裡，同一組 skill 放在 `.claude/skills/`（Claude Code）和 `.agents/skills/`（Codex）。本機的 checkout 也可以當 marketplace（`claude plugin marketplace add C:/path/to/Vision-contest-pipeline`）；plugin 裝進去的是一份複本，`git pull` 之後要再 `claude plugin update mlverify@mlverify` 並重開。
+之後在任何專案都用 `/mlverify:<skill>` 呼叫，session 一開始先用 `/mlverify:mlverify-orientation`。agent 也需要工具本身，所以要在它下命令的那個環境裝 `mlverify`。在這個 repo 裡，同一組 skill 放在 `.claude/skills/`（Claude Code）和 `.agents/skills/`（Codex）。本機的 checkout 也可以當 marketplace（`claude plugin marketplace add C:/path/to/mlverify`）；plugin 裝進去的是一份複本，`git pull` 之後要再 `claude plugin update mlverify@mlverify` 並重開。
 
 [docs/guides/AGENT_SKILLS.md](docs/guides/AGENT_SKILLS.md)（英文）列出每個 skill、它的觸發時機、它擋掉 agent 的哪種錯，以及委派整場比賽用的 prompt。
 

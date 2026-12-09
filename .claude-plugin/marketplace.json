@@ -11,7 +11,7 @@
       "name": "mlverify",
       "source": "./.claude",
       "description": "Skills that teach a coding agent the rules of an image-recognition contest run with MLverify: orientation, the contest lifecycle, data, measurement and fusion admission, training / submission / backup, provenance and its graph, releases and environments, registry extensions.",
-      "homepage": "https://github.com/eric20041027/Vision-contest-pipeline",
+      "homepage": "https://github.com/eric20041027/mlverify",
       "license": "MIT",
       "keywords": ["image-recognition", "contest", "kaggle", "coding-agent", "provenance", "evaluation", "skills"]
     }

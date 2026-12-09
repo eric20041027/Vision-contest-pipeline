@@ -7,8 +7,8 @@ Thanks for taking the time. This project is small and opinionated, so this docum
 Python 3.11 or newer and [uv](https://docs.astral.sh/uv/) are the only prerequisites. Development uses 3.12 (see .python-version).
 
 ```bash
-git clone https://github.com/eric20041027/Vision-contest-pipeline
-cd Vision-contest-pipeline
+git clone https://github.com/eric20041027/mlverify
+cd mlverify
 uv sync
 uv run pytest --cov=mlverify          # about six minutes; coverage is gated at 80%
 uv run ruff check . && uv run ruff format --check .

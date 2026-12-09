@@ -54,11 +54,11 @@ eval = ["pycocotools>=2.0.8"]
 postgres = ["psycopg[binary]>=3.2,<4"]
 
 [project.urls]
-Homepage = "https://github.com/eric20041027/Vision-contest-pipeline"
-Repository = "https://github.com/eric20041027/Vision-contest-pipeline"
-Documentation = "https://github.com/eric20041027/Vision-contest-pipeline/blob/main/docs/reference/cli.md"
-Changelog = "https://github.com/eric20041027/Vision-contest-pipeline/blob/main/CHANGELOG.md"
-Issues = "https://github.com/eric20041027/Vision-contest-pipeline/issues"
+Homepage = "https://github.com/eric20041027/mlverify"
+Repository = "https://github.com/eric20041027/mlverify"
+Documentation = "https://github.com/eric20041027/mlverify/blob/main/docs/reference/cli.md"
+Changelog = "https://github.com/eric20041027/mlverify/blob/main/CHANGELOG.md"
+Issues = "https://github.com/eric20041027/mlverify/issues"
 
 [project.scripts]
 mlverify = "mlverify.cli:main"
@@ -91,15 +91,15 @@ path = "README.md"
 
 [[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
 pattern = '(?i)(!\[(?:[^\[\]\r\n]|\[[^\[\]\r\n]*\])*\]\([ \t]*)(?!https?://|#|mailto:|//)([^\s)]+)(?=\s|\))'
-replacement = '\1https://raw.githubusercontent.com/eric20041027/Vision-contest-pipeline/main/\2'
+replacement = '\1https://raw.githubusercontent.com/eric20041027/mlverify/main/\2'
 
 [[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
 pattern = '(?i)((?<!!)\[(?:[^\[\]\r\n]|\[[^\[\]\r\n]*\])*\]\([ \t]*)(?!https?://|#|mailto:|//)([^\s)]+)(?=\s|\))'
-replacement = '\1https://github.com/eric20041027/Vision-contest-pipeline/blob/main/\2'
+replacement = '\1https://github.com/eric20041027/mlverify/blob/main/\2'
 
 [[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
 pattern = '(?<![\w:-])src="(?!https?://|#|mailto:)([^"\r\n]+)"'
-replacement = 'src="https://raw.githubusercontent.com/eric20041027/Vision-contest-pipeline/main/\1"'
+replacement = 'src="https://raw.githubusercontent.com/eric20041027/mlverify/main/\1"'
 
 # PyPI has one theme: drop the <picture> that picks a dark file and keep its <img>.
 [[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]

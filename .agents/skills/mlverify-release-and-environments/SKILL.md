@@ -21,8 +21,8 @@ description: Use when bumping or tagging a mlverify version, deciding PATCH vs M
 在 PyPI 建 pending publisher，project 填 `mlverify`，owner、repo 填屆時的 GitHub 擁有者與 repo 名，workflow 填 `publish.yml`，environment 填 `pypi`。在 GitHub 先建 `pypi` environment、設必要的核准者，並把部署限制在符合 `v*` 的 tag。若等到 job 第一次引用它，GitHub 會直接建立一個沒有保護規則的 environment。
 
 ## 環境拓樸（一場比賽一個釘版 worktree）
-- **main checkout**（`Vision-contest-pipeline/`）只做開發；它的 `.venv` 不拿來跑比賽。
-- **比賽 worktree**：`git worktree add --detach ../Vision-contest-pipeline-v<XYZ>-<contest> v<X.Y.Z>`，裡面 `uv sync --frozen [--extra dicom]` 產生自己的 `.venv/Scripts/mlverify.exe`（1.0 之前的 tag 是 `vcp.exe`）。現有例：`…-v081-rsna`（tag v0.8.1）、`…-v060-rsna`、`…-wave1a-rsna`。
+- **main checkout**（`mlverify/`）只做開發；它的 `.venv` 不拿來跑比賽。
+- **比賽 worktree**：`git worktree add --detach ../mlverify-v<XYZ>-<contest> v<X.Y.Z>`，裡面 `uv sync --frozen [--extra dicom]` 產生自己的 `.venv/Scripts/mlverify.exe`（1.0 之前的 tag 是 `vcp.exe`）。現有例：`…-v081-rsna`（tag v0.8.1）、`…-v060-rsna`、`…-wave1a-rsna`。
 - **比賽工作區的 venv**（核心 + 訓練，各自 Python 3.12.14）以 editable 指向那個 worktree：`uv pip install --python <venv>/Scripts/python.exe --no-deps -e "<worktree>[dicom]"`；`--no-deps` 只換 mlverify 一個套件，torch 等不動。訓練與量測一律從該 worktree 或工作區的 `mlverify.exe` 啟動。
 - 升版：新 worktree at 新 tag → `uv sync` → 重跑上面兩行 `uv pip install` → 改工作區 `ENVIRONMENT.md` / `AGENTS.md` 的 `$framework` 路徑並 commit。舊 worktree 留著，直到沒有 run 依賴它。
 - 量測 venv 凍結後禁 install；訓練 venv 只在建環境時裝套件，之後 `uv pip freeze` 進 `requirements-*.txt`。
@@ -46,4 +46,4 @@ description: Use when bumping or tagging a mlverify version, deciding PATCH vs M
 ## 常見錯誤
 - 只改 `__version__` 不改 `EXPECTED_CANDIDATE_VERSION` 或 CHANGELOG → `test_package` 紅；不改 `plugin.json` 的 `version` → `test_skills_plugin` 紅。
 - 在訓練跑的時候把 main 合併進被 editable 指到的 checkout（2026-09-21 發生過一次，紀錄在 HANDOVER）。
-- 用 `Vision-contest-pipeline/projects/rsna-knee/.venv`（repo 內的專案 venv）當比賽工作區的 venv：它指 main。
+- 用 `mlverify/projects/rsna-knee/.venv`（repo 內的專案 venv）當比賽工作區的 venv：它指 main。

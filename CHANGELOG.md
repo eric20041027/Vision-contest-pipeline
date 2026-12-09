@@ -77,7 +77,7 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
    乾淨的 database 再 `provenance rebuild`（索引是衍生資料，不遷移）。SQLite 索引不受影響。
 6. **Claude Code plugin**：移除 `vcp@vision-contest-pipeline`（`claude plugin uninstall`、
    `claude plugin marketplace remove vision-contest-pipeline`），再加回新的 marketplace
-   （`claude plugin marketplace add eric20041027/Vision-contest-pipeline`，或本機 checkout 的路徑），然後
+   （`claude plugin marketplace add eric20041027/mlverify`，或本機 checkout 的路徑），然後
    `claude plugin install mlverify@mlverify`；skill 從 `/vcp:vcp-…` 變成 `/mlverify:mlverify-…`。從本機 checkout 裝的 plugin 是一份複本，`git pull` 之後要
    `claude plugin update mlverify@mlverify` 並重開。
 7. **打過舊比賽的程式碼**（例如 `projects/rsna-knee/`）仍然 import `vcp`，要再跑就用那場比賽釘住的 tag。
@@ -101,6 +101,9 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
 14. **新的拒絕**：新建 id 或 evidence 名稱時，結尾是 `.`、或第一個 `.` 之前是 Windows 保留裝置名的名字被拒絕；
     已經存在的 run、產物、dataset 與 evidence 名稱照常讀、照常用。指標參數的 key 或 value 含 `,`、`=`、`|` 或
     換行時被拒絕；錯誤帶的 `status` 不是 FAIL 或 ABORT 時，命令以 ABORT 收尾。細節見 Changed 的「輸入的邊界」。
+15. **GitHub repo 的名字**：`eric20041027/Vision-contest-pipeline` 改成 `eric20041027/mlverify`（2026-12-08）。GitHub 會把
+    舊網址轉到新的，既有的 clone 照常 fetch 與 push；要換成新網址就
+    `git remote set-url origin https://github.com/eric20041027/mlverify.git`。本機的目錄名不用跟著改。
 
 ### Added
 

@@ -324,8 +324,8 @@ def test_pypi_substitutions_use_raw_images_and_blob_links() -> None:
         '![d](docs/x.svg) [a](docs/a.md) <img src="docs/h.svg"> [t](#top) [u](HTTPS://x/y)\n'
         '[![badge](docs/b.svg)](docs/b.md "Guide")'
     )
-    raw = "https://raw.githubusercontent.com/eric20041027/Vision-contest-pipeline/main/"
-    blob = "https://github.com/eric20041027/Vision-contest-pipeline/blob/main/"
+    raw = "https://raw.githubusercontent.com/eric20041027/mlverify/main/"
+    blob = "https://github.com/eric20041027/mlverify/blob/main/"
     rendered = _render_description(sample)
     assert rendered == (
         f'![d]({raw}docs/x.svg) [a]({blob}docs/a.md) <img src="{raw}docs/h.svg"> '
@@ -350,7 +350,7 @@ def test_pypi_substitutions_keep_the_image_of_a_themed_picture_and_drop_the_rest
         "  </picture>\n"
         "</p>\n"
     )
-    raw = "https://raw.githubusercontent.com/eric20041027/Vision-contest-pipeline/main/"
+    raw = "https://raw.githubusercontent.com/eric20041027/mlverify/main/"
     rendered = _render_description(sample)
     assert rendered == (
         f'<p align="center">\n    <img src="{raw}docs/h.svg" width="100%" alt="h">\n</p>\n'

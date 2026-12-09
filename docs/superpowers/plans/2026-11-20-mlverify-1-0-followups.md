@@ -1129,7 +1129,8 @@ GitHub 自己的功能（2026-12-08 用 API 查）：secret scanning 與 push pr
   - Linux（WSL，Ubuntu 26.04、Python 3.14.4，新的 venv、`--no-cache-dir`）：裝到 `mlverify-1.0.0rc1` 與 `pillow-13.0.0`；`mlverify version` 是 `VERDICT cmd=version status=OK version=1.0.0rc1`；quickstart exit 0，第 11 步的判決 PASS。
   - Windows 11（Python 3.11.16，`uv venv --seed` 建的新 venv、`--no-cache-dir`，下載用 `curl.exe`）：同樣裝到 `mlverify-1.0.0rc1` 與 `pillow-13.0.0`；`mlverify version` OK；quickstart exit 0，第 11 步的判決 PASS。
   - 兩邊的 `build=` 都是 `1.0.0rc1`：從 wheel 裝的沒有 git，所以 build string 不帶 commit。
-- 還沒做的：GitHub Release（`gh release create v1.0.0rc1 --verify-tag --prerelease`，要使用者同意）；第 8 步（About、topics、social preview）；W10 的投稿；第 9 步（這台機器的 data root、訓練 venv、plugin）。
+- 使用者說「Release 與 PR 都做」：GitHub Release「mlverify 1.0.0rc1」用 `gh release create v1.0.0rc1 --verify-tag --prerelease` 建立（UTC 2026-12-09 16:49），標成 pre-release，所以 Latest 仍是 `v0.18.0`。內文是 tag 上 `CHANGELOG.md` 的 `[1.0.0rc1]` 條目，逐字相同（19,901 字）；tag 指向 `c39825b`。
+- 還沒做的：第 8 步（About、topics、social preview）；W10 的投稿；第 9 步（這台機器的 data root、訓練 venv、plugin）。
 
 裁決：
 

@@ -1154,6 +1154,9 @@ GitHub 自己的功能（2026-12-08 用 API 查）：secret scanning 與 push pr
   - 圖：README 不再放圖。`docs/assets/readme/` 裡 1.0.0rc1 在 PyPI 上的說明頁會從 main 讀的六個檔留著（PyPI 的替換把相對路徑改寫成 `raw.githubusercontent.com/.../main/`，刪掉就會讓已發布的頁面破圖）：`hero.svg` 只剩 MLverify 字標，五張分節圖只剩一條細線。暗色版與中文版十八個檔刪掉。`tests/unit/test_readme_assets.py` 改成看住這六個檔存在、只有字與線；1.0.0 上了 PyPI 之後就可以刪。
   - social preview：MLverify（156）加一行描述「Auditable model evaluation / for image-recognition competitions」（50，灰色 `#52607A`），上下留白 173 / 172。
   - `pyproject.toml` 的 `description` 也是同一句標語，改成「Auditable model evaluation for image-recognition competitions: leakage audits, write-once splits, a sealed holdout, pre-registered model comparisons and a submission ledger.」。PyPI 要到下一次發版才會換；GitHub 的 About 是另一個對外動作，等使用者說要才改。
+- PR #89 第一次 CI：三個 Windows 測試 job 都只壞一項 `test_a_renamed_checkout_holds_no_old_name_the_rules_do_not_explain`。Windows runner 以 CRLF 取出檔案，新寫的 README 遮罩在標題後面要求裸的 `
+`，在那裡對不上；改成 `?
+`，並加 `test_the_readme_masks_hold_with_either_line_ending`（LF 與 CRLF 各跑一次）。本機與 WSL 都是 LF，所以沒有先看到。
 - 還沒做的：上傳新的 social preview（使用者）；GitHub About 換成新的描述（等使用者同意）；W10 的投稿；第 9 步（這台機器的 data root、訓練 venv、plugin）。
 
 裁決：

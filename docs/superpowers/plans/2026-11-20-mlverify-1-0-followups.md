@@ -1489,3 +1489,25 @@ spec 第 5 節：草稿不進 repo。草稿放在開發機桌面的 `mlverify-la
 
 - 重審沒有跑：對名字是裝置名的既有 run 做 `train run --resume`（只讀了 `train/run.py`：新檢查只在 id 還沒有紀錄的分支）、PostgreSQL 後端（I-6 只在 SQLite 上證明，圖的程式兩者共用）、POSIX（全部在 Windows 上跑，Linux 與 macOS 等推上去後的 CI）。0.17 形狀的紀錄也沒有用實驗讀過，只有單元測試裡 0.18 形狀的列。
 - 審查者的建議：凍結之後，在 CI 裡保留一個由上一個發版寫的 data root，用候選版去讀它。這次兩個相容性的退步（I-5、I-6）都是這樣找到的，從新程式寫的單元測試看不到。
+
+## rc 期間的修正（2026-12-09 起）
+
+rc 期間只修回報的問題（W9 第 11 步）。每一件在這裡記一條；發 `1.0.0rc2` 或 `1.0.0` 時，CHANGELOG 的條目從這一節整理。
+
+### 1. 給人看的分數行不印浮點雜訊（`fix/judge-readable-scores`）
+
+使用者看 README 時問：「t = 多少」這類小數字真的有必要放嗎？README 的 quickstart 輸出引用了 `mlverify eval judge` 的原樣輸出，`baseline=0.6833333333333333`、`delta=0.19999999999999996` 這種長小數來自程式用 `repr` 印分數。
+
+- `eval judge` 每個子集的那一行，與 `eval report` 的 last-vs-last 那一行，分數改成四位有效數字（`_score`，`f"{value:.4g}"`）：`valA  baseline=0.6833 candidate=0.7333 delta=0.05 t=0.60`。`t` 原本就是兩位小數，不變。
+- 只改給人看的行。VERDICT 行、`--json` 的 `result`、readings、judgements 都還是完整的值。
+- 兩份 README 的兩段 quickstart 輸出換成重跑 quickstart（0.93 與 0.80 兩個版本，Windows）得到的新行；「再讓它失敗一次」那段補一句白話：`t` 是分數差除以它的雜訊（重抽子集估出來的），主張要求 t ≥ 2.0，也就是差距至少是雜訊的兩倍。
+- 測試：`tests/unit/test_cli_eval.py::test_judge_and_status_lines_show_scores_without_float_noise`（先寫、先失敗）。
+
+裁決：
+
+1. **四位有效數字，不是固定小數位。** 固定三位小數會把很小的指標或差距印成 `0.000`；有效數字對大小都適用（`812.25 → 812.2`、`0.00012345678 → 0.0001235`）。四位而不是三位：Kaggle 的榜單常到小數第四、五位，`0.98765` 與 `0.98712` 在三位時只差最後一位。代價：一萬以上的值會印成科學記號（`1.235e+04`），影像比賽的指標很少到這個量級；要看完整值用 `--json` 或台帳。
+2. **算 PATCH。** 版本規則承諾的是 VERDICT 欄位與 `--json` 的 `cmd`、`status`、`fields`；這兩種行都不是 VERDICT 行，也不進 `fields`。有人用文字解析這兩行的話會看到不同的字，所以 CHANGELOG 要寫明。
+3. **`submit status` 的 `public=` `delta=` 沒改。** 平台給的分數照平台的位數印才對；`delta` 也許有同樣的雜訊，沒人回報，留著。
+4. **讀數照舊印完整的值**：`eval measure`、`eval anchor`、`eval sigma` 的行，與 `eval report` 上半的讀數行。讀數是量到的值本身，人會拿它跟錨點或另一台機器逐位比對；會四捨五入的只有比較（判決的分數行、report 的 last-vs-last）。代價：`eval report` 一份輸出裡上半完整、下半四位，`report` 的說明與程式註解寫明了。
+
+審查（2026-12-09，獨立代理讀程式與 diff）：沒有 HIGH 以上。採納兩點：原本把第二種行寫成 `eval status` 的，實際是 `eval report`，紀錄與 commit 訊息已改；`report` 一份輸出兩種精度，加了註解與說明。沒採納：一萬以上改用別的格式（裁決 1 已寫明代價）、nan / inf 的測試（`.4g` 印成 `nan`、`inf`，不會丟例外）。

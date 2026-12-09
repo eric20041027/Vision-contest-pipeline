@@ -981,7 +981,7 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 5. **W9 的發版 commit**：rebase 到 main；CHANGELOG 條目標題填上發版日（`## [1.0.0rc1] - YYYY-MM-DD`）；README 的測試數 badge 換成 CI 上的數字；PR、合併。
 6. **打 tag 與上傳**：在合併 commit 上 `git tag -a v1.0.0rc1 -m "mlverify 1.0.0rc1"`、`git push origin v1.0.0rc1`。`Publish` 建置並檢查之後，在 `pypi` environment 核准（使用者），才上傳。
 7. **上傳之後**：在乾淨環境照 README 的三行指令跑一次（`pip install mlverify` 在只有 rc 時會裝到 rc）；看一次 PyPI 頁面上的 SVG 有沒有顯示（W5 待辦）；`gh release create v1.0.0rc1 --verify-tag --prerelease --title "mlverify 1.0.0rc1" --notes-file <條目>`。
-8. **GitHub 頁面**（使用者）：上傳新的 `.github/social-preview.png`，About 與 topics 照新定位。W10 的外掛清單投稿在 rc1 上傳之後。
+8. **GitHub 頁面**（使用者）：上傳新的 `.github/social-preview.png`，About 與 topics 照新定位。（2026-12-09 做完，見 W9 一節最後。）W10 的外掛清單投稿在 rc1 上傳之後。
 9. **這台機器**（使用者自己的環境）：`C:/vcp-data` 要搬成 `C:/mlverify-data` 或設 `MLVERIFY_DATA_ROOT`（其他 RSNA worktree 仍用舊版，共用同一個目錄時用環境變數）；訓練 venv 重裝 `mlverify`；Claude Code plugin 換成 `mlverify@mlverify`（W7 一節）。
 10. **repo 要不要改名**：使用者決定；改了之後要手改的清單在 W7 一節。2026-12-08 提前到第 6 步之前做了，改成 `eric20041027/mlverify`，見下面「repo 改名」一小節；第 4 步的「屆時的 repo 名」就是 `mlverify`。
 11. **`1.0.0`**（rc 期間結束、2027-01-10 前）：`__version__`、`plugin.json`、`EXPECTED_CANDIDATE_VERSION` 改成 `1.0.0`；CHANGELOG 加 `## [1.0.0]` 條目（指向 rc1 的條目，加 rc 期間的修正）；README 的 `pip install "mlverify==…"`、quickstart 下載網址的 tag、「Status and roadmap」、「1.0.0rc1 條目」的說法；HANDOVER 的現況；同樣的 tag 與上傳步驟，GitHub Release 不加 `--prerelease`。發版當天的 Hacker News / Reddit 貼文屬於 W10。
@@ -1056,7 +1056,7 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 
 - PyPI 的 pending publisher：Repository name 填 `mlverify`。先前若照舊名字建過，刪掉重建。
 - GitHub 的 `pypi` environment：寫這一段時還不存在（2026-12-08 查 `environments`，改名前後都是 0 個）。同一天稍後使用者說「幫我建」，用 API 建了：必要核准者 `eric20041027`、只允許 `v*` tag。推任何 `v*` tag 之前再查一次（`gh api repos/eric20041027/mlverify/environments/pypi`）：沒有它就推 tag，GitHub 會在 job 第一次用到時自動建一個沒有保護的，上傳不會等人核准。
-- About 的 homepage 還是舊網址（會轉址）。About、topics 與 social preview 照第 8 步。2026-12-09 About 與 topics 換好了、social preview 重畫了（W9 一節「合併、tag 與上傳」）；新圖要使用者在網頁上傳。
+- About、topics 與 social preview（第 8 步）：2026-12-09 都做完了。homepage 換成 PyPI 頁、topics 18 個（W9 一節「設 About 與 topics」）；description 後來換成不含標語的那句，新的 social preview 由使用者上傳（同一節最後）。
 - 這台機器上其他 clone 的 `origin` 還是舊網址，靠轉址能用。
 
 上面那次 Linux 全套（`39ddba4`）後來的結果：4455 passed、124 skipped、0 failed，覆蓋率 96.41%。
@@ -1154,10 +1154,11 @@ GitHub 自己的功能（2026-12-08 用 API 查）：secret scanning 與 push pr
   - 圖：README 不再放圖。`docs/assets/readme/` 裡 1.0.0rc1 在 PyPI 上的說明頁會從 main 讀的六個檔留著（PyPI 的替換把相對路徑改寫成 `raw.githubusercontent.com/.../main/`，刪掉就會讓已發布的頁面破圖）：`hero.svg` 只剩 MLverify 字標，五張分節圖只剩一條細線。暗色版與中文版十八個檔刪掉。`tests/unit/test_readme_assets.py` 改成看住這六個檔存在、只有字與線；1.0.0 上了 PyPI 之後就可以刪。
   - social preview：MLverify（156）加一行描述「Auditable model evaluation / for image-recognition competitions」（50，灰色 `#52607A`），上下留白 173 / 172。
   - `pyproject.toml` 的 `description` 也是同一句標語，改成「Auditable model evaluation for image-recognition competitions: leakage audits, write-once splits, a sealed holdout, pre-registered model comparisons and a submission ledger.」。PyPI 要到下一次發版才會換；GitHub 的 About 是另一個對外動作，等使用者說要才改。
-- PR #89 第一次 CI：三個 Windows 測試 job 都只壞一項 `test_a_renamed_checkout_holds_no_old_name_the_rules_do_not_explain`。Windows runner 以 CRLF 取出檔案，新寫的 README 遮罩在標題後面要求裸的 `
-`，在那裡對不上；改成 `?
-`，並加 `test_the_readme_masks_hold_with_either_line_ending`（LF 與 CRLF 各跑一次）。本機與 WSL 都是 LF，所以沒有先看到。
-- 還沒做的：上傳新的 social preview（使用者）；GitHub About 換成新的描述（等使用者同意）；W10 的投稿；第 9 步（這台機器的 data root、訓練 venv、plugin）。
+- PR #89 第一次 CI：三個 Windows 測試 job 都只壞一項 `test_a_renamed_checkout_holds_no_old_name_the_rules_do_not_explain`。Windows runner 以 CRLF 取出檔案，新寫的 README 遮罩在標題後面要求裸的 `\n`，在那裡對不上；改成 `\r?\n`，並加 `test_the_readme_masks_hold_with_either_line_ending`（LF 與 CRLF 各跑一次）。本機與 WSL 都是 LF，所以沒有先看到。
+- PR #89 第二次 CI 十一項全過，合併（`931967e`，UTC 2026-12-09 22:35）。
+- 使用者說「換 About 描述」：GitHub About 的 description 換成 `pyproject.toml` 的新 description（不含標語的那句）；homepage 與 18 個 topics 不動。用 API 設定後讀回確認。
+- 使用者在 Settings → General → Social preview 上傳了新圖：GitHub 回報 `usesCustomOpenGraphImage=true`，送出的圖與 `.github/social-preview.png` 逐像素相同（1280×640）。
+- 還沒做的：W10 的投稿；第 9 步（這台機器的 data root、訓練 venv、plugin）。
 
 裁決：
 

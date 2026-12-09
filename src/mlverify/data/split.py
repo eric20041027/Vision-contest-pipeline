@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from mlverify.core.atomic import write_once_text
 from mlverify.core.errors import (
@@ -24,7 +24,8 @@ from mlverify.core.errors import (
     RegistryError,
     ValidationFailed,
 )
-from mlverify.core.paths import DatasetPaths, validate_name
+from mlverify.core.paths import DatasetPaths, validate_name, validate_new_name
+from mlverify.core.records import newer_format
 from mlverify.core.time import stamp
 from mlverify.data.schema import DatasetCard, Sample
 from mlverify.data.tasks import StratKey, get_task
@@ -122,6 +123,7 @@ def save_plan(plan: SplitPlan, paths: DatasetPaths) -> Path:
         raise MLverifyError(
             f"plan file already exists: {target}; plans are immutable, choose a new plan-id"
         )
+    validate_new_name(plan.plan_id)
     write_once_text(
         target, json.dumps(plan.model_dump(mode="json"), ensure_ascii=False, indent=1) + "\n"
     )
@@ -135,7 +137,8 @@ def load_plan(paths: DatasetPaths, plan_id: str) -> SplitPlan:
     try:
         return SplitPlan.model_validate_json(target.read_text(encoding="utf-8"))
     except ValueError as e:
-        raise ValidationFailed(str(e), location=str(target)) from e
+        hint = newer_format(e, target.name) if isinstance(e, ValidationError) else None
+        raise ValidationFailed(hint or str(e), location=str(target)) from e
 
 
 def assert_plan_matches(plan: SplitPlan, card: DatasetCard) -> None:

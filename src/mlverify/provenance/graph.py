@@ -421,6 +421,18 @@ def _scan_runs(
             graph.add_edge(artifact, ident, "CONSUMED_BY")
 
 
+# Fields `Judgement` gained in 1.0. A row written before has none, and its entity id must stay
+# the hash 0.18 computed (an index built then still verifies), so they enter the hash only when
+# the row carries them. A later optional field on `Judgement` needs the same treatment.
+_JUDGEMENT_FIELDS_SINCE_1_0 = ("prereg_sha256", "t_min", "min_bases", "plan_id")
+
+
+def _judgement_event(judgement: Judgement) -> dict[str, Any]:
+    """The dict a judgement's event hash is taken over."""
+    doc = judgement.model_dump(mode="json")
+    return {k: v for k, v in doc.items() if not (k in _JUDGEMENT_FIELDS_SINCE_1_0 and v is None)}
+
+
 def _scan_measurements(graph: ProvenanceGraph, data_root: Path) -> None:
     root = data_root / "measure"
     if not root.is_dir():
@@ -458,7 +470,7 @@ def _scan_measurements(graph: ProvenanceGraph, data_root: Path) -> None:
         for judgement in read_rows(directory / JUDGEMENTS_LEDGER, Judgement):
             event_hash = sha256_text(
                 json.dumps(
-                    judgement.model_dump(mode="json"),
+                    _judgement_event(judgement),
                     ensure_ascii=False,
                     sort_keys=True,
                     separators=(",", ":"),

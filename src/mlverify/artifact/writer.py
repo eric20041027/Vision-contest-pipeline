@@ -27,7 +27,12 @@ from mlverify.core.build import build_string
 from mlverify.core.errors import IntegrityError, ValidationFailed
 from mlverify.core.hashing import sha256_file
 from mlverify.core.log import FieldValue
-from mlverify.core.paths import artifact_dir, resolve_stored_path
+from mlverify.core.paths import (
+    artifact_dir,
+    artifacts_root,
+    resolve_stored_path,
+    validate_new_name,
+)
 from mlverify.core.proc import redact
 from mlverify.core.time import stamp
 
@@ -145,8 +150,16 @@ class ArtifactWriter:
     def create(cls, spec: ArtifactSpec, *, data_root: Path) -> ArtifactWriter:
         """Open: resolve the inputs (their sha is fixed now), check the reserved ones, require a
         supersedes target that exists and is committed, claim the directory, write
-        ``spec.json``."""
+        ``spec.json``. The id is new, so it meets ``validate_new_name``; so does the kind when
+        no artifact of that kind exists yet."""
         data_root = Path(data_root)
+        if not (artifacts_root(data_root) / spec.kind).is_dir():
+            validate_new_name(spec.kind)
+        validate_new_name(spec.id)
+        return cls._open(spec, data_root)
+
+    @classmethod
+    def _open(cls, spec: ArtifactSpec, data_root: Path) -> ArtifactWriter:
         resolved = store.resolve_inputs(spec, data_root)
         _check_reserved_inputs(resolved, data_root)
         if resolved.supersedes is not None:
@@ -338,3 +351,10 @@ class ArtifactWriter:
         self._closed = True
         self._link(manifest)
         return manifest
+
+
+def open_derived(spec: ArtifactSpec, *, data_root: Path) -> ArtifactWriter:
+    """``ArtifactWriter.create`` for an id mlverify builds from a run id (an evidence copy, an
+    access receipt, a code trace): the run id met the name rule of its own time when it was
+    created, so a run 0.18 named ``aux.v1`` can still be resumed and given new artifacts."""
+    return ArtifactWriter._open(spec, Path(data_root))

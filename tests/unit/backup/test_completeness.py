@@ -297,7 +297,7 @@ def test_the_manifest_self_check_aborts_on_a_walk_that_drops_a_checkpoint(world,
     result = runner.invoke(app, args)
     verdict = _verdict(result.output)
     assert result.exit_code == 2 and "status=ABORT" in verdict, result.output
-    assert "manifest_incomplete:" in verdict and "incomplete=2" in verdict
+    assert "walk_incomplete:" in verdict and "incomplete=2" in verdict
     assert not _paths(world).backup_manifest("bug").exists()
     assert BackupLedger(_paths(world).backup_log).of("manifest") == []
 
@@ -348,7 +348,7 @@ def test_all_steps_over_every_conclusion_that_names_a_run_it_cannot_read(world):
 
 
 def test_one_bad_submission_id_skips_only_itself(world):
-    ledger = SubmissionLedger(_paths(world, TEST).submissions_log)
+    ledger = SubmissionLedger(_paths(world, TEST).configs_submissions_log)
     ledger.append(staged_row("bad id"))
     res = build_manifest(TEST, "all", manifest_id="bad-sid", **_kw(world))
     assert [s for s in res.skipped if "bad id" in s] and len(res.skipped) == 1

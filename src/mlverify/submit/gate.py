@@ -8,8 +8,9 @@ from pathlib import Path
 from mlverify.core.errors import ValidationFailed
 from mlverify.core.paths import DatasetPaths
 from mlverify.fuse.schema import FuseRecord
-from mlverify.measure.ledger import JUDGEMENTS_LEDGER, READINGS_LEDGER, ReadingsLedger, read_rows
+from mlverify.measure.ledger import READINGS_LEDGER, ReadingsLedger
 from mlverify.measure.prereg import (
+    bound_judgements,
     claim_params_key,
     load_prereg,
     measured_subsets,
@@ -21,9 +22,13 @@ from mlverify.submit.schema import CandidateKind, Gate
 
 
 def latest_judgements(eval_paths: DatasetPaths) -> dict[str, Judgement]:
-    """The newest judgement of every claim (a re-judged claim's last ledger row wins)."""
+    """The newest judgement of every claim (a re-judged claim's last ledger row wins).
+
+    Only rows made under this configs root's claim text count (C-3,
+    ``prereg.bound_judgements``): a PASS another checkout earned under a laxer claim of the
+    same id admits nothing here."""
     latest: dict[str, Judgement] = {}
-    for j in read_rows(eval_paths.measure_dir / JUDGEMENTS_LEDGER, Judgement):
+    for j in bound_judgements(eval_paths)[0]:
         latest[j.prereg_id] = j
     return latest
 

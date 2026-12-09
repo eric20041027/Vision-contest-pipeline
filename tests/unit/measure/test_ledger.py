@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 
@@ -62,6 +63,22 @@ def test_ledger_append_only_and_dedup(tmp_path):
         read_rows(path, Reading)
     append_row(tmp_path / "other.jsonl", _reading("c"))
     assert len(read_rows(tmp_path / "other.jsonl", Reading)) == 1
+
+
+def test_a_row_with_an_unknown_field_is_newer_format(tmp_path):
+    path = tmp_path / "readings.jsonl"
+    row = _reading("a").model_dump(mode="json") | {"duration_s": 1.5}
+    path.write_bytes((json.dumps(row) + "\n").encode("utf-8"))
+    with pytest.raises(ValidationFailed, match=r"^newer_format: .*duration_s"):
+        read_rows(path, Reading)
+
+
+def test_a_truncated_row_is_still_a_bad_ledger_row(tmp_path):
+    path = tmp_path / "readings.jsonl"
+    whole = _reading("a").model_dump_json()
+    path.write_bytes((whole[: len(whole) // 2] + "\n").encode("utf-8"))
+    with pytest.raises(ValidationFailed, match="^bad ledger row"):
+        read_rows(path, Reading)
 
 
 def test_ledger_refuses_a_non_finite_value(tmp_path):
@@ -194,3 +211,9 @@ def test_set_anchor_writes_through_a_uniquely_named_temp_file(roots, monkeypatch
     assert sorted(load_anchors(paths)) == sorted(keys)
     assert list(paths.measure_dir.glob("*.tmp")) == []
     assert (paths.measure_dir / "anchors.json").read_bytes().endswith(b"}\n")
+
+
+def test_reading_id_is_pinned():
+    """The recipe of a reading's id, with literal inputs: a dependency upgrade cannot move it."""
+    rid = reading_id("run", "plan", "val", "auc", "1", "a=1,b=2", "0" * 64)
+    assert rid == "2beb365a0cc0a73c81a2e8e84bbc53344ec9bd57f3816838fe1a719fbdab6198"

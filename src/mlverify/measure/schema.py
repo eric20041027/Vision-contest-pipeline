@@ -285,6 +285,15 @@ class Judgement(_Strict):
     reading_ids: list[str]
     bootstrap: dict[str, int]
     provenance: Grade | None = None
+    # The claim text this row was decided under (C-3): the sha256 of the claim's first
+    # prereg.log.jsonl row, and the thresholds and plan it was held to. A judgement belongs to
+    # the configs root whose claim of the same id has that sha (`prereg.bound_judgements`);
+    # a row written before 1.0 has none and is read as it always was. `plan_id` is None when
+    # the claim had no reading to pair.
+    prereg_sha256: str | None = None
+    t_min: float | None = None
+    min_bases: int | None = None
+    plan_id: str | None = None
 
 
 class SigmaEstimate(_Strict):

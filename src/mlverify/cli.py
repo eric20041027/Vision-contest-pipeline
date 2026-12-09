@@ -35,7 +35,7 @@ from mlverify.core.build import build_info, build_string
 from mlverify.core.errors import MLverifyError, ValidationFailed
 from mlverify.core.hashing import MANIFEST_MODES
 from mlverify.core.log import FieldValue, Status, Verdict
-from mlverify.core.paths import DatasetPaths
+from mlverify.core.paths import DatasetPaths, validate_new_name
 from mlverify.data.audit import AUDITS, AuditContext, AuditOptions, run_audit
 from mlverify.data.dataset import Dataset
 from mlverify.data.exporters import ExportSpec, export_subset
@@ -133,6 +133,9 @@ def import_cmd(
             raise ValidationFailed(
                 f"--raw-manifest must be one of {MANIFEST_MODES}, got {raw_manifest!r}"
             )
+        target = DatasetPaths.resolve(name, data_root=data_root, configs_root=configs_root)
+        if not target.card_yaml.is_file():  # a new dataset; a re-import keeps its name
+            validate_new_name(name)
         spec = ImportSpec(
             importer=importer,
             src=src,
@@ -155,7 +158,7 @@ def import_cmd(
             else "OK"
         )
         fields: dict[str, FieldValue] = {
-            "name": name,
+            "dataset": name,
             "task": res.dataset.card.task,
             "samples": res.samples_written,
             "rows_read": res.rows_read,
@@ -185,7 +188,7 @@ def import_cmd(
         }
         return status, fields, payload, human
 
-    run_command("import", json_mode, data_root, fn)
+    run_command("data.import", json_mode, data_root, fn, context={"dataset": name})
 
 
 @data_app.command("validate")
@@ -203,7 +206,7 @@ def validate_cmd(
         audit = write_source_audit(paths, ds.card, data_root=paths.data_root)
         short = ds.card.samples_hash[:12]
         fields: dict[str, FieldValue] = {
-            "name": name,
+            "dataset": name,
             "task": ds.card.task,
             "samples": len(ds.samples),
             "samples_hash": short,
@@ -214,7 +217,7 @@ def validate_cmd(
         payload = {"card": ds.card.model_dump(mode="json"), "source_audit": audit.artifact_id}
         return "OK", fields, payload, human
 
-    run_command("validate", json_mode, data_root, fn)
+    run_command("data.validate", json_mode, data_root, fn, context={"dataset": name})
 
 
 @data_app.command("diff")
@@ -286,7 +289,7 @@ def diff_cmd(
     context: dict[str, FieldValue] = {"from": from_dataset, "to": to_dataset}
     if artifact_id is not None:
         context["id"] = artifact_id
-    run_command("diff", json_mode, data_root, fn, context=context)
+    run_command("data.diff", json_mode, data_root, fn, context=context)
 
 
 @data_app.command("split")
@@ -367,7 +370,7 @@ def split_cmd(
         save_plan(plan, paths)
         return status, fields, payload, human
 
-    run_command("split", json_mode, data_root, fn)
+    run_command("data.split", json_mode, data_root, fn, context={"dataset": name})
 
 
 @data_app.command("lineage")
@@ -396,7 +399,7 @@ def lineage_cmd(
         human = [f"clean=[{', '.join(clean)}]"]
         return "OK", fields, {"clean": clean, "trained_on": sorted(trained)}, human
 
-    run_command("lineage", json_mode, data_root, fn)
+    run_command("data.lineage", json_mode, data_root, fn, context={"dataset": name})
 
 
 @data_app.command("export")
@@ -437,7 +440,7 @@ def export_cmd(
         res = export_subset(spec)
         status: Status = "WARN" if res.warnings else "OK"
         fields: dict[str, FieldValue] = {
-            "name": name,
+            "dataset": name,
             "plan": plan,
             "subset": subset,
             "format": fmt,
@@ -460,7 +463,7 @@ def export_cmd(
         }
         return status, fields, payload, human
 
-    run_command("export", json_mode, data_root, fn)
+    run_command("data.export", json_mode, data_root, fn, context={"dataset": name})
 
 
 @data_app.command("labels")
@@ -524,7 +527,7 @@ def labels_cmd(
         return status, fields, s.model_dump(mode="json"), human
 
     run_command(
-        "labels",
+        "data.labels",
         json_mode,
         data_root,
         fn,
@@ -586,10 +589,10 @@ def audit_cmd(
         status, results = run_audit(ctx)
         skipped = [n for n in AUDITS if n not in results]
         human = [
-            Verdict(cmd=f"audit.{n}", status=r.status, fields=r.fields).line()
+            Verdict(cmd=f"data.audit.{n}", status=r.status, fields=r.fields).line()
             for n, r in results.items()
         ]
-        fields: dict[str, FieldValue] = {"name": name}
+        fields: dict[str, FieldValue] = {"dataset": name}
         fields.update({n: r.status for n, r in results.items()})
         if skipped:
             fields["skipped"] = ",".join(skipped)
@@ -601,7 +604,7 @@ def audit_cmd(
         }
         return status, fields, payload, human
 
-    run_command("audit", json_mode, data_root, fn)
+    run_command("data.audit", json_mode, data_root, fn, context={"dataset": name})
 
 
 @data_app.command("materialize")
@@ -645,7 +648,7 @@ def materialize_cmd(
             )
         )
         status: Status = "FAIL" if res.failed else ("WARN" if res.warnings else "OK")
-        fields: dict[str, FieldValue] = {"name": name, "mode": mode}
+        fields: dict[str, FieldValue] = {"dataset": name, "mode": mode}
         if resize is not None:
             fields["resize"] = resize
         fields.update(
@@ -668,7 +671,7 @@ def materialize_cmd(
         payload = {"manifest": str(res.manifest_path), "warnings": res.warnings}
         return status, fields, payload, human
 
-    run_command("materialize", json_mode, data_root, fn)
+    run_command("data.materialize", json_mode, data_root, fn, context={"dataset": name})
 
 
 # Click's exception classes, found through the ones Typer exports: Typer has carried its own copy

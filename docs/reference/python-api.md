@@ -25,7 +25,8 @@
 - 預設值是常數或常數組成的容器時照實寫出（`frozenset` 依字面排序）；是其他物件時寫成 `...`。
 - 標成 `[internal: use .current()]` 這類的 `__init__` 不在承諾內：那個物件要用標出的類別方法取得。
 - **MAJOR**：移除或改名清單上的名稱、參數或欄位；新增必填的參數或欄位；選用的參數或欄位變成必填；改預設值（包括寫成 `...` 的那些）；改既有欄位、VERDICT 欄位或例外狀態的意思；改上一節的呼叫方式；Protocol 多一個成員，或 Protocol 方法多一個框架會傳的參數（舊插件會壞）。
-- **MINOR**：新增名稱，給使用者呼叫的函式與方法多一個有預設值的參數，新增選用欄位。
+- **MINOR**：新增名稱，給使用者呼叫的函式與方法多一個有預設值的參數，新增選用欄位。MINOR 可以替 Protocol 新增選用的掛鉤方法：外掛沒實作時框架走原本的方法。這不算「Protocol 多一個成員」。
+- 外掛的登記名稱建議帶專案前綴（例如 `rsna.auc`），避免與之後新增的內建名稱相同。
 - **不承諾**：型別標註的寫法、docstring、訊息措辭、清單沒列出的名稱與模組。
 - `tests/unit/test_public_api.py` 從程式碼產生同一份清單、跟這裡比對：上面寫出來的東西一變就失敗，寫成 `...` 的預設值改了、呼叫方式改了它看不出來，要人判。它失敗時先在 CHANGELOG 判定 MAJOR 或 MINOR，再用 `uv run python tests/unit/test_public_api.py --write` 重寫清單。
 
@@ -325,7 +326,7 @@ class mlverify.core.paths.DatasetPaths  [frozen dataclass]
     .prereg_dir [property]
     .prereg_log [property]
     .submit_yaml [property]
-    .submissions_log [property]
+    .configs_submissions_log [property]
     .submit_dir [property]
     .submission_dir(self, submission_id)
     .backup_dir [property]

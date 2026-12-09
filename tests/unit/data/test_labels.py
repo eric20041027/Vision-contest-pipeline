@@ -4,6 +4,8 @@ import pytest
 from typer.testing import CliRunner
 
 from helpers import det_samples, seed_tiny
+from mlverify.artifact.schema import ArtifactSpec
+from mlverify.artifact.writer import ArtifactWriter
 from mlverify.cli import app
 from mlverify.core.errors import IntegrityError, PlanMismatchError, ValidationFailed
 from mlverify.core.paths import DatasetPaths, artifact_dir
@@ -251,6 +253,25 @@ def test_a_tampered_or_absent_label_set_does_not_load(roots, tmp_path):
         load_label_set(roots.data, "nope")
 
 
+def _committed_summary(roots, label_set_id, doc):
+    spec = ArtifactSpec(kind="label_set", id=label_set_id, dataset="tiny", plan_id="fixed-v1")
+    with ArtifactWriter.create(spec, data_root=roots.data) as writer:
+        writer.write_json("label_set.json", doc)
+        writer.commit()
+
+
+def test_a_label_set_a_newer_mlverify_wrote_is_newer_format(roots, tmp_path):
+    _, plan = seed_tiny(roots)
+    res = create_label_set(_spec(roots, _csv(tmp_path / "a.csv", sorted(plan.ids_in("train")))))
+    doc = res.summary.model_dump(mode="json")
+    _committed_summary(roots, "newer", doc | {"future_field": 1})
+    with pytest.raises(ValidationFailed, match="^newer_format: label set has future_field"):
+        load_label_set(roots.data, "newer")
+    _committed_summary(roots, "broken", {k: v for k, v in doc.items() if k != "rows"})
+    with pytest.raises(ValidationFailed, match="^invalid: label_set/broken is not a label set"):
+        load_label_set(roots.data, "broken")
+
+
 runner = CliRunner()
 
 
@@ -269,7 +290,7 @@ def test_cli_labels(roots, tmp_path):
     ok = runner.invoke(app, [*base, "--file", str(f), "--id", "pseudo-v1"])
     assert ok.exit_code == 0, ok.output
     v = _verdict(ok.output)
-    assert v.startswith("VERDICT cmd=labels status=OK")
+    assert v.startswith("VERDICT cmd=data.labels status=OK")
     for part in (f"rows={len(train) + 1}", f"matched={len(train)}", "external=1"):
         assert part in v
     assert "reused=false" in v and "subsets=train" in v and "id=pseudo-v1" in v
@@ -320,7 +341,7 @@ def test_cli_a_file_where_no_row_matches_warns_but_is_kept(roots, tmp_path):
     for reused in ("false", "true"):
         r = runner.invoke(app, [*LABELS, "--file", str(f), "--id", "ext-v1"])
         v = _verdict(r.output)
-        assert r.exit_code == 0 and v.startswith("VERDICT cmd=labels status=WARN")
+        assert r.exit_code == 0 and v.startswith("VERDICT cmd=data.labels status=WARN")
         assert "matched=0" in v and "external=2" in v and f"reused={reused}" in v
         assert "no row matched a dataset sample" in r.output
     assert (artifact_dir(roots.data, "label_set", "ext-v1") / "manifest.json").is_file()

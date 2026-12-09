@@ -6,11 +6,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from pydantic import ValidationError
+
 from mlverify.artifact.ledger import append_supersession, row_for, supersession_of
 from mlverify.artifact.schema import RESERVED_NAMES, ArtifactManifest, ArtifactSpec, InputRef
 from mlverify.core.errors import IntegrityError, ValidationFailed
 from mlverify.core.hashing import sha256_file
 from mlverify.core.paths import artifact_dir, resolve_stored_path, store_path
+from mlverify.core.records import newer_format
 
 MANIFEST = "manifest.json"
 SPEC = "spec.json"
@@ -50,7 +53,8 @@ def load_manifest(data_root: Path, kind: str, artifact_id: str) -> ArtifactManif
     try:
         manifest = ArtifactManifest.model_validate_json(path.read_text(encoding="utf-8"))
     except ValueError as e:
-        raise ValidationFailed(f"bad manifest: {e}", location=str(path)) from e
+        hint = newer_format(e, "manifest") if isinstance(e, ValidationError) else None
+        raise ValidationFailed(hint or f"bad manifest: {e}", location=str(path)) from e
     if manifest.spec.kind != kind or manifest.spec.id != artifact_id:
         raise IntegrityError(
             f"mismatch: {path} says it is {manifest.spec.kind}/{manifest.spec.id}",

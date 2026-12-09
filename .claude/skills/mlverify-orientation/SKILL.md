@@ -27,7 +27,7 @@ mlverify 管**流程、身分、證據與治理**：資料 → 切分 → 訓練
 2. 每個命令以 `VERDICT cmd=… status=OK|WARN|FAIL|ABORT k=v…` 收尾：OK/WARN exit 0、FAIL 1（資料或行為不合格，沒動手）、ABORT 2（環境或程式）。`--json` 時 JSON 到 stdout、VERDICT 到 stderr。命令永不互動提問。
 3. 核心 venv 只裝 mlverify；訓練框架各自 venv、editable 裝 mlverify；量測 venv 凍結後禁 install。
 
-`judge status=OK` 只代表判決完成，準入看 `verdict=PASS|FAIL|INVALID`。integration 測試 `skipped` 不是 pass。
+`judge status=OK` 只代表判決完成，準入看 `verdict=PASS|FAIL|INVALID`。`reason=` 的字是 `newer_format` 的 FAIL 表示紀錄有這一版不認得的欄位、事件或更高的 `schema_version`：較新的 mlverify 寫的（升級這一版）或被手改過，不要改紀錄去遷就舊版。integration 測試 `skipped` 不是 pass。
 
 ## 四種不可變等級
 - **永不改**：`raw/<name>/`。

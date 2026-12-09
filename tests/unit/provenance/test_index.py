@@ -481,7 +481,7 @@ def test_sync_after_a_contest_adopts_the_shared_ledger_adds_its_checkpoint(roots
         created_at="2026-09-28T00:00:00.000Z",
     )
     dump_yaml_model(profile, paths.submit_yaml)
-    history = SubmissionLedger(paths.submissions_log)
+    history = SubmissionLedger(paths.configs_submissions_log)
     for text in ("staged by the only writer", "uploaded by the only writer"):
         history.append(LedgerRow(event="note", ts="2026-09-28T01:00:00.000Z", text=text))
     index = ProvenanceIndex(provenance_index_path(roots.data, roots.configs))

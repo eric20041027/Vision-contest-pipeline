@@ -17,6 +17,7 @@ from mlverify.artifact.writer import ArtifactWriter
 from mlverify.core.errors import IntegrityError, ValidationFailed
 from mlverify.core.hashing import sha256_file
 from mlverify.core.paths import DatasetPaths, artifact_dir, resolve_stored_path, validate_name
+from mlverify.core.records import newer_format
 from mlverify.data.dataset import Dataset
 from mlverify.data.schema import Sample, dump_sample
 from mlverify.data.source_audit import LoadedAudit, load_source_audit
@@ -360,7 +361,8 @@ def _parse_change(raw: bytes, directory: Path) -> SampleChange:
     try:
         return SampleChange.model_validate_json(raw.decode("utf-8"))
     except (ValidationError, ValueError) as e:
-        raise ValidationFailed(f"bad dataset diff: {e}", location=str(directory)) from e
+        hint = newer_format(e, "dataset diff change") if isinstance(e, ValidationError) else None
+        raise ValidationFailed(hint or f"bad dataset diff: {e}", location=str(directory)) from e
 
 
 def _stream_changes(
@@ -439,7 +441,8 @@ def _verify_committed_diff(
             (directory / SUMMARY_FILE).read_text(encoding="utf-8")
         )
     except (OSError, ValidationError, ValueError) as e:
-        raise ValidationFailed(f"bad dataset diff: {e}", location=str(directory)) from e
+        hint = newer_format(e, "dataset diff summary") if isinstance(e, ValidationError) else None
+        raise ValidationFailed(hint or f"bad dataset diff: {e}", location=str(directory)) from e
     if summary.artifact_id != artifact_id:
         raise IntegrityError(
             f"mismatch: dataset diff summary does not match artifact/events for {artifact_id!r}"

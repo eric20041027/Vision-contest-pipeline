@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 from typing import Literal, NamedTuple
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from mlverify.artifact import store
 from mlverify.artifact.schema import ArtifactSpec
@@ -22,6 +22,7 @@ from mlverify.core.errors import IntegrityError, ValidationFailed
 from mlverify.core.hashing import sha256_file
 from mlverify.core.legacy import VERSION_FIELD_ALIASES
 from mlverify.core.paths import DatasetPaths, artifact_dir
+from mlverify.core.records import newer_format, supported_schema
 from mlverify.core.time import stamp
 from mlverify.data.schema import DatasetCard
 
@@ -49,6 +50,11 @@ class SourceAudit(_Strict):
     line_count: int = Field(ge=0)
     created_at: str
     mlverify_version: str = Field(validation_alias=VERSION_FIELD_ALIASES)
+
+    @field_validator("schema_version")
+    @classmethod
+    def _schema(cls, value: int) -> int:
+        return supported_schema(value)
 
     @model_validator(mode="after")
     def _shape(self) -> SourceAudit:
@@ -220,8 +226,9 @@ def load_source_audit(
     try:
         audit = SourceAudit.model_validate_json((d / AUDIT_FILE).read_text(encoding="utf-8"))
     except ValueError as e:
+        hint = newer_format(e, "source audit") if isinstance(e, ValidationError) else None
         raise IntegrityError(
-            f"mismatch: bad source audit: {e}",
+            hint or f"mismatch: bad source audit: {e}",
             location=str(d / AUDIT_FILE),
             fields={"audit": artifact_id},
         ) from e
@@ -246,8 +253,9 @@ def load_source_audit(
             try:
                 row = IndexRow.model_validate_json(line)
             except ValueError as e:
+                hint = newer_format(e, "index row") if isinstance(e, ValidationError) else None
                 raise IntegrityError(
-                    f"mismatch: bad index row: {e}",
+                    hint or f"mismatch: bad index row: {e}",
                     location=f"{d / INDEX_FILE}:{lineno}",
                     fields={"audit": artifact_id},
                 ) from e

@@ -11,6 +11,7 @@ from pydantic import BaseModel, ValidationError
 from mlverify.core.atomic import append_whole_line
 from mlverify.core.errors import ValidationFailed
 from mlverify.core.hashing import sha256_text
+from mlverify.core.records import newer_format
 from mlverify.measure.schema import Reading
 
 _ModelT = TypeVar("_ModelT", bound=BaseModel)
@@ -41,7 +42,8 @@ def read_rows(path: Path, model_cls: type[_ModelT]) -> list[_ModelT]:
                 rows.append(model_cls.model_validate_json(line))
             except ValidationError as e:
                 raise ValidationFailed(
-                    f"bad ledger row: {e}", location=f"{path.name}:{lineno}"
+                    newer_format(e, "ledger row") or f"bad ledger row: {e}",
+                    location=f"{path.name}:{lineno}",
                 ) from e
     return rows
 

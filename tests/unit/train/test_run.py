@@ -1211,24 +1211,25 @@ def _disk_spec(roots, work, script, **kw):
 @pytest.mark.parametrize(
     ("script", "marker"), [(NO_SPACE, "No space left on device"), (WIN_FULL, "[WinError 112]")]
 )
-def test_a_child_that_ran_out_of_disk_fails_with_disk_full(roots, work, script, marker):
+def test_a_child_that_ran_out_of_disk_fails_with_child_disk_full(roots, work, script, marker):
     _seed(roots)
     res = train_run(_disk_spec(roots, work, script))
     assert res.attempt.status == "failed" and res.disk_failure.key == "disk_full"
     assert res.disk_failure.evidence == "console" and res.disk_failure.marker == marker
     assert res.disk_failure.reason.startswith(
-        "disk_full: the command exited 1 and its console says"
+        "child_disk_full: the command exited 1 and its console says"
     )
     [note] = _disk_notes(roots)
     assert (note["key"], note["marker"], note["free_bytes"]) == ("disk_full", marker, ROOMY_BYTES)
     assert note["attempt"] == 1 and note["ts"].endswith("Z")
 
 
-def test_a_badbit_child_on_a_low_disk_fails_with_low_disk(roots, work, monkeypatch):
+def test_a_badbit_child_on_a_low_disk_fails_with_child_low_disk(roots, work, monkeypatch):
     _seed(roots)
     on_line = _space_after_child(monkeypatch, 2)
     res = train_run(_disk_spec(roots, work, BADBIT, on_line=on_line))
     assert res.attempt.status == "failed" and res.disk_failure.key == "low_disk"
+    assert res.disk_failure.reason.startswith("child_low_disk: the command exited 1 with")
     assert "may have filled" in res.disk_failure.reason
     assert res.disk_failure.evidence is None and res.disk_failure.marker is None
     assert [(n["key"], n["marker"], n["free_bytes"]) for n in _disk_notes(roots)] == [

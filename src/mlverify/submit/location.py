@@ -55,7 +55,7 @@ def locate(paths: DatasetPaths, profile: PlatformProfile) -> Path:
     their history from the quota and the guards, and adopt -- one shot -- could never merge it
     afterwards."""
     if profile.ledger == "configs":
-        return paths.submissions_log
+        return paths.configs_submissions_log
     shared = shared_ledger(paths)
     check_shared_not_directory(shared)
     if not shared.is_file():

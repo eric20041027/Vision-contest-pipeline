@@ -190,7 +190,7 @@ def test_benchmark_authorize_full_job_then_stage(pair, roots, tmp_path, proj, wo
     stage += ["--test-run", "R2.test"]
     r, v = _cli(*stage, code=1)  # R2 is snapshot; its test twin was ingested with no code
     assert "status=FAIL" in v and "code_required:" in v and "run=R2.test" in v
-    assert not paths.submission_dir("S1").exists() and not paths.submissions_log.exists()
+    assert not paths.submission_dir("S1").exists() and not paths.configs_submissions_log.exists()
 
     _ingest(pair, "R2.test", *twin, "--replace", "--code", f"cwd={snapshot}")
     weights = {run: load_run(roots.data, run).source.weights_hash for run in ("R2", "R2.test")}

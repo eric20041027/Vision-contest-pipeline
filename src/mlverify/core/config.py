@@ -11,6 +11,7 @@ from pydantic import BaseModel, ValidationError
 
 from mlverify.core.atomic import replace_text
 from mlverify.core.errors import ValidationFailed
+from mlverify.core.records import newer_format
 
 _ModelT = TypeVar("_ModelT", bound=BaseModel)
 
@@ -41,7 +42,7 @@ def load_yaml_model(path: Path, model_cls: type[_ModelT]) -> _ModelT:
     try:
         return model_cls.model_validate(data)
     except ValidationError as e:
-        raise ValidationFailed(str(e), location=str(path)) from e
+        raise ValidationFailed(newer_format(e, path.name) or str(e), location=str(path)) from e
 
 
 def dump_yaml_text(model: BaseModel) -> str:

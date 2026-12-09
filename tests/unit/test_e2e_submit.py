@@ -183,7 +183,7 @@ def test_manual_platform_story(pair):
     assert r.exit_code == 1 and "locked" in _verdict(r.output)
     r = _run("status", "--dataset", "beach-test")
     assert "current=S1" in _verdict(r.output) and "locked=true" in _verdict(r.output)
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     events = [row.event for row in led.rows]
     assert events.count("staged") == 3 and events.count("uploaded") == 4
     assert events[-3:] == ["final", "lock", "uploaded"]
@@ -296,7 +296,7 @@ def test_kaggle_platform_story(pair, tmp_path, monkeypatch):
     outputs.append(r.output)
     assert r.exit_code == 0, r.output
     assert "chosen=S1,S2" in _verdict(r.output) and "needs_reupload" not in _verdict(r.output)
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     assert len(led.of("uploaded")) == 2
     assert len(led.of("foreign")) == 2 and len(led.foreign_refs()) == 1  # two snapshots, one ref
     assert led.latest_score("S1").source == "platform"
@@ -350,7 +350,7 @@ def test_kaggle_selection_by_ref_then_gc_scan(pair, tmp_path, monkeypatch):
     assert r.exit_code == 0 and "confirmed=true" in _verdict(r.output)
     r = _run("sync", "--dataset", "beach-test")
     assert r.exit_code == 0, r.output
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     assert led.refs_of("S1") == {"1"}  # the ref the platform gave this one shot
     _measure_holdout("good")
     r = _run("final", "--dataset", "beach-test")

@@ -5,6 +5,10 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
 ## 版本規則
 
 - **1.0 承諾的契約**：既有欄位的意思、既有的 VERDICT 欄位、既有的 `reason=` 字、exit code 的類別（0 = OK 或 WARN、1 = FAIL、2 = ABORT）、產物的佈局與 manifest、紀錄與台帳的形狀，以及 `docs/reference/python-api.md` 列出的公開 Python API（訓練腳本的 `Session` 與存取器、`ArtifactWriter`、`--plugin` 用的六個 `register_*` 與 Protocol：名稱、參數、欄位）。訊息措辭（`reason=` 字後面的說明）與人看的輸出不在承諾內；清單以外的 Python 模組與名稱都算內部。
+  - 同一個 `reason=` 字永遠對應同一個 status。沒有字的失敗，status 不在承諾內；之後的 MINOR 可以給它一個字。
+  - 舊版讀到它解析成固定欄位的紀錄（台帳列、卡、yaml、manifest、產物裡的 JSON 文件、`history.jsonl` 的事件）含有它不認得的欄位、事件，或更高的 `schema_version` 時，需要那份紀錄的命令 FAIL，`reason=` 的字是 `newer_format`；只列狀態的 `eval status` 與 `next` 把這樣的 run 卡（`next` 還有 `submit.yaml`）算成讀不動並以 WARN 結束。例外見 `docs/reference/cli.md` 開頭；讀不動的其他情況照舊。
+  - VERDICT 的文法見 `docs/reference/cli.md`。`--json` 的 `cmd`、`status`、`fields` 在承諾內，`result` 不在。
+  - 內建的登記項名稱可以在 MINOR 新增；與它同名的外掛會在載入時失敗，要改名。
 - **MAJOR（`X.0.0`）**：改掉承諾裡的任何一項，或移除命令、選項、欄位。對 Python API，是移除或改名清單上的名稱、參數、欄位，新增必填的參數或欄位，選用的變成必填，改預設值，或 Protocol 多一個成員、Protocol 方法多一個框架會傳的參數（全文在 `docs/reference/python-api.md`）。
 - **MINOR（`1.N.0`）**：新增欄位、事件、命令、選項、`reason=` 字、登記表項目、公開的 Python 名稱、使用者呼叫的函式多一個有預設值的參數、選用欄位，或新增擋捷徑的拒絕（1.x 接受的輸入之後可能拒絕，但一律用新的 `reason=` 字，不借用、不改既有字的意思）。讀舊產物的人靠這個數字判斷「有沒有新東西」；舊版讀到新版寫的紀錄仍然可能 FAIL。
 - **PATCH（`1.N.P`）**：不改寫入位元組、不改契約的修正——bug、訊息措辭、效能、測試、文件、內部重構。
@@ -48,6 +52,10 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
   `mlverify.cli_common`、`load_plan`、`export_subset`。
 - 舊版讀到新版寫的紀錄，仍然可能 FAIL（跟 0.x 一樣）。
 - 訊息措辭（`reason=` 字後面的說明）、人看的輸出、型別標註的寫法與 docstring 不在承諾內。
+- 同一個 `reason=` 字永遠對應同一個 status。沒有字的失敗，status 不在承諾內；之後的 MINOR 可以給它一個字。
+- 舊版讀到它解析成固定欄位的紀錄（台帳列、卡、yaml、manifest、產物裡的 JSON 文件、`history.jsonl` 的事件）含有它不認得的欄位、事件，或更高的 `schema_version` 時，需要那份紀錄的命令 FAIL，`reason=` 的字是 `newer_format`；只列狀態的 `eval status` 與 `next` 把這樣的 run 卡（`next` 還有 `submit.yaml`）算成讀不動並以 WARN 結束。例外見 `docs/reference/cli.md` 開頭；讀不動的其他情況照舊。
+- VERDICT 的文法見 `docs/reference/cli.md`。`--json` 的 `cmd`、`status`、`fields` 在承諾內，`result` 不在。
+- 內建的登記項名稱可以在 MINOR 新增；與它同名的外掛會在載入時失敗，要改名。
 
 ### 從 0.18 升上來
 
@@ -80,6 +88,19 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
    `artifact authorize --free` / `--set` 不做這個互換，對 0.18 的 basis 要寫舊名字（`…dist-vcp`）。
 10. **這個 repo 的開發環境**：測試用的環境變數改成 `MLVERIFY_TEST_PG_*`、`MLVERIFY_REALDATA_ROOT`、
    `MLVERIFY_REALDATA_CONFIGS`；只設舊名字時，PostgreSQL 與真實資料的測試會 skip。
+11. **比對 VERDICT 的腳本**：`data` 群組的 `cmd=` 變成 `data.<命令>`（`data audit` 每個檢查是
+    `data.audit.<檢查名>`），識別欄位從 `name=` 變成 `dataset=`；封槍之後的拒絕從 `locked:` 變成 `ledger_locked:`
+    （`locked:` 只剩等不到檔案鎖的 ABORT；`ledger_locked:` 裡含有 `locked:`，比對要比整個字，不要用子字串）；`backup manifest` 走訪漏檔從 `manifest_incomplete:` 變成
+    `walk_incomplete:`；失敗的 `submit stage` 把快照 id 放在 `snapshot=`，`code=` 只放等級；訓練命令失敗後
+    `train run` 對磁碟的兩個診斷從 `disk_full:`、`low_disk:` 變成 `child_disk_full:`、`child_low_disk:`（不帶前綴的
+    兩個字只剩 ABORT；新字裡含有舊字，要分辨就比整個字）。比對舊名字的腳本要改。
+12. **Python 腳本**：`DatasetPaths.submissions_log` 改成 `DatasetPaths.configs_submissions_log`。
+13. **判決列的四個新欄位**：`eval judge` 寫的列多 `prereg_sha256`、`t_min`、`min_bases`、`plan_id`。0.18 以前的
+    mlverify 讀到新的判決列會 FAIL，所以讀寫同一個 data root 的每個 checkout 先一起升級，再跑第一個 1.0 的
+    `eval judge`。
+14. **新的拒絕**：新建 id 或 evidence 名稱時，結尾是 `.`、或第一個 `.` 之前是 Windows 保留裝置名的名字被拒絕；
+    已經存在的 run、產物、dataset 與 evidence 名稱照常讀、照常用。指標參數的 key 或 value 含 `,`、`=`、`|` 或
+    換行時被拒絕；錯誤帶的 `status` 不是 FAIL 或 ABORT 時，命令以 ABORT 收尾。細節見 Changed 的「輸入的邊界」。
 
 ### Added
 
@@ -113,6 +134,17 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
   VERDICT 也帶這個欄位。`already_measured:`（同一份預測在別的 run id 底下量過的那一種）的 VERDICT 多
   `run=<候選>`。
 - 警告行的鍵 `code_snapshot_reason=<label>:<reason>`（不是 VERDICT 欄位）。
+- **讀到比自己新的紀錄**：mlverify 解析成固定欄位的紀錄（台帳列、卡、yaml、manifest、產物裡的 JSON 文件，以及
+  `history.jsonl` 的事件）有這一版不認得的欄位、不認得的事件，或 `schema_version` 比這一版支援的大時，需要那份
+  紀錄的命令 FAIL `newer_format:`，訊息說是哪一份、哪個欄位，以及「較新的 mlverify 寫的（升級這一版），或被手改
+  過」；`eval status` 與 `next` 把這樣的 run 卡（`next` 還有 `submit.yaml`）算成讀不動、以 WARN 結束。
+  `history.jsonl` 裡不是 `replace` 的事件以前略過，現在 FAIL `newer_format:`，沒有 `event` 的列 FAIL
+  `bad ledger row`；`label_set.json` 讀不動以前是沒有字的 ABORT，現在是 FAIL `newer_format:` 或 `invalid:`。
+  `dataset.yaml`、存取收據、來源稽核與 dataset diff 的 `schema_version` 以前不檢查，現在不是 1 就拒絕；程式碼
+  追蹤的模型也一樣，但讀它的地方把讀不動的追蹤當成不算數（等級是 `snapshot`，不 FAIL）。例外的清單在
+  `docs/reference/cli.md` 開頭。其他讀不動的紀錄照舊是原本的訊息（`bad ledger row`、`mismatch:` 等）。寫入的位元組
+  不變；0.17 與 0.18 寫的紀錄照常讀。
+- **一個 `reason=` 字只對一個 status**：以前有四個字各對兩種 status。封槍之後 `submit` 拒絕寫入，改成 FAIL `ledger_locked:`（原本是 FAIL `locked:`）；`locked:` 現在只剩一個意思，等不到台帳鎖或同一個程序重入同一把鎖的 ABORT。`backup manifest` 建完自檢發現走訪漏了 run 登記的檔，改成 ABORT `walk_incomplete:`（原本是 ABORT `manifest_incomplete:`）；`manifest_incomplete:` 現在只剩「清單列的檔比 run 登記的少」的 FAIL（`backup verify`、tier 3 `backup push`）。`train run` 在訓練命令失敗後對磁碟的兩個診斷，改成 FAIL `child_disk_full:`（console 有磁碟滿的字樣，`disk_evidence=console`）與 FAIL `child_low_disk:`（可用空間低於 `--min-free-gib`）（原本是 FAIL `disk_full:` 與 FAIL `low_disk:`）；`low_disk:` 現在只剩第一次寫入前可用空間不足的 ABORT，`disk_full:` 只剩 mlverify 自己的紀錄寫不下的 ABORT。字不帶 `child_` 是 mlverify 自己停下，帶 `child_` 是訓練命令失敗後的診斷。`train.log.jsonl` 的 `note` 事件照舊寫 `key=disk_full` 或 `key=low_disk`，紀錄的位元組不變。`tests/unit/test_reason_words.py` 掃原始碼裡兩種字：錯誤類別建構呼叫的字（丟出的），與命令放在結果裡的字（回傳的：指定給 `reason` 鍵或以 `reason=` 傳入的字串、`backup verify` 的 `REASONS`）。丟出的字出現在兩種 status 下就失敗；回傳的字要列在測試的表裡、寫明 status，表裡沒有、表裡多了掃不到的，或同一個字回傳與丟出的 status 不同，都失敗。
 - `scripts/rename_to_mlverify.py`：把 repo 從舊名字改成新名字的腳本（可重跑、第二次沒有差異；`--check` 唯讀）。
 - `docs/reference/python-api.md`：公開 Python API 的清單（每個名稱的參數、欄位與 Protocol 成員）與它的版本規則；
   `tests/unit/test_public_api.py` 比對程式碼與清單，公開 API 一變就失敗。
@@ -134,6 +166,14 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
   `vcp_version` 也一樣）；開封存子集台帳的 `caller` 寫成 `mlverify eval measure` 等新名字；console 與 stderr 的
   前綴 `[vcp]` → `[mlverify]`；PostgreSQL 的 schema、版本標記與 writer lock key。
 - 不變：程式碼快照身分的前綴 `vcp-code/1`，所以同一份程式碼的快照 id 不變；票號 `VCP-nnn`。
+
+公開的 Python API：
+
+- `DatasetPaths.submissions_log` 改名為 `configs_submissions_log`。它一直指向 configs root 底下的
+  `configs/datasets/<test>/submissions.jsonl`，也就是 `submit.yaml` 寫 `ledger: configs` 時在用的台帳；
+  `ledger: shared` 時在用的台帳在 `<data_root>/submit/<test>/submissions.jsonl`，這個檔 mlverify 不再讀，
+  舊名字在那個模式下指到錯的檔。路徑與命令讀寫哪個檔都沒變；腳本用 `.submissions_log` 的要改成
+  `.configs_submissions_log`。備份清單裡的角色字串 `submissions_log` 不變。
 
 exit code：
 
@@ -196,6 +236,11 @@ VERDICT 的值：
 
 寫下或推導出的資料：
 
+- 判決列多四個欄位：`prereg_sha256`（判決時這個 configs root 的主張在 `prereg.log.jsonl` 第一列的 sha256）、
+  `t_min`、`min_bases`、`plan_id`（沒有讀數可配對時是 null）。`eval judge` 的 `already_judged:`、`eval status`、
+  `eval report`、`submit stage` / `final` 與 `next` 只算這個 configs root 的主張底下做的判決列：sha 對不上、或 id
+  不是這裡登記過的主張的列不算（另一個 checkout 用同 id 但較寬的主張判出的 PASS 不再准入），`eval status` 以
+  `foreign_judgements=` 計數；沒有 sha 的列（0.18 以前寫的）照舊算。
 - 同一個名稱有多列 evidence 時，目前那一列由最新的 `attached_at` 決定（以前依清單順序）；`add_ref` 跟目前那一列
   比對。0.17 / 0.18 寫的紀錄行為不變，例外是清單順序與 `attached_at` 順序不一致的舊紀錄。
 - `env.<n>.json` 的 `distributions` 依正規化名稱排序；探測環境不再從工作目錄 import `torch`。
@@ -203,6 +248,17 @@ VERDICT 的值：
 - `data labels` 的空白 `meta.<key>` 不再撞成 `duplicate_id:`。
 - 兩個內容逐位元相同的程式碼 root 不再誤報 `code_outside:`。
 - 無法解析資料根目錄時（例如 `renamed:`），stderr 不再先印一整段 traceback；VERDICT 照樣印出原因。
+
+命令列輸出：
+
+- `data` 群組的 VERDICT 與其他群組一樣用 `<群組>.<命令>`：`data.import`、`data.validate`、`data.diff`、`data.split`、
+  `data.lineage`、`data.export`、`data.labels`、`data.audit`、`data.materialize`；`data audit` 每個檢查的行是
+  `data.audit.<檢查名>`（以前是 `audit.<檢查名>`）。
+- `data` 群組的 VERDICT 以 `dataset=` 說資料集（以前是 `name=`），失敗時也帶；選項 `--name` 不變，另收 `--dataset`
+  當同義字。
+- `submit stage --code` 的失敗與 `code_required:`（kernel 沒給 `--code`）把快照 id 放在 `snapshot=`（以前是
+  `code=`；不用 `code_snapshot=`，`train run` 的 `code_snapshot=` 是 `ok` / `partial` / `none`，不混用）；`code=` 只放程式碼等級。
+- `docs/reference/cli.md` 新增「VERDICT 的文法」一節，寫下 VERDICT 行與 `--json` 的承諾。
 
 匯入：
 
@@ -213,6 +269,28 @@ VERDICT 的值：
 - DICOM 匯入的 `--opt glob=` 以 `**` 結尾時，在每個 Python 版本都是底下所有檔案。以前 3.11、3.12 比對不到而
   FAIL `no files match`，3.13 起才匯入。`**` 夾在名字裡（`**.dcm`、`***`）一律 FAIL；以前 3.11、3.12 直接
   丟例外，3.13 起當成 `*`。
+
+輸入的邊界：
+
+- 丟出的錯誤自己帶的 `status` 不是 `FAIL` 或 `ABORT`（例如寫成 `OK`，或一個沒定義的字）時，命令以 `ABORT`、exit 2
+  收尾，不再用那個字當 VERDICT 的 status、以 exit 0 結束。內建的錯誤類別本來就只用 `FAIL` 與 `ABORT`，
+  只有自己定義 `MLverifyError` 子類別的 `--plugin` 會碰到。
+- 新建的名字再多拒絕兩種：結尾是 `.` 的，以及第一個 `.` 之前的部分是 Windows 的保留裝置名的——`CON`、`PRN`、
+  `AUX`、`NUL`、`COM1` 到 `COM9`、`LPT1` 到 `LPT9`，不分大小寫，帶副檔名也算（`nul.txt`、`con.tar.gz`）。
+  `console`、`com10`、`v1.0` 這類只是長得像的照舊可用。新建指的是：`data import` 的新 dataset、`data split`
+  的 plan、`train run` 與 `eval ingest` 的新 run、`eval preregister` 的主張、`fuse recipe` 的配方、
+  `submit stage` 的提交、`backup manifest` 的清單、`ArtifactWriter` 新開的產物 id（`artifact create`、
+  `artifact authorize`、`data labels`、`data diff` 都經過它）與還沒有產物的 kind，以及 run 還沒有的 evidence
+  名稱（`--evidence NAME=PATH`、`Session.attach_evidence`）。訊息還是以 `invalid name` 開頭，status 還是 FAIL。
+  已經存在的名字照常讀、照常用（`--resume`、`--replace`、重新 import 都行）；mlverify 從既有名字組出來的 id
+  （`fuse build` 預設的融合 run `fuse-<配方>`、`fuse ablate` 的變體與准入主張、evidence 副本、存取收據、程式碼追蹤）
+  也不檢查；`fuse build --run` 自己指定的新 run id 目前也不檢查。原因：Windows 會把結尾的點
+  丟掉（`a.` 與 `a` 變成同一個目錄）；保留裝置名在 Windows 11 上大多建得起來（試過只有單獨的 `nul` 不行），
+  但舊版 Windows 與照舊規則走的工具（檔案總管、壓縮檔、同步軟體）可能把它當成裝置。
+- 指標的 `--params`（`eval measure`、`eval anchor`、`eval sigma`、`eval preregister` 與 `submit.yaml` 的 `metric_params`）
+  的 key 或 value 含 `,`、`=`、`|` 或換行時 FAIL，`reason=` 字是既有的 `invalid:`（`ValidationFailed`）。
+  讀數的 id 由 `k=v` 以 `,` 串起來、再與其他欄位以 `|` 串成，這樣的參數讓兩組不同的參數得到同一個 id。
+  內建指標的參數不含這些字元，只有 `--plugin` 登記的指標與手寫的值會碰到；已經寫進台帳的讀數不受影響。
 
 ### 讀舊紀錄
 

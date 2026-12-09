@@ -479,6 +479,7 @@ def test_train_run_cli_free_gib_and_min_free_gib(roots, tmp_path, monkeypatch):
     r = _run(work, run="r2")
     v = _verdict(r.output)
     assert r.exit_code == 2 and "status=ABORT" in v and "low_disk:" in v and "run=r2" in v
+    assert "child_low_disk" not in v  # the plain word: mlverify itself stopped
     assert "free_gib=2.0" in v and "min_free_gib=10.0" in v and "disk_path=" in v
     assert not (roots.data / "runs" / "r2").exists()
     r = _run(work, "--min-free-gib", "0", run="r2")
@@ -513,7 +514,7 @@ def test_train_run_help_documents_min_free_gib(roots):
     assert "--min-free-gib" in out and "0" in out
 
 
-def test_train_run_cli_names_disk_full(roots, tmp_path):
+def test_train_run_cli_names_child_disk_full(roots, tmp_path):
     seed_det(roots)
     work = tmp_path / "work"
     work.mkdir()
@@ -526,13 +527,13 @@ def test_train_run_cli_names_disk_full(roots, tmp_path):
     v = _verdict(r.output)
     assert r.exit_code == 1 and "status=FAIL" in v and "disk_evidence=console" in v
     assert "free_gib=" in v
-    assert 'reason="disk_full: the command exited 1 and its console says' in v
+    assert 'reason="child_disk_full: the command exited 1 and its console says' in v
     assert "; free space, then --resume" in r.output
 
 
-def test_train_run_cli_names_low_disk_after_a_failed_command(roots, tmp_path, monkeypatch):
+def test_train_run_cli_names_child_low_disk_after_a_failed_command(roots, tmp_path, monkeypatch):
     """A child that fails without a disk word, on a disk that dropped below the bar after it
-    started: the VERDICT stays FAIL and says ``low_disk:`` with no ``disk_evidence=``."""
+    started: the VERDICT stays FAIL and says ``child_low_disk:`` with no ``disk_evidence=``."""
     seed_det(roots)
     work = tmp_path / "work"
     work.mkdir()
@@ -551,7 +552,7 @@ def test_train_run_cli_names_low_disk_after_a_failed_command(roots, tmp_path, mo
     r = _run(work, code="1")
     v = _verdict(r.output)
     assert r.exit_code == 1 and "status=FAIL" in v and "run=r1" in v and "exit_code=1" in v
-    assert 'reason="low_disk: the command exited 1 with 2.0 GiB free' in v
+    assert 'reason="child_low_disk: the command exited 1 with 2.0 GiB free' in v
     assert "(below --min-free-gib 10); the disk may have filled" in v
     assert "disk_evidence=" not in v and "disk_full" not in v
 
@@ -574,3 +575,4 @@ def test_train_run_cli_aborts_when_mlverify_itself_cannot_write(roots, tmp_path,
     v = _verdict(r.output)
     assert r.exit_code == 2 and "status=ABORT" in v and "disk_evidence=mlverify" in v
     assert "run=r1" in v and "disk_full: mlverify could not write its own record" in v
+    assert "child_disk_full" not in v  # the plain word: mlverify itself stopped

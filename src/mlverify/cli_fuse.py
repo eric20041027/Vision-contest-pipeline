@@ -19,7 +19,7 @@ from mlverify.cli_common import (
 )
 from mlverify.core.errors import ValidationFailed
 from mlverify.core.log import FieldValue, Status
-from mlverify.core.paths import DatasetPaths
+from mlverify.core.paths import DatasetPaths, validate_new_name
 from mlverify.core.time import stamp
 from mlverify.data.dataset import Dataset
 from mlverify.data.split import load_plan
@@ -70,6 +70,7 @@ def recipe_cmd(
         require_payload(fuser, ds.card.task)
         effective = resolve_params(fuser, parse_opts(params, "--params"))
         members = [parse_member(item) for item in member]
+        validate_new_name(recipe_id)  # the command only writes a new recipe
         try:
             recipe = Recipe(
                 recipe_id=recipe_id,

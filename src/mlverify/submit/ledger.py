@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from mlverify.core.atomic import append_whole_line
 from mlverify.core.errors import ValidationFailed
+from mlverify.core.records import newer_format
 from mlverify.core.time import parse_stamp
 from mlverify.measure.ledger import read_rows
 from mlverify.submit.schema import LedgerRow
@@ -127,7 +128,10 @@ def _complete_rows(path: Path) -> list[LedgerRow]:
         try:
             rows.append(LedgerRow.model_validate_json(line))
         except ValidationError as e:
-            raise ValidationFailed(f"bad ledger row: {e}", location=f"{path.name}:{lineno}") from e
+            raise ValidationFailed(
+                newer_format(e, "ledger row") or f"bad ledger row: {e}",
+                location=f"{path.name}:{lineno}",
+            ) from e
     return rows
 
 

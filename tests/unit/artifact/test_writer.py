@@ -6,7 +6,7 @@ import pytest
 from mlverify.artifact import store
 from mlverify.artifact.clean import clean
 from mlverify.artifact.schema import ArtifactSpec, FailureRecord, InputRef, SpecRecord
-from mlverify.artifact.writer import ArtifactWriter
+from mlverify.artifact.writer import ArtifactWriter, open_derived
 from mlverify.core import atomic
 from mlverify.core.errors import IntegrityError, ValidationFailed
 from mlverify.core.hashing import sha256_file
@@ -218,3 +218,21 @@ def test_failure_record_does_not_resurrect_a_removed_directory(roots):
         art2.write_text("a.txt", "a")
         art2.commit()
     assert store.load_manifest(roots.data, "receipt", "r1") == art2.manifest
+
+
+def test_a_new_id_or_kind_named_like_a_windows_device_is_refused(roots):
+    with pytest.raises(ValidationFailed, match="^invalid name 'con'"):
+        ArtifactWriter.create(_spec(id="con"), data_root=roots.data)
+    with pytest.raises(ValidationFailed, match="^invalid name 'aux'"):
+        ArtifactWriter.create(_spec(kind="aux"), data_root=roots.data)
+    assert not (roots.data / "artifacts" / "aux").exists()
+
+
+def test_an_existing_kind_or_a_derived_id_keeps_the_0_18_rule(roots):
+    # a kind 0.18 created takes new artifacts; an id derived from a 0.18 run id is written
+    (roots.data / "artifacts" / "aux").mkdir(parents=True)
+    with ArtifactWriter.create(_spec(kind="aux"), data_root=roots.data) as art:
+        art.commit()
+    with open_derived(_spec(id="aux.v1-a2-1"), data_root=roots.data) as art:
+        art.commit()
+    assert store.load_manifest(roots.data, "receipt", "aux.v1-a2-1").spec.id == "aux.v1-a2-1"

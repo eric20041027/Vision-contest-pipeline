@@ -5,10 +5,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from pydantic import ValidationError
+
 from mlverify.backup.schema import FileEntry, Manifest
 from mlverify.core.atomic import write_once_text
 from mlverify.core.errors import ValidationFailed
 from mlverify.core.paths import DatasetPaths
+from mlverify.core.records import newer_format
 from mlverify.core.time import utc_now
 
 
@@ -40,7 +43,8 @@ def load_manifest(paths: DatasetPaths, manifest_id: str) -> Manifest:
     try:
         return Manifest.model_validate_json(path.read_text(encoding="utf-8"))
     except ValueError as e:
-        raise ValidationFailed(f"bad manifest: {e}", location=str(path)) from e
+        hint = newer_format(e, "manifest") if isinstance(e, ValidationError) else None
+        raise ValidationFailed(hint or f"bad manifest: {e}", location=str(path)) from e
 
 
 def local_path(entry: FileEntry, data_root: Path, configs_root: Path) -> Path:

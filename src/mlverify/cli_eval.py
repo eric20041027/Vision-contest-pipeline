@@ -22,7 +22,7 @@ from mlverify.cli_common import (
 )
 from mlverify.core.errors import ValidationFailed
 from mlverify.core.log import FieldValue, Status
-from mlverify.core.paths import DatasetPaths
+from mlverify.core.paths import DatasetPaths, validate_new_name
 from mlverify.core.time import stamp
 from mlverify.data.evidence_ref import evidence_count, labels_field
 from mlverify.measure.anchors import anchor_key, set_anchor
@@ -490,6 +490,7 @@ def preregister_cmd(
                 f"--class must be one of {COMPONENT_CLASSES}, got {component_class!r}"
             )
         paths = DatasetPaths.resolve(dataset, data_root=data_root, configs_root=configs_root)
+        validate_new_name(prereg_id)  # preregister only writes a new claim
         try:
             pr = PreRegistration(
                 prereg_id=prereg_id,
@@ -630,6 +631,8 @@ def status_cmd(
             fields["provenance_failed"] = len(st.provenance_failed)
         if st.orphans:
             fields["orphans"] = ",".join(st.orphans)
+        if st.foreign_judgements:
+            fields["foreign_judgements"] = st.foreign_judgements
         for key, value in st.sigma.items():
             fields[f"sigma[{key}]"] = value
         human = [
@@ -637,6 +640,12 @@ def status_cmd(
             for p in st.orphans
         ]
         human += [f"unreadable run card (not counted in runs=): {p}" for p in st.unreadable]
+        if st.foreign_judgements:
+            # Another checkout's claim text of the same id (C-3): a fact, not a fault here.
+            human.append(
+                f"{st.foreign_judgements} judgement row(s) were made under another claim text "
+                "and are not counted"
+            )
         human += [
             f"provenance unavailable for run {run}: {msg} code={st.code.get(run, 'declared')}"
             for run, msg in st.provenance_failed.items()

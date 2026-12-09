@@ -10,11 +10,14 @@ from typer.testing import CliRunner
 
 import mlverify
 from helpers import CATS, det_samples, write_dicom_study, write_exif_image, write_images
+from mlverify.artifact.schema import ArtifactSpec
+from mlverify.artifact.writer import ArtifactWriter
 from mlverify.cli import app, parse_opts, render_table
 from mlverify.cli_common import CmdResult, run_command
 from mlverify.core.build import build_info, build_string
-from mlverify.core.errors import ValidationFailed
+from mlverify.core.errors import MLverifyError, ValidationFailed
 from mlverify.core.legacy import ENV_RENAMED
+from mlverify.core.paths import artifact_dir
 from mlverify.data.dataset import write_samples_jsonl
 from mlverify.data.exporters import EXPORTERS, ExportOutput, register_exporter
 from mlverify.data.importers import IMPORTERS, get_importer, register_importer
@@ -85,12 +88,13 @@ def test_import_validate_split_lineage_flow(roots, tmp_path):
     r = _import_tiny(roots, tmp_path)
     assert r.exit_code == 0, r.output
     v = _last_verdict(r.output)
-    assert v.startswith("VERDICT cmd=import status=OK") and "samples=60" in v
+    assert v.startswith("VERDICT cmd=data.import status=OK") and "samples=60" in v
     assert "source_audit=src-tiny-" in v and "source_audit_state=created" in v
 
     r = runner.invoke(app, ["data", "validate", "--name", "tiny"])
     v = _last_verdict(r.output)
     assert r.exit_code == 0 and "status=OK" in v and "source_audit_state=reused" in v
+    assert "dataset=tiny" in v and " name=" not in v
 
     r = runner.invoke(
         app, ["data", "split", "--name", "tiny", "--plan-id", "fixed-v1", "--seed", "1"]
@@ -123,14 +127,14 @@ def test_json_mode_puts_result_on_stdout(roots, tmp_path):
     assert r.exit_code == 0
     json_line = next(line for line in r.stdout.splitlines() if line.startswith("{"))
     doc = json.loads(json_line)
-    assert doc["cmd"] == "validate" and doc["status"] == "OK"
+    assert doc["cmd"] == "data.validate" and doc["status"] == "OK"
     assert doc["fields"]["samples"] == 60 and doc["result"]["card"]["task"] == "det"
     assert (
         doc["fields"]["source_audit"].startswith("src-tiny-")
         and doc["result"]["source_audit"] == doc["fields"]["source_audit"]
     )
     assert "VERDICT" not in r.stdout
-    assert "VERDICT cmd=validate status=OK" in r.stderr
+    assert "VERDICT cmd=data.validate status=OK" in r.stderr
 
 
 def test_custom_subsets_and_failures(roots, tmp_path):
@@ -659,12 +663,12 @@ def test_audit_cli(roots, tmp_path):
     assert r.exit_code == 0, r.output
     # det_samples boxes are randint(1, 4) px wide/tall; the spec default min_box_px=2.0
     # legitimately flags the w=1 / h=1 ones as "tiny", so coords (and the overall run) WARN.
-    assert "VERDICT cmd=audit.coords status=WARN" in r.output
+    assert "VERDICT cmd=data.audit.coords status=WARN" in r.output
     assert "suspicious=" in r.output and "out_of_bounds=0" in r.output
-    assert "VERDICT cmd=audit.dedup status=OK" in r.output
-    assert "VERDICT cmd=audit.provenance status=OK" in r.output
+    assert "VERDICT cmd=data.audit.dedup status=OK" in r.output
+    assert "VERDICT cmd=data.audit.provenance status=OK" in r.output
     v = _last_verdict(r.output)
-    assert v.startswith("VERDICT cmd=audit status=WARN") and "dedup=OK" in v
+    assert v.startswith("VERDICT cmd=data.audit status=WARN") and "dedup=OK" in v
     assert "skipped=" not in v  # every check applies here, so the field is left out entirely
     assert (roots.data / "datasets" / "tiny" / "cache" / "audit" / "summary.json").is_file()
     r = runner.invoke(app, ["data", "audit", "--name", "tiny", "--against", "missing"])
@@ -675,11 +679,12 @@ def test_audit_cli(roots, tmp_path):
     doc = json.loads(next(line for line in r.stdout.splitlines() if line.startswith("{")))
     assert doc["result"]["checks"]["dedup"]["status"] == "OK"
     assert doc["result"]["skipped"] == []
-    assert "VERDICT cmd=audit.coords" in r.stderr and "VERDICT cmd=audit status=WARN" in r.stderr
+    assert "VERDICT cmd=data.audit.coords" in r.stderr
+    assert "VERDICT cmd=data.audit status=WARN" in r.stderr
     assert "VERDICT" not in r.stdout
 
     r = runner.invoke(app, ["data", "audit", "--name", "tiny", "--min-box-px", "100"])
-    assert r.exit_code == 0 and "VERDICT cmd=audit.coords status=WARN" in r.output
+    assert r.exit_code == 0 and "VERDICT cmd=data.audit.coords status=WARN" in r.output
     assert "suspicious=" in r.output
 
 
@@ -945,3 +950,142 @@ def test_renamed_env_is_a_fail_verdict(monkeypatch, tmp_path):
     assert r.exit_code == 1
     verdict = _last_verdict(r.output)
     assert "status=FAIL" in verdict and "renamed:" in verdict
+
+
+_MISSING_DATASET_ARGS = {
+    "import": [
+        "--importer", "coco", "--src", "nowhere", "--license", "x", "--url", "x",
+        "--downloaded-at", "2026-01-01",
+    ],
+    "validate": [],
+    "diff": ["--from", "nosuch", "--to", "nosuch2"],
+    "split": ["--plan-id", "p"],
+    "lineage": ["--plan", "p", "--trained-on", "train"],
+    "export": ["--plan", "p", "--subset", "train", "--format", "coco", "--out", "out"],
+    "labels": [
+        "--plan", "p", "--subset", "train", "--file", "x.csv", "--id-field", "sample_id",
+        "--id", "l1",
+    ],
+    "audit": [],
+    "materialize": ["--mode", "npy"],
+}  # fmt: skip
+
+
+def _fail_data(roots, command, tmp_path, name_option="--name"):
+    extra = _MISSING_DATASET_ARGS[command]
+    args = ["data", command, *extra]
+    if command not in ("diff",):
+        args += [name_option, "nosuch"]
+    if command == "import":
+        args[args.index("nowhere")] = str(tmp_path / "nowhere")
+    if command == "export":
+        args[args.index("out")] = str(tmp_path / "out")
+    return runner.invoke(app, args)
+
+
+# `data lineage` on a missing dataset ends in ABORT (PlanMismatchError); the rest FAIL.
+_MISSING_DATASET_STATUS = {command: "FAIL" for command in _MISSING_DATASET_ARGS} | {
+    "lineage": "ABORT"
+}
+
+
+@pytest.mark.parametrize("command", list(_MISSING_DATASET_ARGS))
+def test_data_commands_are_named_data_dot(roots, tmp_path, command):
+    r = _fail_data(roots, command, tmp_path)
+
+    status = _MISSING_DATASET_STATUS[command]
+    assert f"VERDICT cmd=data.{command} status={status}" in r.output, r.output
+
+
+@pytest.mark.parametrize(
+    "command", ["import", "validate", "split", "lineage", "export", "audit", "materialize"]
+)
+def test_a_failed_data_command_names_its_dataset(roots, tmp_path, command):
+    r = _fail_data(roots, command, tmp_path)
+
+    verdict = _last_verdict(r.output)
+    assert "dataset=nosuch" in verdict and "name=" not in verdict, verdict
+
+
+def test_data_accepts_dataset_as_an_alias(roots, tmp_path):
+    by_dataset = _fail_data(roots, "validate", tmp_path, "--dataset")
+    by_name = _fail_data(roots, "validate", tmp_path, "--name")
+
+    assert _last_verdict(by_dataset.output) == _last_verdict(by_name.output)
+    assert "dataset=nosuch" in _last_verdict(by_dataset.output)
+
+
+def test_data_audit_lines_are_data_audit_dot(roots, tmp_path):
+    assert _import_tiny(roots, tmp_path, with_images=True).exit_code == 0
+
+    r = runner.invoke(app, ["data", "audit", "--name", "tiny"])
+
+    assert "cmd=data.audit.dedup" in r.output
+    assert _last_verdict(r.output).startswith("VERDICT cmd=data.audit status=")
+
+
+def test_reason_is_the_third_field_of_a_failure(roots, tmp_path):
+    r = _fail_data(roots, "validate", tmp_path)
+
+    assert _last_verdict(r.output).startswith("VERDICT cmd=data.validate status=FAIL reason=")
+
+
+def test_a_fail_a_command_reports_as_its_result_keeps_its_own_fields(roots):
+    """Grammar point 2's other half: a FAIL that is the command's answer (here a tampered
+    artifact) is not raised, so its fields come in the command's own order and a reason, when
+    there is one, is found by key."""
+    spec = ArtifactSpec(kind="evidence", id="note-1")
+    with ArtifactWriter.create(spec, data_root=roots.data) as art:
+        art.write_text("note.csv", "a")
+        art.commit()
+    (artifact_dir(roots.data, "evidence", "note-1") / "note.csv").write_bytes(b"b")
+    r = CliRunner().invoke(
+        app,
+        [
+            "artifact",
+            "verify",
+            "--kind",
+            "evidence",
+            "--id",
+            "note-1",
+            "--data-root",
+            str(roots.data),
+        ],
+    )
+    assert r.exit_code == 1, r.output
+    line = _last_verdict(r.output)
+    assert line.startswith("VERDICT cmd=artifact.verify status=FAIL kind=evidence id=note-1 ")
+    assert ' reason="mismatch: note.csv" ' in line
+
+
+class _ClaimsOk(MLverifyError):
+    status = "OK"  # type: ignore[assignment]
+
+
+class _ClaimsBroken(MLverifyError):
+    status = "BROKEN"  # type: ignore[assignment]
+
+
+def test_an_error_that_claims_ok_is_an_abort(capsys):
+    """A raised error must never end a command with exit 0: a status other than FAIL or ABORT
+    is the error class's mistake, and the command still ends with a VERDICT."""
+
+    def fn() -> CmdResult:
+        raise _ClaimsOk("not really fine")
+
+    with pytest.raises(typer.Exit) as ei:
+        run_command("t.claims_ok", False, None, fn)
+    assert ei.value.exit_code == 2
+    assert "status=ABORT" in _last_verdict(capsys.readouterr().out)
+
+
+def test_an_error_with_an_unknown_status_still_ends_with_a_verdict(capsys):
+    def fn() -> CmdResult:
+        raise _ClaimsBroken("a status nobody defined")
+
+    with pytest.raises(typer.Exit) as ei:
+        run_command("t.claims_broken", False, None, fn)
+    assert ei.value.exit_code == 2
+    out = capsys.readouterr().out
+    assert len([line for line in out.splitlines() if line.startswith("VERDICT ")]) == 1
+    assert "status=ABORT" in _last_verdict(out)

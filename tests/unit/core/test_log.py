@@ -231,3 +231,13 @@ def test_an_unwritable_log_file_is_handled_not_raised(tmp_path, monkeypatch):
     logger.info("nowhere to go")  # no exception
 
     assert len(handled) == 1
+
+
+def test_the_line_grammar_is_pinned():
+    v = Verdict(
+        cmd="x.y",
+        status="OK",
+        fields={"a": "b c", "n": 3, "f": 0.5, "t": True, "q": 'say "hi"', "e": ""},
+    )
+
+    assert v.line() == 'VERDICT cmd=x.y status=OK a="b c" n=3 f=0.5 t=true q="say \\"hi\\"" e=""'

@@ -15,6 +15,7 @@ from mlverify.core.atomic import is_tmp_name
 from mlverify.core.errors import ValidationFailed
 from mlverify.core.legacy import VERSION_FIELD_ALIASES
 from mlverify.core.paths import check_relative_path, validate_name
+from mlverify.core.records import supported_schema
 
 SCHEMA_VERSION = 1
 RESERVED_NAMES = frozenset({"manifest.json", "spec.json", "failure.json"})
@@ -185,10 +186,13 @@ class ArtifactManifest(_Strict):
     mlverify_version: str = Field(validation_alias=VERSION_FIELD_ALIASES)
     supersedes_sha256: str | None = None
 
+    @field_validator("schema_version")
+    @classmethod
+    def _schema(cls, value: int) -> int:
+        return supported_schema(value)
+
     @model_validator(mode="after")
     def _shape(self) -> ArtifactManifest:
-        if self.schema_version != SCHEMA_VERSION:
-            raise ValueError(f"schema_version {self.schema_version} is not {SCHEMA_VERSION}")
         names = [f.name for f in self.files]
         if len(set(names)) != len(names):
             raise ValueError("duplicate file names")

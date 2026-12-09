@@ -19,6 +19,7 @@ from mlverify.measure.sigma import (
     Estimator,
     SigmaContext,
     SigmaSpec,
+    estimate_id,
     estimate_sigma,
     estimate_sigma_result,
     latest_sigma,
@@ -339,3 +340,18 @@ def test_bootstrap_defaults_to_the_anchor_run_when_no_run_is_given(roots, tmp_pa
     )
     assert explicit.estimate_id == est.estimate_id and explicit.value == est.value
     assert len(ledger.read_text(encoding="utf-8").splitlines()) == before
+
+
+def test_estimate_id_is_pinned():
+    row = SigmaEstimate(
+        estimate_id="",
+        ts="2026-09-04T00:00:00.000Z",
+        plan_id="fixed-v1",
+        metric="coco_map",
+        params=PARAMS,
+        method="bootstrap",
+        value=0.0123,
+        inputs={"run": "r1", "resamples": 200, "seed": 7},
+        note="n",
+    )
+    assert estimate_id(row) == "39ae0d4110e982fb532f13c0cbc9b867d5f24ae085adba21862c9cafe9d8aa08"

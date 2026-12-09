@@ -62,7 +62,7 @@ def test_an_adopted_ledger_runs_forward_in_time_for_backup_verify(world):
     SubmissionLedger(other).append(
         LedgerRow(event="note", ts="2026-01-01T00:00:00.000Z", text="an older checkout")
     )
-    res = adopt(TEST, sources=[paths.submissions_log, other], **_kw(world))
+    res = adopt(TEST, sources=[paths.configs_submissions_log, other], **_kw(world))
     assert [r.event for r in SubmissionLedger(res.path).rows] == ["note", "staged"]
     manifest = build_manifest(TEST, "submission:S1", manifest_id="m2", **_kw(world)).manifest
     assert _ledgers(manifest) == [SHARED]

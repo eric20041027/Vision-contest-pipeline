@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from helpers import noisy_predictions
@@ -312,3 +314,36 @@ def test_a_removed_or_edited_claim_stops_the_baseline_gate_instead_of_opening_it
     path.write_bytes(kept)
     with pytest.raises(ValidationFailed, match="^unjudged_candidate: "):
         _as_baseline(pair, "bad")
+
+
+def _rewrite_pass(pair, **update):
+    """Replace ``p-good``'s PASS row with a copy holding ``update`` (``None`` drops the key, as
+    a 0.18 row has none of the four keys 1.0 added)."""
+    ledger = pair.eval_paths.measure_dir / JUDGEMENTS_LEDGER
+    (row,) = [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines()]
+    assert row["prereg_id"] == "p-good" and row["verdict"] == "PASS"
+    for key, value in update.items():
+        if value is None:
+            row.pop(key)
+        else:
+            row[key] = value
+    ledger.write_bytes((json.dumps(row) + "\n").encode("utf-8"))
+
+
+def test_a_pass_made_under_another_claim_text_does_not_admit(pair):
+    seed_eval_runs(pair)
+    seed_judgements(pair, bad_claim=False)
+    _rewrite_pass(pair, prereg_sha256="0" * 64)
+    good = load_run(pair.roots.data, "good")
+    with pytest.raises(ValidationFailed, match="^not_admitted:"):
+        admit(pair.roots.data, pair.eval_paths, good, None, "candidate", None)
+
+
+def test_a_pass_written_before_1_0_still_admits(pair):
+    seed_eval_runs(pair)
+    seed_judgements(pair, bad_claim=False)
+    _rewrite_pass(pair, prereg_sha256=None, t_min=None, min_bases=None, plan_id=None)
+    good = load_run(pair.roots.data, "good")
+    assert admit(pair.roots.data, pair.eval_paths, good, None, "candidate", None).admission == (
+        "PASS"
+    )

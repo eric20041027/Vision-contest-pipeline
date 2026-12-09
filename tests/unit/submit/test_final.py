@@ -11,7 +11,7 @@ from mlverify.core.time import parse_stamp, stamp, utc_now
 from mlverify.data.access.access import DatasetAccess
 from mlverify.measure.ledger import JUDGEMENTS_LEDGER, append_row
 from mlverify.measure.measure import MeasureSpec, measure_run
-from mlverify.measure.prereg import prereg_path
+from mlverify.measure.prereg import claim_shas, prereg_path
 from mlverify.measure.provenance import attach_receipts
 from mlverify.measure.runs import load_run, save_run
 from mlverify.submit import kernel
@@ -101,7 +101,7 @@ def uploaded(pair):
 def test_final_needs_sealed_readings(uploaded):
     with pytest.raises(ValidationFailed, match="no_sealed_readings"):
         final(TEST, **_kw(uploaded))
-    assert SubmissionLedger(uploaded.test_paths.submissions_log).of("final") == []
+    assert SubmissionLedger(uploaded.test_paths.configs_submissions_log).of("final") == []
 
 
 def test_final_picks_by_sealed_not_public(uploaded):
@@ -109,7 +109,7 @@ def test_final_picks_by_sealed_not_public(uploaded):
     _measure_holdout(uploaded, "bad")
     dry = final(TEST, dry_run=True, **_kw(uploaded))
     assert dry.chosen == ["S1"] and not dry.written and dry.needs_reupload == "S1"
-    led = SubmissionLedger(uploaded.test_paths.submissions_log)
+    led = SubmissionLedger(uploaded.test_paths.configs_submissions_log)
     assert led.of("final") == [] and led.lock_state() is None
     res = final(TEST, **_kw(uploaded))
     assert res.written and res.chosen == ["S1"] and res.unranked == []
@@ -120,7 +120,7 @@ def test_final_picks_by_sealed_not_public(uploaded):
     assert res.row.holdout_unseals >= 3 and res.row.metric == "accuracy"
     for sid in ("S1", "S2", "S3"):
         assert table[sid].staged_at == load_staged(uploaded.test_paths, sid).staged_at
-    led = SubmissionLedger(uploaded.test_paths.submissions_log)
+    led = SubmissionLedger(uploaded.test_paths.configs_submissions_log)
     assert led.lock_state().reason == "final" and led.latest_final().chosen == ["S1"]
     with pytest.raises(ValidationFailed, match="locked"):
         final(TEST, **_kw(uploaded))
@@ -179,7 +179,7 @@ def test_final_rejects_slots_below_one(uploaded):
         final(TEST, slots=0, dry_run=True, **_kw(uploaded))
     with pytest.raises(ValidationFailed, match="slots: must be >= 1"):
         final(TEST, slots=-1, dry_run=True, **_kw(uploaded))
-    assert SubmissionLedger(uploaded.test_paths.submissions_log).of("final") == []
+    assert SubmissionLedger(uploaded.test_paths.configs_submissions_log).of("final") == []
 
 
 def _entry(sid: str, sealed: float | None, public: float | None, staged_at: str) -> FinalEntry:
@@ -305,7 +305,7 @@ def test_final_does_not_rank_an_id_whose_newest_upload_errored(uploaded, failed,
     probe (probe, not_uploaded, errored, in that order)."""
     _measure_holdout(uploaded, "good")
     _measure_holdout(uploaded, "bad")
-    led = SubmissionLedger(uploaded.test_paths.submissions_log)
+    led = SubmissionLedger(uploaded.test_paths.configs_submissions_log)
     for sid in (failed, "S3"):
         led.append(_errored(sid, led.uploads(sid)[0].at))
     res = final(TEST, dry_run=True, **_kw(uploaded))
@@ -320,7 +320,7 @@ def test_no_ranked_entry_because_of_errors_says_so_beside_no_sealed_readings(upl
     """Review Minor 3: when the uploads errored on the platform, unsealing the holdout is not
     the advice; the FAIL keeps its word and says how many errored. The unseal hint stays only
     for entries that did not error."""
-    led = SubmissionLedger(uploaded.test_paths.submissions_log)
+    led = SubmissionLedger(uploaded.test_paths.configs_submissions_log)
     led.append(_errored("S1", led.uploads("S1")[0].at))
     with pytest.raises(ValidationFailed) as ei:
         final(TEST, dry_run=True, **_kw(uploaded))
@@ -335,13 +335,13 @@ def test_no_ranked_entry_because_of_errors_says_so_beside_no_sealed_readings(upl
     assert message.startswith("no_sealed_readings: ")
     assert "2 of them errored on the platform (S1, S2)" in message
     assert "--unseal" not in message
-    assert SubmissionLedger(uploaded.test_paths.submissions_log).of("final") == []
+    assert SubmissionLedger(uploaded.test_paths.configs_submissions_log).of("final") == []
 
 
 def test_final_ranks_an_id_sent_again_and_scored_after_it_errored(uploaded):
     _measure_holdout(uploaded, "good")
     _measure_holdout(uploaded, "bad")
-    led = SubmissionLedger(uploaded.test_paths.submissions_log)
+    led = SubmissionLedger(uploaded.test_paths.configs_submissions_log)
     first = led.uploads("S1")[0].at
     led.append(_errored("S1", first))
     assert final(TEST, dry_run=True, **_kw(uploaded)).chosen == ["S2"]
@@ -407,7 +407,7 @@ def test_final_on_best_prints_next_and_warns_only_when_the_recorded_selection_di
     assert dry.selection is None and dry.recorded is None
     command = "mlverify submit select --dataset beach-test --record S1"
     assert dry.next_step == f"select S1 on the platform, then: {command}"
-    led = SubmissionLedger(uploaded.test_paths.submissions_log)
+    led = SubmissionLedger(uploaded.test_paths.configs_submissions_log)
     led.append(selected_row(["S2"]))
     res = final(TEST, dry_run=True, **_kw(uploaded))
     assert res.selection == "differs" and res.recorded == ["S2"]
@@ -423,7 +423,7 @@ def test_final_on_best_prints_next_and_warns_only_when_the_recorded_selection_di
 def test_final_compares_labels_and_an_empty_selection_differs(uploaded):
     _best(uploaded)
     plain = final(TEST, dry_run=True, **_kw(uploaded))
-    led = SubmissionLedger(uploaded.test_paths.submissions_log)
+    led = SubmissionLedger(uploaded.test_paths.configs_submissions_log)
     led.append(selected_row(["S1@7"]))  # the same label as the choice: one shot of S1
     res = final(TEST, dry_run=True, **_kw(uploaded))
     assert res.selection is None and res.recorded is None
@@ -454,7 +454,7 @@ def test_final_on_last_has_no_next_step_and_no_selection(uploaded):
     _measure_holdout(uploaded, "good")
     _measure_holdout(uploaded, "bad")
     plain = final(TEST, dry_run=True, **_kw(uploaded))
-    SubmissionLedger(uploaded.test_paths.submissions_log).append(selected_row(["S2"]))
+    SubmissionLedger(uploaded.test_paths.configs_submissions_log).append(selected_row(["S2"]))
     res = final(TEST, dry_run=True, **_kw(uploaded))
     assert res.selection is None and res.next_step is None and res.recorded is None
     assert res.row.model_dump_json(exclude={"ts"}) == plain.row.model_dump_json(exclude={"ts"})
@@ -591,12 +591,15 @@ def test_final_does_not_rank_a_baseline_that_later_failed_its_claim(uploaded):
     _measure_holdout(uploaded, "good")
     _measure_holdout(uploaded, "bad")
     judged = latest_judgements(uploaded.eval_paths)["p-good"]
+    # A row counts only under the claim text it records (C-3), so p-late is registered here.
+    log_claim(uploaded, "p-late", "bad", "good")
     late = judged.model_copy(
         update={
             "prereg_id": "p-late",
             "candidate_run": "bad",
             "baseline_run": "good",
             "verdict": "FAIL",
+            "prereg_sha256": claim_shas(uploaded.eval_paths)["p-late"],
         }
     )
     append_row(uploaded.eval_paths.measure_dir / JUDGEMENTS_LEDGER, late)
@@ -642,7 +645,7 @@ def test_nothing_ranked_does_not_send_a_claim_held_baseline_to_unseal(uploaded):
     assert "S2 (unjudged_candidate)" in message and "never judged" in message
     assert "--unseal" in message  # for S1, which has no sealed reading
     _measure_holdout(uploaded, "good")
-    led = SubmissionLedger(uploaded.test_paths.submissions_log)
+    led = SubmissionLedger(uploaded.test_paths.configs_submissions_log)
     led.append(_errored("S1", led.uploads("S1")[0].at))
     with pytest.raises(ValidationFailed) as ei:
         final(TEST, dry_run=True, **_kw(uploaded))

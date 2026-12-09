@@ -319,9 +319,9 @@ def test_resolve_reads_the_ledger_it_is_given_at_the_time_of_asking(tmp_path):
 def test_seed_ledger_writes_the_profile_and_the_configs_ledger(roots):
     rows = [staged_row("S1"), *up("S1")]
     paths = seed_ledger(roots, _profile(), *rows)
-    assert paths.submit_yaml.is_file() and paths.submissions_log.is_file()
+    assert paths.submit_yaml.is_file() and paths.configs_submissions_log.is_file()
     assert load_profile(paths)[0] == _profile()
-    assert paths.submissions_log.read_bytes().count(b"\n") == 2
+    assert paths.configs_submissions_log.read_bytes().count(b"\n") == 2
 
 
 def _kw(roots) -> dict:
@@ -344,7 +344,7 @@ def _seeded(roots, *extra: LedgerRow, **over):
 
 
 def _events(paths) -> list[str]:
-    return [r.event for r in SubmissionLedger(paths.submissions_log).rows]
+    return [r.event for r in SubmissionLedger(paths.configs_submissions_log).rows]
 
 
 def test_select_records_the_ticked_ids_once(roots):
@@ -370,10 +370,10 @@ def test_select_records_the_ticked_ids_once(roots):
 )
 def test_select_refuses_and_writes_nothing(roots, entries, word):
     paths = _seeded(roots)
-    before = paths.submissions_log.read_bytes()
+    before = paths.configs_submissions_log.read_bytes()
     with pytest.raises(ValidationFailed, match=f"^{word}") as ei:
         select(TEST, entries, **_kw(roots))
-    assert paths.submissions_log.read_bytes() == before
+    assert paths.configs_submissions_log.read_bytes() == before
     if word != "invalid:":
         assert ei.value.fields["id"] == entries[0]
 
@@ -391,7 +391,7 @@ def test_select_names_the_first_entry_that_fails_in_input_order(roots):
 def test_select_records_after_final_locked_the_ledger(roots):
     lock = LedgerRow(event="lock", ts=stamp(), reason="final")
     paths = _seeded(roots, final_row(["S1"], 1), lock)
-    assert SubmissionLedger(paths.submissions_log).lock_state() is not None
+    assert SubmissionLedger(paths.configs_submissions_log).lock_state() is not None
     assert select(TEST, ["S1"], **_kw(roots)).written
 
 
@@ -573,11 +573,11 @@ def test_select_none_without_a_final_is_unticked_and_does_not_warn(roots):
 @pytest.mark.parametrize(("entries", "none"), [(["S1"], True), ([], True), (None, False)])
 def test_record_and_none_are_exactly_one(roots, entries, none):
     paths = _shots(roots)
-    before = paths.submissions_log.read_bytes()
+    before = paths.configs_submissions_log.read_bytes()
     with pytest.raises(ValidationFailed, match="^invalid: give exactly one") as ei:
         select(TEST, entries, none=none, **_kw(roots))
     assert "--record and --none" in str(ei.value)
-    assert paths.submissions_log.read_bytes() == before
+    assert paths.configs_submissions_log.read_bytes() == before
 
 
 @pytest.mark.parametrize(
@@ -596,10 +596,10 @@ def test_record_and_none_are_exactly_one(roots, entries, none):
 )
 def test_select_refuses_a_malformed_ref_entry(roots, entries):
     paths = _shots(roots)
-    before = paths.submissions_log.read_bytes()
+    before = paths.configs_submissions_log.read_bytes()
     with pytest.raises(ValidationFailed, match="^invalid:"):
         select(TEST, entries, **_kw(roots))
-    assert paths.submissions_log.read_bytes() == before
+    assert paths.configs_submissions_log.read_bytes() == before
 
 
 @pytest.mark.parametrize(
@@ -654,13 +654,13 @@ def test_a_ref_entry_names_one_shot_of_its_id(roots):
 )
 def test_a_ref_entry_that_is_not_that_ids_upload_fails(roots, entry, word, says):
     paths = _shots(roots)
-    before = paths.submissions_log.read_bytes()
+    before = paths.configs_submissions_log.read_bytes()
     with pytest.raises(ValidationFailed, match=f"^{word}") as ei:
         select(TEST, [entry], **_kw(roots))
     assert ei.value.fields["id"] == entry and (says is None or says in str(ei.value))
     if entry == "foreign:zz":
         assert "record it as" not in str(ei.value)
-    assert paths.submissions_log.read_bytes() == before
+    assert paths.configs_submissions_log.read_bytes() == before
 
 
 def test_a_ref_that_two_ids_carry_is_named_with_the_first_id_in_sorted_order(roots):

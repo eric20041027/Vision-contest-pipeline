@@ -178,7 +178,7 @@ def stage_items(inputs: GateInputs) -> list[Item]:
             )
         ]
     if refused_while_locked(test.ledger, None) or past_deadline(inputs, test.profile):
-        return []  # `submit stage` refuses with locked: / past_deadline:
+        return []  # `submit stage` refuses with ledger_locked: / past_deadline:
     pending = _to_stage(inputs, test)
     plan = inputs.plan
     sealed = test.profile.sealed_subset

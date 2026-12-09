@@ -14,7 +14,7 @@ from mlverify.code.snapshot import code_ref
 from mlverify.core.config import is_true
 from mlverify.core.errors import PlanMismatchError, ValidationFailed
 from mlverify.core.hashing import sha256_file
-from mlverify.core.paths import DatasetPaths, validate_name
+from mlverify.core.paths import DatasetPaths, validate_name, validate_new_name
 from mlverify.core.time import stamp
 from mlverify.data.dataset import Dataset
 from mlverify.data.evidence import (
@@ -188,6 +188,7 @@ def _run_card(
                 f"got {spec.notes!r}; omit --notes"
             )
         return _with_identity(card, weights_sha, config_sha), False
+    validate_new_name(spec.run_id)  # no card yet: this run is created now
     unknown = sorted(set(spec.trained_on) - plan_subsets)
     if unknown:
         raise ValidationFailed(

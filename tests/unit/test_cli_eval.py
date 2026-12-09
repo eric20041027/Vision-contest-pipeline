@@ -611,6 +611,35 @@ def test_eval_status_and_report_on_an_empty_measure_dir(roots, tmp_path):
     assert not paths.measure_dir.exists()
 
 
+def test_eval_report_on_a_newer_ledger_says_so(roots, tmp_path):
+    """A reading row with a field this mlverify does not know is a newer mlverify's row, and the
+    report says so instead of calling the ledger damaged."""
+    _, _, paths = seed_det(roots)
+    row = {
+        "reading_id": "x",
+        "ts": "2026-09-04T00:00:00.000Z",
+        "run_id": "r",
+        "dataset": "tiny",
+        "samples_hash": "h",
+        "plan_id": "fixed-v1",
+        "subset": "valA",
+        "metric": "accuracy",
+        "metric_version": "1",
+        "params": {},
+        "value": 0.5,
+        "per_class": None,
+        "n_samples": 3,
+        "prediction_sha": "s",
+        "duration_s": 1.5,
+    }
+    paths.measure_dir.mkdir(parents=True)
+    (paths.measure_dir / "readings.jsonl").write_bytes((json.dumps(row) + "\n").encode("utf-8"))
+    r = runner.invoke(app, ["eval", "report", "--dataset", "tiny"])
+    assert r.exit_code == 1, r.output
+    v = _last_verdict(r.output)
+    assert "status=FAIL" in v and "newer_format:" in v and "duration_s" in v, v
+
+
 def test_eval_report_prints_a_judgement_that_has_no_readings(roots, tmp_path):
     """3-11 at the CLI: the row for a `missing_readings` judgement carries no numbers, so the
     line that prints it may not assume any -- and `--plan` must still show it, which is the
@@ -1244,6 +1273,43 @@ def test_eval_status_warns_about_an_orphan_prereg_and_shows_sigma_cli(roots):
     # ... and the same claim is not overdue under the default 48h window
     v = _last_verdict(runner.invoke(app, ["eval", "status", "--dataset", "tiny"]).output)
     assert "status=OK" in v and "orphans=" not in v
+
+
+def test_eval_status_counts_foreign_judgements(roots):
+    """A row made under another checkout's claim text of the same id is not this root's
+    judgement: it is counted aside, and it neither judges the claim nor changes the status."""
+    _, _, paths = seed_det(roots)
+    assert runner.invoke(app, PREREG_BASE).exit_code == 0
+    r = runner.invoke(app, ["eval", "status", "--dataset", "tiny"])
+    assert r.exit_code == 0 and "foreign_judgements=" not in _last_verdict(r.output)
+    foreign = {
+        "prereg_id": "p1",
+        "ts": stamp(),
+        "baseline_run": "base",
+        "candidate_run": "cand",
+        "metric": "coco_map",
+        "metric_version": "1",
+        "params": {},
+        "higher_is_better": True,
+        "per_subset": {},
+        "bases_positive": 2,
+        "sigma_p": None,
+        "verdict": "PASS",
+        "reasons": [],
+        "reading_ids": [],
+        "bootstrap": {"resamples": 30, "seed": 0},
+        "prereg_sha256": "0" * 64,
+        "t_min": 0.0,
+        "min_bases": 1,
+        "plan_id": "fixed-v1",
+    }
+    paths.measure_dir.mkdir(parents=True, exist_ok=True)
+    (paths.measure_dir / "judgements.jsonl").write_bytes((json.dumps(foreign) + "\n").encode())
+    r = runner.invoke(app, ["eval", "status", "--dataset", "tiny"])
+    assert r.exit_code == 0, r.output
+    v = _last_verdict(r.output)
+    assert "status=OK" in v and "foreign_judgements=1" in v and "judged=0" in v
+    assert "1 judgement row(s) were made under another claim text and are not counted" in r.output
 
 
 def _verdict(output: str) -> str:

@@ -6,9 +6,10 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from mlverify.core.legacy import VERSION_FIELD_ALIASES
+from mlverify.core.records import supported_schema
 
 Purpose = Literal["train", "export", "measure", "submit", "custom"]
 Binding = Literal["session", "manual"]
@@ -72,6 +73,11 @@ class AccessReceipt(_Strict):
     finished_at: str
     mlverify_version: str = Field(validation_alias=VERSION_FIELD_ALIASES)
     notes: str = ""
+
+    @field_validator("schema_version")
+    @classmethod
+    def _schema(cls, value: int) -> int:
+        return supported_schema(value)
 
     @model_validator(mode="after")
     def _shape(self) -> AccessReceipt:

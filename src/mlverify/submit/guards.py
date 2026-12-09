@@ -23,7 +23,7 @@ def assert_unlocked(ledger: SubmissionLedger, *, submission_id: str | None = Non
         if final is not None and final.chosen and submission_id in final.chosen:
             return
     raise ValidationFailed(
-        f"locked: since {lock.ts} ({lock.reason})",
+        f"ledger_locked: since {lock.ts} ({lock.reason})",
         fields={"since": lock.ts, "why": str(lock.reason)},
     )
 

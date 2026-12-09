@@ -27,10 +27,16 @@ from mlverify.core.hashing import sha256_file
 from mlverify.core.paths import DatasetPaths, validate_name
 from mlverify.core.time import stamp
 from mlverify.data.schema import DatasetCard
-from mlverify.measure.ledger import READINGS_LEDGER, ReadingsLedger, append_row, read_rows
+from mlverify.measure.ledger import (
+    JUDGEMENTS_LEDGER,
+    READINGS_LEDGER,
+    ReadingsLedger,
+    append_row,
+    read_rows,
+)
 from mlverify.measure.metrics import effective_params, get_metric, params_key
 from mlverify.measure.runs import is_recorded_fusion, load_run, run_dir
-from mlverify.measure.schema import PreRegistration, Reading
+from mlverify.measure.schema import Judgement, PreRegistration, Reading
 
 ALREADY_MEASURED = "already_measured"
 
@@ -97,6 +103,36 @@ def _first_prereg_entry(paths: DatasetPaths, prereg_id: str) -> PreregLogEntry |
         if row.prereg_id == prereg_id:
             return row
     return None
+
+
+def claim_shas(paths: DatasetPaths) -> dict[str, str]:
+    """Every claim id in this configs root's ``prereg.log.jsonl`` -> the sha256 of its FIRST
+    row, the identity ``load_prereg`` holds the yaml to. ``{}`` when there is no log."""
+    first: dict[str, str] = {}
+    for row in read_rows(paths.prereg_log, PreregLogEntry):
+        first.setdefault(row.prereg_id, row.sha256)
+    return first
+
+
+def bound_judgements(paths: DatasetPaths) -> tuple[list[Judgement], int]:
+    """The judgement rows that belong to this configs root, in ledger order, and how many rows
+    were left out.
+
+    The ledger lives in the data root, which several checkouts can share; a claim lives in one
+    configs root. A row belongs here when it records no claim sha (written before 1.0, read as
+    it always was) or the sha this configs root logged for that id. A row made under another
+    claim text -- another checkout's claim of the same id, or a claim this root never
+    registered -- decided a different question and answers nothing here. Read strictly: a row
+    this schema cannot load fails the caller."""
+    shas = claim_shas(paths)
+    kept: list[Judgement] = []
+    foreign = 0
+    for j in read_rows(paths.measure_dir / JUDGEMENTS_LEDGER, Judgement):
+        if j.prereg_sha256 is None or shas.get(j.prereg_id) == j.prereg_sha256:
+            kept.append(j)
+        else:
+            foreign += 1
+    return kept, foreign
 
 
 def prereg_time(paths: DatasetPaths, prereg_id: str) -> str | None:

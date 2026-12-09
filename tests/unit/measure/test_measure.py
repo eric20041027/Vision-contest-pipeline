@@ -30,7 +30,7 @@ from mlverify.measure.anchors import anchor_key, set_anchor
 from mlverify.measure.ingest import IngestSpec, ingest
 from mlverify.measure.ledger import ReadingsLedger
 from mlverify.measure.measure import MeasureSpec, default_subsets, measure_run
-from mlverify.measure.metrics import METRICS, get_metric, register_metric
+from mlverify.measure.metrics import METRICS, effective_params, get_metric, register_metric
 from mlverify.measure.predictions import write_predictions
 from mlverify.measure.provenance import attach_receipts, provenance
 from mlverify.measure.runs import load_run, prediction_path, save_run
@@ -399,3 +399,10 @@ def test_measure_reports_its_identity_and_warns_without_an_audit(roots, tmp_path
     shutil.rmtree(roots.data / "artifacts" / AUDIT_KIND)
     res = measure_run(_spec(roots, "perfect"))
     assert res.identity == "full_hash" and "source_audit=missing" in res.warnings
+
+
+@pytest.mark.parametrize("value", ["1,b=2", "a=b", "x|y", "x\ny"])
+def test_a_param_with_a_separator_is_refused(value):
+    metric = get_metric("coco_map")
+    with pytest.raises(ValidationFailed, match="^invalid: param"):
+        effective_params(metric, {"iou": value})

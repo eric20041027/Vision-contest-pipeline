@@ -115,7 +115,7 @@ def test_sync_matches_scores_and_records_foreign(staged):
     res = sync(TEST, runner=FakeRunner(rows), **_kw(staged))
     assert res.platform_rows == 4 and res.scored == 3 and res.foreign == 1
     assert res.matched == {"1": "S1", "2": "S2", "k33": "S3"} and res.unconfirmed == ["S4"]
-    led = SubmissionLedger(staged.test_paths.submissions_log)
+    led = SubmissionLedger(staged.test_paths.configs_submissions_log)
     assert led.latest_score("S1").public == 0.7 and led.latest_score("S1").source == "platform"
     assert led.latest_score("S2").public == 0.6 and led.latest_score("S3").public == 0.5
     assert led.latest_score("S1").at == at and led.latest_score("S1").platform_ref == "1"
@@ -123,11 +123,14 @@ def test_sync_matches_scores_and_records_foreign(staged):
     assert len(foreign) == 1 and foreign[0].submitted_by == "mate" and foreign[0].public == 0.4
     again = sync(TEST, runner=FakeRunner(rows), **_kw(staged))
     assert again.scored == 0 and again.foreign == 0
-    assert len(SubmissionLedger(staged.test_paths.submissions_log).rows) == len(led.rows)
+    assert len(SubmissionLedger(staged.test_paths.configs_submissions_log).rows) == len(led.rows)
     rows[0]["privateScore"] = "0.65"
     third = sync(TEST, runner=FakeRunner(rows), **_kw(staged))
     assert third.scored == 1
-    assert SubmissionLedger(staged.test_paths.submissions_log).latest_score("S1").private == 0.65
+    assert (
+        SubmissionLedger(staged.test_paths.configs_submissions_log).latest_score("S1").private
+        == 0.65
+    )
 
 
 def test_sync_refreshes_pending_foreign_score_without_counting_a_second_arrival(staged):
@@ -150,7 +153,7 @@ def test_sync_refreshes_pending_foreign_score_without_counting_a_second_arrival(
     second = sync(TEST, runner=FakeRunner([complete]), **_kw(staged))
     assert second.foreign == 0 and second.refreshed == 1
 
-    ledger = SubmissionLedger(staged.test_paths.submissions_log)
+    ledger = SubmissionLedger(staged.test_paths.configs_submissions_log)
     snapshots = [r for r in ledger.of("foreign") if r.platform_ref == "foreign-1"]
     assert len(snapshots) == 2
     assert snapshots[0].public is None and snapshots[1].public == 0.935
@@ -166,7 +169,7 @@ def test_sync_refreshes_pending_foreign_score_without_counting_a_second_arrival(
     before = len(ledger.rows)
     third = sync(TEST, runner=FakeRunner([complete]), **_kw(staged))
     assert third.foreign == 0 and third.refreshed == 0
-    assert len(SubmissionLedger(staged.test_paths.submissions_log).rows) == before
+    assert len(SubmissionLedger(staged.test_paths.configs_submissions_log).rows) == before
 
 
 def _foreign(ref, at, status_="SubmissionStatus.PENDING", **more):
@@ -177,13 +180,13 @@ def _foreign(ref, at, status_="SubmissionStatus.PENDING", **more):
 
 
 def _snapshots(staged, ref=None):
-    rows = SubmissionLedger(staged.test_paths.submissions_log).of("foreign")
+    rows = SubmissionLedger(staged.test_paths.configs_submissions_log).of("foreign")
     return [r for r in rows if ref is None or r.platform_ref == ref]
 
 
 def _arrivals(staged):
     """What quota is charged on: ``guards.quota_state`` counts ``ledger.arrivals()``."""
-    return len(SubmissionLedger(staged.test_paths.submissions_log).arrivals())
+    return len(SubmissionLedger(staged.test_paths.configs_submissions_log).arrivals())
 
 
 def test_foreign_pending_to_error_is_a_snapshot_without_a_score(staged):
@@ -204,7 +207,7 @@ def test_foreign_pending_to_error_is_a_snapshot_without_a_score(staged):
     assert all(s.public is None for s in snaps)
     arrival = [
         r
-        for r in SubmissionLedger(staged.test_paths.submissions_log).arrivals()
+        for r in SubmissionLedger(staged.test_paths.configs_submissions_log).arrivals()
         if r.platform_ref == "f-err"
     ]
     assert len(arrival) == 1 and arrival[0].platform_status == "SubmissionStatus.ERROR"
@@ -224,7 +227,7 @@ def test_foreign_complete_score_correction_keeps_the_newest(staged):
     res = sync(TEST, runner=FakeRunner([{**complete, "publicScore": "0.940"}]), **_kw(staged))
     assert (res.foreign, res.refreshed) == (0, 1)
     assert [s.public for s in _snapshots(staged, "f-fix")] == [None, 0.935, 0.940]
-    led = SubmissionLedger(staged.test_paths.submissions_log)
+    led = SubmissionLedger(staged.test_paths.configs_submissions_log)
     assert led.latest_foreign("f-fix").public == 0.940
     assert [r.public for r in led.arrivals() if r.platform_ref == "f-fix"] == [0.940]
     assert _arrivals(staged) == used
@@ -259,13 +262,13 @@ def test_foreign_duplicate_rows_at_the_same_time(staged):
     res = sync(TEST, runner=FakeRunner(page), **_kw(staged))
     assert (res.foreign, res.refreshed) == (2, 0)
     assert [s.platform_ref for s in _snapshots(staged)] == ["f-a", "f-b"]
-    led = SubmissionLedger(staged.test_paths.submissions_log)
+    led = SubmissionLedger(staged.test_paths.configs_submissions_log)
     same_time = [r.platform_ref for r in led.arrivals() if r.at == at]
     assert same_time == ["f-a", "f-b"]
     before = len(led.rows)
     again = sync(TEST, runner=FakeRunner(page), **_kw(staged))
     assert (again.foreign, again.refreshed) == (0, 0)
-    assert len(SubmissionLedger(staged.test_paths.submissions_log).rows) == before
+    assert len(SubmissionLedger(staged.test_paths.configs_submissions_log).rows) == before
 
 
 def test_sync_refuses_manual(pair):
@@ -279,7 +282,7 @@ def test_match_prefers_ref_then_id_then_file_and_time(staged):
     from mlverify.submit.platforms.base import PlatformSubmission
     from mlverify.submit.sync import match_submission
 
-    led = SubmissionLedger(staged.test_paths.submissions_log)
+    led = SubmissionLedger(staged.test_paths.configs_submissions_log)
     names = {sid: "submission.csv" for sid in led.ids()}
     at = stamp(utc_now())
 
@@ -305,7 +308,7 @@ def test_a_description_that_opens_with_an_id_is_that_ids_before_any_id_it_mentio
     paths = DatasetPaths.resolve(TEST, data_root=roots.data, configs_root=roots.configs)
     profile = _profile(quota=Quota(per_day=5, day_tz="UTC"))
     dump_yaml_model(profile, paths.submit_yaml)
-    led = SubmissionLedger(paths.submissions_log)
+    led = SubmissionLedger(paths.configs_submissions_log)
     for sid in ("S1", "S2"):
         led.append(
             LedgerRow(
@@ -352,7 +355,7 @@ def test_a_description_that_opens_with_an_id_is_that_ids_before_any_id_it_mentio
     ]
     res = sync(TEST, runner=FakeRunner(listed), data_root=roots.data, configs_root=roots.configs)
     assert res.matched == {"101": "S1", "102": "S2"} and res.bound == 0
-    after = SubmissionLedger(paths.submissions_log)
+    after = SubmissionLedger(paths.configs_submissions_log)
     assert quota_state(after, profile, parse_stamp("2026-09-28T03:00:00Z")).used == 2
     assert [r.platform_ref for r in after.of("scored", "S1")] == ["101"]
     assert [r.platform_ref for r in after.of("scored", "S2")] == ["102"]
@@ -378,7 +381,7 @@ def test_sync_processes_platform_rows_in_time_order(staged):
     ]
     res = sync(TEST, runner=FakeRunner(rows), **_kw(staged))
     assert res.scored == 2 and res.foreign == 0
-    led = SubmissionLedger(staged.test_paths.submissions_log)
+    led = SubmissionLedger(staged.test_paths.configs_submissions_log)
     assert [r.public for r in led.of("scored", "S1")] == [0.9, 0.7]
     assert led.latest_score("S1").public == 0.7
 
@@ -393,7 +396,7 @@ def test_a_re_upload_that_scores_the_same_still_gets_its_own_scored_row(staged):
         {**first, "ref": 2, "date": stamp(now), "description": "S1 again"},
     ]
     assert sync(TEST, runner=FakeRunner(rows), **_kw(staged)).scored == 2
-    led = SubmissionLedger(staged.test_paths.submissions_log)
+    led = SubmissionLedger(staged.test_paths.configs_submissions_log)
     assert [r.platform_ref for r in led.of("scored", "S1")] == ["1", "2"]
     assert sync(TEST, runner=FakeRunner(rows), **_kw(staged)).scored == 0  # still idempotent
 
@@ -416,10 +419,12 @@ def test_a_foreign_row_the_ledger_later_learns_is_ours_stops_counting(pair):
     rows = [{**web, "description": "sent from the browser"}]
     assert sync(TEST, runner=FakeRunner(rows), **_kw(pair)).foreign == 1
     record(TEST, "S1", now.strftime("%Y-%m-%d %H:%M:%S"), tz="utc", **_kw(pair))
-    assert len(SubmissionLedger(pair.test_paths.submissions_log).arrivals()) == 2  # not tied yet
+    assert (
+        len(SubmissionLedger(pair.test_paths.configs_submissions_log).arrivals()) == 2
+    )  # not tied yet
     res = sync(TEST, runner=FakeRunner(rows), **_kw(pair))
     assert res.matched == {"9": "S1"} and res.scored == 1
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     assert [r.event for r in led.arrivals()] == ["uploaded"]
     st = status(TEST, **_kw(pair))
     assert st.foreign == 0 and st.quota.used == 1
@@ -450,11 +455,11 @@ def test_sync_refuses_a_non_finite_score(staged):
             "publicScore": "Infinity",
         }
     ]
-    before = staged.test_paths.submissions_log.read_bytes()
+    before = staged.test_paths.configs_submissions_log.read_bytes()
     with pytest.raises(ValidationFailed, match="platform_response"):
         sync(TEST, runner=FakeRunner(rows), **_kw(staged))
     # every platform value is checked before the first write -- upload's pre-sync relies on it
-    assert staged.test_paths.submissions_log.read_bytes() == before
+    assert staged.test_paths.configs_submissions_log.read_bytes() == before
 
 
 def _only_s1(pair, **over):
@@ -489,7 +494,7 @@ def test_a_pending_upload_the_ledger_never_recorded_is_bound_to_its_id(pair):
     first = sync(TEST, runner=FakeRunner([web]), **_kw(pair))
     assert (first.bound, first.scored, first.foreign) == (1, 0, 0)
     assert first.matched == {"21": "S1"} and first.unconfirmed == []
-    [row] = SubmissionLedger(pair.test_paths.submissions_log).of("uploaded")
+    [row] = SubmissionLedger(pair.test_paths.configs_submissions_log).of("uploaded")
     assert (row.submission_id, row.source, row.platform_ref, row.at, row.confirmed) == (
         "S1",
         "platform",
@@ -512,12 +517,12 @@ def test_record_refuses_a_platform_ref_an_upload_row_already_carries(pair):
     now = utc_now()
     web = {"ref": 25, "fileName": "submission.csv", "date": stamp(now), "description": "S1"}
     assert sync(TEST, runner=FakeRunner([web]), **_kw(pair)).bound == 1
-    before = pair.test_paths.submissions_log.read_bytes()
+    before = pair.test_paths.configs_submissions_log.read_bytes()
     at = now.strftime("%Y-%m-%d %H:%M:%S")
     with pytest.raises(ValidationFailed) as ei:
         record(TEST, "S1", at, tz="utc", platform_ref="25", **_kw(pair))
     assert str(ei.value) == "exists: platform ref 25 is already recorded for S1"
-    assert pair.test_paths.submissions_log.read_bytes() == before
+    assert pair.test_paths.configs_submissions_log.read_bytes() == before
     out = record(TEST, "S1", at, tz="utc", platform_ref="26", **_kw(pair))  # another entry
     assert out.prior_uploads == 1 and out.row.platform_ref == "26"
 
@@ -534,7 +539,7 @@ def test_an_upload_recorded_within_ten_minutes_is_that_entry_and_nothing_is_boun
     }
     res = sync(TEST, runner=FakeRunner([near]), **_kw(pair))
     assert res.bound == 0 and res.matched == {"22": "S1"}
-    assert len(SubmissionLedger(pair.test_paths.submissions_log).of("uploaded")) == 1
+    assert len(SubmissionLedger(pair.test_paths.configs_submissions_log).of("uploaded")) == 1
     assert status(TEST, **_kw(pair)).quota.used == 1
 
 
@@ -559,7 +564,7 @@ def test_a_ref_written_as_foreign_before_its_id_was_staged_is_one_arrival_once_b
     )
     res = sync(TEST, runner=FakeRunner([early]), **_kw(pair))
     assert res.bound == 1 and res.matched == {"23": "S1"}
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     assert [r.event for r in led.arrivals()] == ["uploaded"]
     assert status(TEST, **_kw(pair)).quota.used == 1
 
@@ -582,7 +587,7 @@ def test_a_bound_entry_does_not_pull_a_same_named_neighbour_into_its_id(pair):
     second = sync(TEST, runner=FakeRunner([mine, theirs]), **_kw(pair))
     assert (second.bound, second.foreign, second.refreshed) == (0, 0, 0)
     assert second.matched == {"31": "S1"}
-    led = SubmissionLedger(pair.test_paths.submissions_log)
+    led = SubmissionLedger(pair.test_paths.configs_submissions_log)
     assert [r.platform_ref for r in led.of("uploaded")] == ["31"]
 
 
@@ -607,12 +612,12 @@ def test_two_scores_of_one_id_are_written_once_and_the_latest_is_by_platform_tim
     }
     assert sync(TEST, runner=FakeRunner([later]), **_kw(staged)).scored == 1
     assert sync(TEST, runner=FakeRunner([later, earlier]), **_kw(staged)).scored == 1
-    led = SubmissionLedger(staged.test_paths.submissions_log)
+    led = SubmissionLedger(staged.test_paths.configs_submissions_log)
     assert [r.public for r in led.of("scored", "S1")] == [0.7, 0.9]
     assert led.latest_score("S1").public == 0.7
     before = len(led.rows)
     assert sync(TEST, runner=FakeRunner([later, earlier]), **_kw(staged)).scored == 0
-    assert len(SubmissionLedger(staged.test_paths.submissions_log).rows) == before
+    assert len(SubmissionLedger(staged.test_paths.configs_submissions_log).rows) == before
 
 
 def test_a_status_change_of_a_scored_entry_is_a_new_scored_row(staged):
@@ -649,7 +654,7 @@ def _hidden_rerun(ref, at, status_="SubmissionStatus.COMPLETE", description="S1 
 
 
 def _ledger(pair):
-    return SubmissionLedger(pair.test_paths.submissions_log)
+    return SubmissionLedger(pair.test_paths.configs_submissions_log)
 
 
 def test_an_errored_entry_is_written_once_as_errored_and_never_as_a_score(pair):
@@ -991,4 +996,4 @@ def test_sync_writes_the_shared_ledger_when_submit_yaml_says_so(pair):
     assert sync(TEST, runner=FakeRunner([web]), **_kw(pair)).bound == 1
     events = [r.event for r in SubmissionLedger(shared_ledger(pair.test_paths)).rows]
     assert events == ["staged", "uploaded"]
-    assert not pair.test_paths.submissions_log.exists()
+    assert not pair.test_paths.configs_submissions_log.exists()

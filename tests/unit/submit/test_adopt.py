@@ -170,7 +170,7 @@ def _verdict(output):
 def test_two_checkouts_ledgers_merge_by_ts_and_their_shared_history_is_kept_once(roots, tmp_path):
     paths = _setup(roots, _profile())
     history = [_staged("S1", T[0]), _uploaded("S1", T[1])]  # what git gave both checkouts
-    mine = _ledger(paths.submissions_log, [*history, _staged("S3", T[4])])
+    mine = _ledger(paths.configs_submissions_log, [*history, _staged("S3", T[4])])
     theirs = _ledger(
         tmp_path / "other" / "submissions.jsonl",
         [*history, _staged("S2", T[2]), _uploaded("S2", T[3])],
@@ -229,7 +229,7 @@ def test_adopt_keeps_both_selections_and_the_newer_one_wins(tmp_path):
 
 def test_the_cli_adopts_this_checkouts_configs_ledger_by_default(roots):
     paths = _setup(roots, _profile())
-    _ledger(paths.submissions_log, [_staged("S1", T[0])])
+    _ledger(paths.configs_submissions_log, [_staged("S1", T[0])])
     r = runner.invoke(app, ["submit", "ledger", "adopt", "--dataset", "t"])
     v = _verdict(r.output)
     assert r.exit_code == 0, r.output
@@ -245,7 +245,7 @@ def test_adopt_with_no_history_starts_an_empty_shared_ledger(roots, configs):
     source row -- or no source file at all -- the one write makes an empty ledger."""
     paths = _setup(roots, _profile())
     if configs == "empty":
-        paths.submissions_log.write_bytes(b"")
+        paths.configs_submissions_log.write_bytes(b"")
     r = runner.invoke(app, ["submit", "ledger", "adopt", "--dataset", "t"])
     v = _verdict(r.output)
     assert r.exit_code == 0 and "status=OK" in v, r.output
@@ -267,14 +267,14 @@ def test_a_checkout_without_history_cannot_start_the_shared_ledger_before_adopt(
     configs_b = tmp_path / "configs-b"
     a = _setup(roots, _profile())
     b = _setup(roots, _profile(), configs_root=configs_b)
-    _ledger(a.submissions_log, [_staged("S1", T[0]), _uploaded("S1", T[1])])
-    b.submissions_log.write_bytes(b"")
+    _ledger(a.configs_submissions_log, [_staged("S1", T[0]), _uploaded("S1", T[1])])
+    b.configs_submissions_log.write_bytes(b"")
     lock_in_b = ["submit", "lock", "--dataset", "t", "--reason", "x", "--configs-root"]
     r = runner.invoke(app, [*lock_in_b, str(configs_b)])
     v = _verdict(r.output)
     assert r.exit_code == 1 and "not_adopted:" in v and "ledger=shared" in v, r.output
     assert not (roots.data / "submit").exists()
-    res = adopt("t", sources=[b.submissions_log], **_kw(roots))
+    res = adopt("t", sources=[b.configs_submissions_log], **_kw(roots))
     assert (res.rows, res.sources, res.duplicates) == (2, 2, 0)
     seen_by_b = SubmissionLedger(locate(b, _profile()))  # B now reads A's history too
     assert seen_by_b.ids() == ["S1"] and len(seen_by_b.uploads("S1")) == 1
@@ -289,11 +289,11 @@ def test_a_source_named_again_is_read_once_and_waits_for_no_lock(roots, tmp_path
     ``test_a_checkout_without_history_cannot_start_the_shared_ledger_before_adopt``."""
     paths = _setup(roots, _profile())
     other = _ledger(tmp_path / "other-checkout" / "submissions.jsonl", [_staged("S2", T[2])])
-    _ledger(paths.submissions_log, [_staged("S1", T[0])])
+    _ledger(paths.configs_submissions_log, [_staged("S1", T[0])])
     _stage_dir(paths, "S2")
-    own = [paths.submissions_log, paths.config_dir / ".." / "t" / "submissions.jsonl"]
+    own = [paths.configs_submissions_log, paths.config_dir / ".." / "t" / "submissions.jsonl"]
     if sys.platform == "win32":
-        own.append(Path(str(paths.submissions_log).upper()))
+        own.append(Path(str(paths.configs_submissions_log).upper()))
     monkeypatch.setattr(lockmod.time, "sleep", _never_sleep)
     res = adopt("t", sources=[other, *own, other], **_kw(roots))
     assert (res.rows, res.sources, res.duplicates) == (2, 2, 0)
@@ -302,7 +302,7 @@ def test_a_source_named_again_is_read_once_and_waits_for_no_lock(roots, tmp_path
 
 def test_a_from_that_is_the_shared_ledger_itself_is_invalid_before_any_lock(roots, monkeypatch):
     paths = _setup(roots, _profile())
-    _ledger(paths.submissions_log, [_staged("S1", T[0])])
+    _ledger(paths.configs_submissions_log, [_staged("S1", T[0])])
     monkeypatch.setattr(lockmod.time, "sleep", _never_sleep)
     with pytest.raises(ValidationFailed, match="invalid: --from .* is the shared ledger itself"):
         adopt("t", sources=[shared_ledger(paths)], **_kw(roots))
@@ -312,7 +312,7 @@ def test_a_from_that_is_the_shared_ledger_itself_is_invalid_before_any_lock(root
 
 def test_adopt_refusals_write_nothing(roots, tmp_path):
     paths = _setup(roots, _profile("configs"))
-    _ledger(paths.submissions_log, [_staged("S1", T[0])])
+    _ledger(paths.configs_submissions_log, [_staged("S1", T[0])])
     with pytest.raises(
         ValidationFailed, match="not_shared: submit.yaml says ledger: configs"
     ) as ei:
@@ -322,7 +322,7 @@ def test_adopt_refusals_write_nothing(roots, tmp_path):
     other = _ledger(tmp_path / "o.jsonl", [_staged("S1", T[1], eval_run="other")])
     _stage_dir(paths, "S1")
     with pytest.raises(ValidationFailed, match="ledger_conflict: .*S1"):
-        adopt("t", sources=[paths.submissions_log, other], **_kw(roots))
+        adopt("t", sources=[paths.configs_submissions_log, other], **_kw(roots))
     with pytest.raises(ValidationFailed, match="not_found: ledger source"):
         adopt("t", sources=[tmp_path / "missing.jsonl"], **_kw(roots))
     assert not shared_ledger(paths).exists()
@@ -356,7 +356,7 @@ def test_adopt_locks_each_source_while_reading_it(roots, monkeypatch):
     shot at a row (a retry is ``exists:``), so it must wait for that lock too instead of risking
     a torn read or a silently-stale snapshot that would lose the row for good."""
     paths = _setup(roots, _profile())
-    source = _ledger(paths.submissions_log, [_staged("S1", T[0])])
+    source = _ledger(paths.configs_submissions_log, [_staged("S1", T[0])])
     before = source.read_bytes()
     monkeypatch.setattr(lockmod, "WAIT_SECONDS", 0.3)
     monkeypatch.setattr(lockmod, "RETRY_SECONDS", 0.05)
@@ -393,9 +393,9 @@ def test_every_submit_command_refuses_a_shared_ledger_before_adopt(roots, args, 
     configs 台帳有沒有列，也不建正本."""
     paths = _setup(roots, _profile(platform="kaggle", competition="c1"))
     if configs == "rows":
-        _ledger(paths.submissions_log, [_staged("S1", T[0])])
+        _ledger(paths.configs_submissions_log, [_staged("S1", T[0])])
     elif configs == "empty":
-        paths.submissions_log.write_bytes(b"")
+        paths.configs_submissions_log.write_bytes(b"")
     r = runner.invoke(app, ["submit", args[0], "--dataset", "t", *args[1:]])
     v = _verdict(r.output)
     assert r.exit_code == 1 and "not_adopted:" in v and "ledger=shared" in v, r.output

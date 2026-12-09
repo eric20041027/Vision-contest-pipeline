@@ -85,3 +85,12 @@ def test_load_profile_errors(pair):
     other.submit_yaml.write_bytes(pair.test_paths.submit_yaml.read_bytes())
     with pytest.raises(ValidationFailed, match="names dataset"):
         load_profile(other)
+
+
+def test_a_mistyped_key_names_itself(pair):
+    init_profile(_profile(), data_root=pair.roots.data, configs_root=pair.roots.configs)
+    path = pair.test_paths.submit_yaml
+    path.write_bytes(path.read_bytes() + b"require_provenence: receipt\n")
+    with pytest.raises(ValidationFailed, match="^newer_format:") as ei:
+        load_profile(pair.test_paths)
+    assert "require_provenence" in str(ei.value) and "edited by hand" in str(ei.value)

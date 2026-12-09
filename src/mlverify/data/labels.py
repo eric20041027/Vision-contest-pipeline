@@ -14,7 +14,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from mlverify.artifact import store
 from mlverify.artifact.schema import ArtifactSpec, InputRef
@@ -22,6 +22,7 @@ from mlverify.artifact.writer import ArtifactWriter
 from mlverify.core.errors import IntegrityError, ValidationFailed
 from mlverify.core.hashing import sha256_file
 from mlverify.core.paths import DatasetPaths, artifact_dir, validate_name
+from mlverify.core.records import newer_format
 from mlverify.data.dataset import Dataset
 from mlverify.data.schema import Sample
 from mlverify.data.split import SplitPlan, assert_plan_matches, load_plan
@@ -279,7 +280,7 @@ def create_label_set(spec: LabelSetSpec) -> LabelSetResult:
 
 def load_label_set(data_root: Path, label_set_id: str) -> LabelSetSummary:
     """A committed label set that still verifies (spec §4.2); ``not_found:`` / ``partial:`` /
-    ``mismatch:`` otherwise."""
+    ``mismatch:`` otherwise; ``newer_format:`` / ``invalid:`` when its summary cannot be read."""
     res = store.verify(data_root, LABEL_SET_KIND, label_set_id)  # not_found / partial raise
     if res.failed:
         raise IntegrityError(
@@ -288,4 +289,11 @@ def load_label_set(data_root: Path, label_set_id: str) -> LabelSetSummary:
             fields={"label_set": label_set_id},
         )
     path = artifact_dir(data_root, LABEL_SET_KIND, label_set_id) / SUMMARY
-    return LabelSetSummary.model_validate_json(path.read_text(encoding="utf-8"))
+    try:
+        return LabelSetSummary.model_validate_json(path.read_bytes())
+    except ValidationError as e:
+        raise ValidationFailed(
+            newer_format(e, "label set")
+            or f"invalid: {LABEL_SET_KIND}/{label_set_id} is not a label set: {e}",
+            fields={"label_set": label_set_id},
+        ) from None

@@ -148,7 +148,7 @@ def test_shared_mode_writes_and_reads_the_data_roots_ledger(pair):
             )
         )
     assert final(TEST, **_kw(pair)).chosen == ["S1"]
-    assert not paths.submissions_log.exists()
+    assert not paths.configs_submissions_log.exists()
     events = [r.event for r in SubmissionLedger(ledger).rows]
     assert events == ["staged", "staged", "uploaded", "lock", "unlock", "final", "lock"]
     view = status(TEST, **_kw(pair))
@@ -170,7 +170,9 @@ def test_a_command_waits_for_the_lock_and_then_sees_what_the_holder_wrote(roots,
         real_sleep(seconds)
 
     monkeypatch.setattr(lockmod.time, "sleep", sleep)
-    proc, _ = _hold(ledger_lock_file(paths, paths.submissions_log), paths.submissions_log)
+    proc, _ = _hold(
+        ledger_lock_file(paths, paths.configs_submissions_log), paths.configs_submissions_log
+    )
     outcome: dict[str, Exception] = {}
 
     def run():
@@ -189,8 +191,8 @@ def test_a_command_waits_for_the_lock_and_then_sees_what_the_holder_wrote(roots,
         proc.kill()
         proc.wait(timeout=30)
     error = outcome.get("error")
-    assert error is not None and "locked: since" in str(error) and "theirs" in str(error)
-    rows = SubmissionLedger(paths.submissions_log).rows
+    assert error is not None and "ledger_locked: since" in str(error) and "theirs" in str(error)
+    rows = SubmissionLedger(paths.configs_submissions_log).rows
     assert [(r.event, r.reason) for r in rows] == [("lock", "theirs")]
 
 
@@ -199,7 +201,9 @@ def test_a_write_command_aborts_while_another_process_holds_the_ledger(roots, mo
     dump_yaml_model(_profile(), paths.submit_yaml)
     monkeypatch.setattr(lockmod, "WAIT_SECONDS", 0.3)
     monkeypatch.setattr(lockmod, "RETRY_SECONDS", 0.05)
-    proc, pid = _hold(ledger_lock_file(paths, paths.submissions_log), paths.submissions_log)
+    proc, pid = _hold(
+        ledger_lock_file(paths, paths.configs_submissions_log), paths.configs_submissions_log
+    )
     try:
         r = runner.invoke(app, ["submit", "lock", "--dataset", TEST, "--reason", "x"])
     finally:
@@ -207,7 +211,7 @@ def test_a_write_command_aborts_while_another_process_holds_the_ledger(roots, mo
     v = _verdict(r.output)
     assert r.exit_code == 2 and "status=ABORT" in v and "locked:" in v, r.output
     assert f"held by test.holder (pid {pid} on " in v
-    assert not paths.submissions_log.exists()
+    assert not paths.configs_submissions_log.exists()
     r = runner.invoke(app, ["submit", "lock", "--dataset", TEST, "--reason", "x"])
     assert r.exit_code == 0 and "ledger=configs" in _verdict(r.output), r.output
     r = runner.invoke(app, ["submit", "status", "--dataset", TEST])
@@ -224,7 +228,9 @@ def test_select_aborts_while_another_process_holds_the_ledger(roots, monkeypatch
     dump_yaml_model(_profile(), paths.submit_yaml)
     monkeypatch.setattr(lockmod, "WAIT_SECONDS", 0.3)
     monkeypatch.setattr(lockmod, "RETRY_SECONDS", 0.05)
-    proc, pid = _hold(ledger_lock_file(paths, paths.submissions_log), paths.submissions_log)
+    proc, pid = _hold(
+        ledger_lock_file(paths, paths.configs_submissions_log), paths.configs_submissions_log
+    )
     try:
         r = runner.invoke(app, ["submit", "select", "--dataset", TEST, "--record", "S1"])
     finally:
@@ -232,7 +238,7 @@ def test_select_aborts_while_another_process_holds_the_ledger(roots, monkeypatch
     v = _verdict(r.output)
     assert r.exit_code == 2 and "status=ABORT" in v and "locked:" in v, r.output
     assert f"held by test.holder (pid {pid} on " in v and f"dataset={TEST}" in v
-    assert not paths.submissions_log.exists()
+    assert not paths.configs_submissions_log.exists()
 
 
 def test_select_with_bad_input_still_waits_for_the_lock(roots, monkeypatch):
@@ -243,7 +249,9 @@ def test_select_with_bad_input_still_waits_for_the_lock(roots, monkeypatch):
     dump_yaml_model(_profile(), paths.submit_yaml)
     monkeypatch.setattr(lockmod, "WAIT_SECONDS", 0.3)
     monkeypatch.setattr(lockmod, "RETRY_SECONDS", 0.05)
-    proc, pid = _hold(ledger_lock_file(paths, paths.submissions_log), paths.submissions_log)
+    proc, pid = _hold(
+        ledger_lock_file(paths, paths.configs_submissions_log), paths.configs_submissions_log
+    )
     try:
         r = runner.invoke(app, ["submit", "select", "--dataset", TEST, "--record", "S1", "--none"])
     finally:
@@ -251,7 +259,7 @@ def test_select_with_bad_input_still_waits_for_the_lock(roots, monkeypatch):
     v = _verdict(r.output)
     assert r.exit_code == 2 and "status=ABORT" in v and "locked:" in v, r.output
     assert "invalid:" not in v and f"held by test.holder (pid {pid} on " in v
-    assert not paths.submissions_log.exists()
+    assert not paths.configs_submissions_log.exists()
 
 
 def test_a_sync_that_cannot_take_the_lock_carries_no_cli_warnings(roots, monkeypatch):
@@ -262,7 +270,9 @@ def test_a_sync_that_cannot_take_the_lock_carries_no_cli_warnings(roots, monkeyp
     dump_yaml_model(profile, paths.submit_yaml)
     monkeypatch.setattr(lockmod, "WAIT_SECONDS", 0.3)
     monkeypatch.setattr(lockmod, "RETRY_SECONDS", 0.05)
-    proc, pid = _hold(ledger_lock_file(paths, paths.submissions_log), paths.submissions_log)
+    proc, pid = _hold(
+        ledger_lock_file(paths, paths.configs_submissions_log), paths.configs_submissions_log
+    )
     try:
         r = runner.invoke(app, ["submit", "sync", "--dataset", TEST])
     finally:
@@ -270,4 +280,4 @@ def test_a_sync_that_cannot_take_the_lock_carries_no_cli_warnings(roots, monkeyp
     v = _verdict(r.output)
     assert r.exit_code == 2 and "status=ABORT" in v and "locked:" in v, r.output
     assert f"held by test.holder (pid {pid} on " in v and "cli_warnings" not in v
-    assert not paths.submissions_log.exists()
+    assert not paths.configs_submissions_log.exists()

@@ -70,10 +70,10 @@ def test_shared_before_adopt_is_refused_whatever_the_configs_ledger_holds(roots,
     to start the shared ledger -- that would lock their history out of adopt for good."""
     paths = _paths(roots)
     if configs != "missing":
-        paths.submissions_log.parent.mkdir(parents=True)
-        paths.submissions_log.write_bytes(b"\n\n")
+        paths.configs_submissions_log.parent.mkdir(parents=True)
+        paths.configs_submissions_log.write_bytes(b"\n\n")
     if configs == "rows":
-        SubmissionLedger(paths.submissions_log).append(_note("history"))
+        SubmissionLedger(paths.configs_submissions_log).append(_note("history"))
     shared_ledger(paths).mkdir(parents=True)  # a directory in its place is not a ledger either
     with pytest.raises(ValidationFailed, match="^invalid: .*is a directory") as ei:
         locate(paths, _profile("shared"))
@@ -113,14 +113,16 @@ def test_a_transaction_holds_the_ledgers_lock_and_reads_after_taking_it(roots, m
 def test_a_last_row_without_a_newline_stops_the_transaction(roots):
     paths = _paths(roots)
     profile = _profile()
-    paths.submissions_log.parent.mkdir(parents=True)
-    paths.submissions_log.write_bytes(_note("whole").model_dump_json(exclude_none=True).encode())
-    before = paths.submissions_log.read_bytes()
+    paths.configs_submissions_log.parent.mkdir(parents=True)
+    paths.configs_submissions_log.write_bytes(
+        _note("whole").model_dump_json(exclude_none=True).encode()
+    )
+    before = paths.configs_submissions_log.read_bytes()
     with pytest.raises(ValidationFailed, match="bad ledger row") as seen:
         with transaction(paths, profile, command="t"):
             pass
     assert "no newline" in str(seen.value)
-    assert paths.submissions_log.read_bytes() == before
+    assert paths.configs_submissions_log.read_bytes() == before
     # a reader that takes no lock keeps its tolerant behaviour
     assert read_only(paths, profile).rows == []
 
@@ -140,7 +142,7 @@ def test_configs_mode_locks_too_and_its_lock_stays_out_of_the_configs_root(roots
     dump_yaml_model(_profile(), paths.submit_yaml)
     with transaction(paths, _profile(), command="submit.lock") as ledger:
         ledger.append(_note("x"))
-    assert ledger_lock_file(paths, paths.submissions_log).is_file()
+    assert ledger_lock_file(paths, paths.configs_submissions_log).is_file()
     assert sorted(p.name for p in paths.config_dir.iterdir()) == [
         "submissions.jsonl",
         "submit.yaml",
@@ -149,7 +151,7 @@ def test_configs_mode_locks_too_and_its_lock_stays_out_of_the_configs_root(roots
 
 def test_read_only_skips_a_row_still_being_written(roots):
     paths = _paths(roots)
-    SubmissionLedger(paths.submissions_log).append(_note("whole"))
-    with paths.submissions_log.open("ab") as f:
+    SubmissionLedger(paths.configs_submissions_log).append(_note("whole"))
+    with paths.configs_submissions_log.open("ab") as f:
         f.write(b'{"event": "note", "ts": "2026')
     assert [r.text for r in read_only(paths, _profile()).rows] == ["whole"]

@@ -44,12 +44,17 @@ from mlverify.measure.ledger import (
     READINGS_LEDGER,
     ReadingsLedger,
     append_row,
-    read_rows,
 )
 from mlverify.measure.measure import load_context
 from mlverify.measure.metrics import Metric, effective_params, get_metric, params_key
 from mlverify.measure.predictions import predictions_by_id, read_predictions
-from mlverify.measure.prereg import claimed_cells, load_prereg, prereg_time
+from mlverify.measure.prereg import (
+    bound_judgements,
+    claim_shas,
+    claimed_cells,
+    load_prereg,
+    prereg_time,
+)
 from mlverify.measure.provenance import ProvenanceInfo, provenance
 from mlverify.measure.runs import (
     is_recorded_fusion,
@@ -550,7 +555,8 @@ def judge_prereg(spec: JudgeSpec) -> Judgement:
     reading_ids = [r.reading_id for pair in pairs.values() for r in pair]
     bootstrap = {"resamples": spec.resamples, "seed": spec.seed}
     # ruling 4: read strictly -- a row this schema cannot load is a FAIL, as in `submit stage`.
-    prior = read_rows(paths.measure_dir / JUDGEMENTS_LEDGER, Judgement)
+    # C-3: a row made under another claim text of this id fixes nothing here.
+    prior = bound_judgements(paths)[0]
     _assert_same_bootstrap(prior, pr.prereg_id, reading_ids, bootstrap)
 
     verdict = "FAIL"
@@ -609,6 +615,11 @@ def judge_prereg(spec: JudgeSpec) -> Judgement:
         reading_ids=reading_ids,
         bootstrap=bootstrap,
         provenance=info_b.grade,
+        prereg_sha256=claim_shas(paths)[pr.prereg_id],
+        t_min=pr.t_min,
+        min_bases=pr.min_bases,
+        # _assert_one_plan: every paired reading is under one plan; no pair, no plan.
+        plan_id=next(iter(pairs.values()))[0].plan_id if pairs else None,
     )
     _append_judgement(paths.measure_dir / JUDGEMENTS_LEDGER, judgement)
     return judgement

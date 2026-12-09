@@ -374,7 +374,7 @@ def seed_ledger(roots, profile: PlatformProfile, *rows: LedgerRow) -> DatasetPat
     """``profile`` as the test dataset's ``submit.yaml`` and ``rows`` in its configs ledger."""
     paths = DatasetPaths.resolve(profile.dataset, data_root=roots.data, configs_root=roots.configs)
     dump_yaml_model(profile, paths.submit_yaml)
-    ledger = SubmissionLedger(paths.submissions_log)
+    ledger = SubmissionLedger(paths.configs_submissions_log)
     for row in rows:
         ledger.append(row)
     return paths

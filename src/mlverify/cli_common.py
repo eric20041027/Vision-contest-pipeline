@@ -24,7 +24,7 @@ DataRootOpt = Annotated[
 ConfigsRootOpt = Annotated[
     Path | None, typer.Option("--configs-root", help="override MLVERIFY_CONFIGS_ROOT")
 ]
-NameOpt = Annotated[str, typer.Option("--name", help="dataset name")]
+NameOpt = Annotated[str, typer.Option("--name", "--dataset", help="dataset name")]
 
 
 def parse_opts(opts: list[str] | None, option: str = "--opt") -> dict[str, str]:
@@ -120,7 +120,8 @@ def run_command(
         fields = {**(context or {}), **fields}
     except MLverifyError as e:
         # `reason` first: it is what a human reads. The error's own fields follow it.
-        status = e.status  # type: ignore[assignment]
+        # An error class that claims anything but FAIL or ABORT must not end a command with exit 0.
+        status = e.status if e.status in ("FAIL", "ABORT") else "ABORT"
         fields = {"reason": f"{type(e).__name__}: {e}", **(context or {}), **_error_fields(e)}
         logger.error("command failed", exc_info=True, extra={"mlverify": {"cmd": cmd}})
     except Exception as e:

@@ -309,3 +309,43 @@ def test_loader_rejects_manifest_valid_but_semantically_inconsistent_summary(roo
 
     with pytest.raises(IntegrityError, match="summary counts"):
         load_dataset_diff(roots.data, "bad-summary")
+
+
+def test_a_dataset_diff_with_schema_version_2_is_refused(roots):
+    old_hash = "a" * 64
+    new_hash = "b" * 64
+    spec = ArtifactSpec(
+        kind="dataset_diff",
+        id="newer-summary",
+        dataset="new",
+        params={
+            "from_dataset": "old",
+            "from_samples_hash": old_hash,
+            "to_dataset": "new",
+            "to_samples_hash": new_hash,
+            "policies": "",
+        },
+        inputs=[
+            InputRef(name="from_samples", sha256=old_hash),
+            InputRef(name="to_samples", sha256=new_hash),
+        ],
+    )
+    summary = DatasetDiffSummary(
+        artifact_id="newer-summary",
+        from_dataset="old",
+        from_samples_hash=old_hash,
+        to_dataset="new",
+        to_samples_hash=new_hash,
+        grade="fallback",
+        total_changes=0,
+        counts={},
+        domain_counts={},
+        effect_counts={},
+    )
+    with ArtifactWriter.create(spec, data_root=roots.data) as writer:
+        writer.write_text("changes.jsonl", "")
+        writer.write_json("summary.json", summary.model_dump(mode="json") | {"schema_version": 2})
+        writer.commit()
+
+    with pytest.raises(ValidationFailed, match="^newer_format:"):
+        load_dataset_diff(roots.data, "newer-summary")

@@ -101,6 +101,11 @@ replacement = '\1https://github.com/eric20041027/Vision-contest-pipeline/blob/ma
 pattern = '(?<![\w:-])src="(?!https?://|#|mailto:)([^"\r\n]+)"'
 replacement = 'src="https://raw.githubusercontent.com/eric20041027/Vision-contest-pipeline/main/\1"'
 
+# PyPI has one theme: drop the <picture> that picks a dark file and keep its <img>.
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '(?m)^[ \t]*</?(?:picture|source)\b[^>\r\n]*>[ \t]*\r?\n'
+replacement = ''
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/mlverify"]
 

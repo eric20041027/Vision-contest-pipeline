@@ -339,6 +339,25 @@ def test_pypi_substitutions_preserve_protocol_relative_markdown_targets() -> Non
     assert _render_description(sample) == sample
 
 
+def test_pypi_substitutions_keep_the_image_of_a_themed_picture_and_drop_the_rest() -> None:
+    """PyPI has one theme. Its page gets the ``<img>`` alone, so no reader's browser can pick the
+    dark file for a white page, and no relative ``srcset`` is left behind."""
+    sample = (
+        '<p align="center">\n'
+        "  <picture>\n"
+        '    <source media="(prefers-color-scheme: dark)" srcset="docs/h-dark.svg">\n'
+        '    <img src="docs/h.svg" width="100%" alt="h">\n'
+        "  </picture>\n"
+        "</p>\n"
+    )
+    raw = "https://raw.githubusercontent.com/eric20041027/Vision-contest-pipeline/main/"
+    rendered = _render_description(sample)
+    assert rendered == (
+        f'<p align="center">\n    <img src="{raw}docs/h.svg" width="100%" alt="h">\n</p>\n'
+    )
+    assert check_dist.long_description_problems(rendered) == []
+
+
 def test_the_pypi_readme_has_no_relative_targets() -> None:
     """Apply the configured substitutions and preserve the original anchors."""
     readme = (ROOT / "README.md").read_text(encoding="utf-8")

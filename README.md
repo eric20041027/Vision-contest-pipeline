@@ -1,14 +1,13 @@
 <p align="center">
-  <img src="docs/assets/readme/hero.svg" width="100%" alt="MLverify. Your agent trains. MLverify decides which score counts. For image-recognition contests, with or without an agent. In the example terminal an agent reports that its candidate wins on both validation subsets, and mlverify eval judge returns verdict=FAIL because neither gain clears the pre-registered threshold.">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/hero-dark.svg">
+    <img src="docs/assets/readme/hero.svg" width="100%" alt="MLverify. Your agent trains. MLverify decides which score counts. For image-recognition contests, with or without an agent. In the example an agent reports that its candidate wins on both validation subsets, and mlverify eval judge returns verdict=FAIL because neither gain clears the pre-registered threshold.">
+  </picture>
 </p>
 
-[![CI](https://github.com/eric20041027/Vision-contest-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/eric20041027/Vision-contest-pipeline/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/mlverify.svg)](https://pypi.org/project/mlverify/)
-[![Python versions](https://img.shields.io/pypi/pyversions/mlverify.svg)](https://pypi.org/project/mlverify/)
-[![Tests 4333](https://img.shields.io/badge/tests-4333%20passed-success.svg)](CONTRIBUTING.md)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-
 **English** · [繁體中文](README.zh-TW.md)
+
+[CI](https://github.com/eric20041027/Vision-contest-pipeline/actions/workflows/ci.yml) · [PyPI](https://pypi.org/project/mlverify/) · Python 3.11+ · [4,333 tests](CONTRIBUTING.md) · [MIT license](LICENSE)
 
 **Your agent trains. MLverify decides which score counts.**
 
@@ -45,7 +44,10 @@ MLverify works on image data today. Tabular and text data are planned for 2.0; s
 - [Documentation](#documentation)
 
 <p align="center">
-  <img src="docs/assets/readme/section-01-see-it.svg" width="100%" alt="01 See it run. Looking better is not enough: t=1.46 is below 2.0, so the verdict is FAIL.">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/section-01-see-it-dark.svg">
+    <img src="docs/assets/readme/section-01-see-it.svg" width="100%" alt="01 See it run. Looking better is not enough: t=1.46 is below 2.0, so the verdict is FAIL.">
+  </picture>
 </p>
 
 ## Try it in two minutes
@@ -107,7 +109,10 @@ uv run python examples/quickstart.py
 ```
 
 <p align="center">
-  <img src="docs/assets/readme/section-02-agent.svg" width="100%" alt="02 With an agent. The agent asks what is next: mlverify next answers step=claim.">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/section-02-agent-dark.svg">
+    <img src="docs/assets/readme/section-02-agent.svg" width="100%" alt="02 With an agent. The agent asks what is next: mlverify next answers step=claim.">
+  </picture>
 </p>
 
 ## Working with a coding agent
@@ -146,7 +151,10 @@ In any project the skills then answer to `/mlverify:<skill>`; start a session wi
 [docs/guides/AGENT_SKILLS.md](docs/guides/AGENT_SKILLS.md) lists every skill, when it fires, what it stops the agent from doing wrong, and the prompt to delegate a whole contest.
 
 <p align="center">
-  <img src="docs/assets/readme/section-03-why.svg" width="100%" alt="03 Why. Every rule answers a real failure: the private score fell by 0.0108.">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/section-03-why-dark.svg">
+    <img src="docs/assets/readme/section-03-why.svg" width="100%" alt="03 Why. Every rule answers a real failure: the private score fell by 0.0108.">
+  </picture>
 </p>
 
 ## Why MLverify exists
@@ -163,7 +171,10 @@ The first rules answered the failures we could not catch that time, and the RSNA
 | **Lost evidence.** A week later nobody can rebuild the score. A teammate or an agent picking the work up cannot tell what was trained on what. | Every command leaves its evidence on disk. A backup manifest is generated backwards from a result and verified copy by copy. When the organiser changes the data, `mlverify provenance stale` marks the runs the change invalidates. |
 
 <p align="center">
-  <img src="docs/assets/readme/section-04-how.svg" width="100%" alt="04 How it works. Every command ends with a verdict: OK, WARN, FAIL or ABORT.">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/section-04-how-dark.svg">
+    <img src="docs/assets/readme/section-04-how.svg" width="100%" alt="04 How it works. Every command ends with a verdict: OK, WARN, FAIL or ABORT.">
+  </picture>
 </p>
 
 ## How it works
@@ -266,7 +277,10 @@ Contest-specific metrics, converters, fusers and output formats live in your own
 - **Hold credentials.** The Kaggle CLI, rclone and database connections are configured outside MLverify. It refers to them by command, remote or service name and never reads their secrets.
 
 <p align="center">
-  <img src="docs/assets/readme/section-05-use.svg" width="100%" alt="05 In a real contest. Your training code stays yours: mlverify train run -- python train.py.">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/section-05-use-dark.svg">
+    <img src="docs/assets/readme/section-05-use.svg" width="100%" alt="05 In a real contest. Your training code stays yours: mlverify train run -- python train.py.">
+  </picture>
 </p>
 
 ## Use it in a real contest

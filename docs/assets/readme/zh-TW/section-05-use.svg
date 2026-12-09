@@ -1,12 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="112" viewBox="0 0 1200 112" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="80" viewBox="0 0 1200 80" role="img" aria-labelledby="title">
   <title id="title">訓練的程式還是你自己的</title>
-  <desc id="desc">第五節：你自己的訓練命令原封不動地在 mlverify train run 裡面跑。</desc>
   <path d="M0 1H1200" stroke="#D5DBE5" stroke-width="2"/>
-  <g id="title-block" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif">
-    <text x="0" y="40" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Microsoft JhengHei', monospace" font-size="18" fill="#52607A" letter-spacing="2">05 · 用在真實比賽</text>
-    <text x="0" y="92" font-size="40" font-weight="750" fill="#14213D">訓練的程式還是你自己的</text>
-  </g>
-  <g id="project-cue" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Microsoft JhengHei', monospace" font-size="20">
-    <text x="1200" y="92" text-anchor="end"><tspan fill="#52607A">mlverify train run -- </tspan><tspan fill="#14213D">python train.py</tspan></text>
-  </g>
+  <text x="0" y="62" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif" font-size="40" font-weight="750" fill="#14213D">訓練的程式還是你自己的</text>
 </svg>

@@ -1,15 +1,13 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/zh-TW/hero-dark.svg">
-    <img src="docs/assets/readme/zh-TW/hero.svg" width="100%" alt="MLverify。你的 agent 負責訓練，哪個分數算數，由 MLverify 決定。給影像辨識比賽用，有沒有 agent 都能用。範例裡，agent 回報候選在兩個驗證子集都贏了，mlverify eval judge 卻判 verdict=FAIL，因為兩個進步幅度都沒過預登記的門檻。">
+    <img src="docs/assets/readme/zh-TW/hero.svg" width="100%" alt="MLverify。你的 agent 負責訓練，哪個分數算數，由 MLverify 決定。">
   </picture>
 </p>
 
 [English](README.md) · **繁體中文**
 
 [CI](https://github.com/eric20041027/mlverify/actions/workflows/ci.yml) · [PyPI](https://pypi.org/project/mlverify/) · Python 3.11+ · [4,459 個測試](CONTRIBUTING.md) · [MIT 授權](LICENSE)
-
-**你的 agent 負責訓練，哪個分數算數，由 MLverify 決定。**
 
 MLverify 是一個命令列工具，給在 Kaggle、AIdea 這類平台打影像辨識比賽的人用。你的 coding agent（Claude Code、Codex 或其他）照樣用 PyTorch、Ultralytics 或任何框架訓練，訓練周邊的步驟交給 MLverify：檢查和切分資料、量測模型、決定該相信哪一個模型、提交、備份。沒有 agent 也一樣能用，命令改由你自己下。
 
@@ -46,7 +44,7 @@ MLverify 目前處理的是影像資料。表格和文字資料排在 2.0，見[
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/zh-TW/section-01-see-it-dark.svg">
-    <img src="docs/assets/readme/zh-TW/section-01-see-it.svg" width="100%" alt="01 實際跑一次。看起來比較好，還不夠：候選的分數比較高，判決仍然是 FAIL。">
+    <img src="docs/assets/readme/zh-TW/section-01-see-it.svg" width="100%" alt="看起來比較好，還不夠">
   </picture>
 </p>
 
@@ -111,7 +109,7 @@ uv run python examples/quickstart.py
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/zh-TW/section-02-agent-dark.svg">
-    <img src="docs/assets/readme/zh-TW/section-02-agent.svg" width="100%" alt="02 搭配 agent。agent 問下一步是什麼：mlverify next 回答 step=claim。">
+    <img src="docs/assets/readme/zh-TW/section-02-agent.svg" width="100%" alt="agent 問下一步是什麼">
   </picture>
 </p>
 
@@ -153,7 +151,7 @@ claude plugin install mlverify@mlverify
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/zh-TW/section-03-why-dark.svg">
-    <img src="docs/assets/readme/zh-TW/section-03-why.svg" width="100%" alt="03 為什麼。每條規則都來自一次真實的失誤：private 分數掉了 0.0108。">
+    <img src="docs/assets/readme/zh-TW/section-03-why.svg" width="100%" alt="每條規則都來自一次真實的失誤">
   </picture>
 </p>
 
@@ -173,7 +171,7 @@ MLverify 來自一份賽後報告。在 2026 AIdea 海洋廢棄物偵測比賽�
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/zh-TW/section-04-how-dark.svg">
-    <img src="docs/assets/readme/zh-TW/section-04-how.svg" width="100%" alt="04 怎麼運作。每個命令都以判決收尾：OK、WARN、FAIL 或 ABORT。">
+    <img src="docs/assets/readme/zh-TW/section-04-how.svg" width="100%" alt="每個命令都以判決收尾">
   </picture>
 </p>
 
@@ -279,7 +277,7 @@ COCO mAP、mIoU 和 Dice 需要 `eval` 這組額外相依，DICOM 匯入器需�
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/zh-TW/section-05-use-dark.svg">
-    <img src="docs/assets/readme/zh-TW/section-05-use.svg" width="100%" alt="05 用在真實比賽。訓練的程式還是你自己的：mlverify train run -- python train.py。">
+    <img src="docs/assets/readme/zh-TW/section-05-use.svg" width="100%" alt="訓練的程式還是你自己的">
   </picture>
 </p>
 

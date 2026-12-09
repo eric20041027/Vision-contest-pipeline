@@ -1140,6 +1140,12 @@ GitHub 自己的功能（2026-12-08 用 API 查）：secret scanning 與 push pr
 - 使用者看 README 時問：「t = 多少」這類小數字真的有必要放嗎？答：讀者要看懂的是「分數變高了，判決還是 FAIL」，不知道 t 是什麼的人從 `t=0.60` 得不到東西。使用者說「圖與程式都改」：
   - 圖：hero（中英、亮暗共四個檔）的例子拿掉 `t=0.60`、`t=1.46`，分數留著；底下那行從 `t < 2.0 on both: not admitted` / 「兩個 t 都沒到 2.0：不准通過」改成 `could be noise: not admitted` / 「差距可能只是雜訊：不准通過」；`<desc>` 跟著改。第一節的標題圖（四個檔）右邊只留 `verdict=FAIL`，README 的 alt 跟著改。social preview 同樣拿掉 t。
   - 程式：`eval judge` 與 `eval report` 給人看的分數行改成四位有效數字，另一條分支 `fix/judge-readable-scores`，記在本檔最後一節「rc 期間的修正」。quickstart 的輸出區塊與解釋 t 的那句話跟著那條分支改，這條分支不動它們。
+- 使用者接著說：「可以把小字盡量都拿掉嗎，我喜歡簡潔的設計，並且我只需要呈現必要的內容」。圖只留大字（取代上面兩條對圖的描述）：
+  - hero（四個檔）：只剩 MLverify 與主句兩行（主句從 32 放大到 40），高度 380 → 260。拿掉的有：上方的 `CLI · IMAGE-RECOGNITION CONTESTS`、適用範圍那一行、右邊整欄例子（含兩條細線）、底下的流程線。`<desc>` 也拿掉，只留 `<title>`。
+  - 五張分節圖（二十個檔）：只剩上方細線與大標題，高度 112 → 80。拿掉 `01 · SEE IT RUN` 這類小標與右邊的提示。
+  - social preview：只剩 MLverify（156）與主句兩行（54），垂直置中，上下留白各 165。
+  - README：hero 的 alt 只寫名字與主句，分節圖的 alt 只寫大標題；hero 正下方那行粗體主句刪掉（hero 已經是同一句）。適用範圍與例子在正文第一段與「Try it in two minutes」都有，沒有因此少掉資訊。
+  - 產生這些 SVG 的腳本照舊不進 repo；`tests/unit/test_readme_assets.py` 照舊看住亮暗一致、只有字與線。
 - 還沒做的：上傳新的 social preview（使用者）；W10 的投稿；第 9 步（這台機器的 data root、訓練 venv、plugin）。
 
 裁決：

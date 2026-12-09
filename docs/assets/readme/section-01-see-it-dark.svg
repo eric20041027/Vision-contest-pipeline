@@ -1,12 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="112" viewBox="0 0 1200 112" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="80" viewBox="0 0 1200 80" role="img" aria-labelledby="title">
   <title id="title">Looking better is not enough</title>
-  <desc id="desc">Section one: a candidate that scores higher still fails when it does not clear the pre-registered threshold.</desc>
   <path d="M0 1H1200" stroke="#30363D" stroke-width="2"/>
-  <g id="title-block" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif">
-    <text x="0" y="40" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Microsoft JhengHei', monospace" font-size="18" fill="#9AA4B2" letter-spacing="2">01 · SEE IT RUN</text>
-    <text x="0" y="92" font-size="40" font-weight="750" fill="#E6EDF3">Looking better is not enough</text>
-  </g>
-  <g id="project-cue" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Microsoft JhengHei', monospace" font-size="20">
-    <text x="1200" y="92" text-anchor="end" fill="#E6EDF3" font-weight="700">verdict=FAIL</text>
-  </g>
+  <text x="0" y="62" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif" font-size="40" font-weight="750" fill="#E6EDF3">Looking better is not enough</text>
 </svg>

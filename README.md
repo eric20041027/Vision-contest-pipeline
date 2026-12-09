@@ -1,15 +1,13 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/hero-dark.svg">
-    <img src="docs/assets/readme/hero.svg" width="100%" alt="MLverify. Your agent trains. MLverify decides which score counts. For image-recognition contests, with or without an agent. In the example an agent reports that its candidate wins on both validation subsets, and mlverify eval judge returns verdict=FAIL because neither gain clears the pre-registered threshold.">
+    <img src="docs/assets/readme/hero.svg" width="100%" alt="MLverify. Your agent trains. MLverify decides which score counts.">
   </picture>
 </p>
 
 **English** · [繁體中文](README.zh-TW.md)
 
 [CI](https://github.com/eric20041027/mlverify/actions/workflows/ci.yml) · [PyPI](https://pypi.org/project/mlverify/) · Python 3.11+ · [4,459 tests](CONTRIBUTING.md) · [MIT license](LICENSE)
-
-**Your agent trains. MLverify decides which score counts.**
 
 MLverify is a command-line tool for image-recognition contests on Kaggle, AIdea and similar platforms. Your coding agent (Claude Code, Codex or another) keeps training with PyTorch, Ultralytics or anything else. MLverify runs the steps around the training: checking and splitting the data, measuring models, deciding which one to trust, submitting, and backing up. Without an agent it works the same way, and you type the commands yourself.
 
@@ -46,7 +44,7 @@ MLverify works on image data today. Tabular and text data are planned for 2.0; s
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/section-01-see-it-dark.svg">
-    <img src="docs/assets/readme/section-01-see-it.svg" width="100%" alt="01 See it run. Looking better is not enough: the candidate scores higher and the verdict is still FAIL.">
+    <img src="docs/assets/readme/section-01-see-it.svg" width="100%" alt="Looking better is not enough">
   </picture>
 </p>
 
@@ -111,7 +109,7 @@ uv run python examples/quickstart.py
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/section-02-agent-dark.svg">
-    <img src="docs/assets/readme/section-02-agent.svg" width="100%" alt="02 With an agent. The agent asks what is next: mlverify next answers step=claim.">
+    <img src="docs/assets/readme/section-02-agent.svg" width="100%" alt="The agent asks what is next">
   </picture>
 </p>
 
@@ -153,7 +151,7 @@ In any project the skills then answer to `/mlverify:<skill>`; start a session wi
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/section-03-why-dark.svg">
-    <img src="docs/assets/readme/section-03-why.svg" width="100%" alt="03 Why. Every rule answers a real failure: the private score fell by 0.0108.">
+    <img src="docs/assets/readme/section-03-why.svg" width="100%" alt="Every rule answers a real failure">
   </picture>
 </p>
 
@@ -173,7 +171,7 @@ The first rules answered the failures we could not catch that time, and the RSNA
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/section-04-how-dark.svg">
-    <img src="docs/assets/readme/section-04-how.svg" width="100%" alt="04 How it works. Every command ends with a verdict: OK, WARN, FAIL or ABORT.">
+    <img src="docs/assets/readme/section-04-how.svg" width="100%" alt="Every command ends with a verdict">
   </picture>
 </p>
 
@@ -279,7 +277,7 @@ Contest-specific metrics, converters, fusers and output formats live in your own
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/section-05-use-dark.svg">
-    <img src="docs/assets/readme/section-05-use.svg" width="100%" alt="05 In a real contest. Your training code stays yours: mlverify train run -- python train.py.">
+    <img src="docs/assets/readme/section-05-use.svg" width="100%" alt="Your training code stays yours">
   </picture>
 </p>
 

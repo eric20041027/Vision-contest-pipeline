@@ -570,7 +570,7 @@ VERDICT 值的變更：
 - W5 合併之後、W6 之前推的任何 `v*` tag，`Publish` 都會在發行名檢查失敗，什麼都不上傳；這是設計如此。W6 之後檢查會放行，tag 推上去、核准之後就會真的上傳。
 - W9 前，使用者自己做的一次性設定（對外動作）：PyPI 的 pending publisher（project `mlverify`、owner、屆時的 repo 名、workflow `publish.yml`、environment `pypi`）；GitHub 的 `pypi` environment，設必要的核准者、只允許 `v*` tag。要在 W6 之後第一個 `v*` tag 之前建好：job 第一次用到不存在的 environment 時，GitHub 會自動建一個沒有保護的。
 - W9：建置相依沒有釘版本（`hatchling>=1.27`、`hatch-fancy-pypi-readme>=25.1`），rc1 與 1.0.0 可能由不同的 hatchling 建出來；可以考慮 `uv build --build-constraint`。
-- W9：rc1 上傳後看一次 PyPI 頁面上的 SVG 有沒有顯示（raw.githubusercontent.com 的圖片經過 PyPI 的圖片代理）。
+- W9：rc1 上傳後看一次 PyPI 頁面上的 SVG 有沒有顯示（raw.githubusercontent.com 的圖片經過 PyPI 的圖片代理）。2026-12-09 看了，六張都顯示（W9 一節「合併、tag 與上傳」）。
 - push 之後：branch protection 的必要檢查要不要加 `Package (ubuntu-latest)`、`Package (windows-latest)`，跟改名後的 job 名稱一起問使用者。
 
 ### 開放待辦
@@ -1115,6 +1115,26 @@ GitHub 自己的功能（2026-12-08 用 API 查）：secret scanning 與 push pr
 - **private vulnerability reporting**：`SECURITY.md`、`CODE_OF_CONDUCT.md` 與 issue 範本的 `config.yml` 都叫回報的人去 `…/security/advisories/new`，這個頁面在功能關著時不能用。發版前應該打開。
 - **Dependabot alerts**：開了之後 GitHub 會照 `uv.lock` 對已知漏洞發警示。這次的 Pillow 它會先抓到。
 - CodeQL 預設設定（選用）。
+
+同一天使用者說「兩個都開」：private vulnerability reporting 與 Dependabot alerts 用 API 打開，讀回確認生效。Dependabot security updates 沒有開，所以它只發通知、不開 PR。CodeQL 沒有決定。
+
+### 合併、tag 與上傳（2026-12-08 到 12-09）
+
+- #86 綠了合併（`b3e0492`）。`main` 併進 #87 的分支、CI 重跑全綠後合併（`c39825b`）；`main` 的樹與 #87 的 head 相同。
+- 使用者說「合併後推 tag」：annotated tag `v1.0.0rc1` 打在 `c39825b` 上並推上去（UTC 2026-12-09 04:24）。推之前查過：`pypi` environment 在（核准者 `eric20041027`、只允許 `v*` tag），PyPI 上沒有 `mlverify`，沒有別的 `v1.0.0*` tag。
+- `Publish`（run `48228260210`）的 build job 通過：建置、`check_dist.py`、3.11 與 3.14 的 smoke、`twine check --strict`。上傳 job 停在 `pypi` environment 等使用者核准。
+- 前兩次核准後，上傳都被 PyPI 拒絕：`invalid-publisher`（`Publisher with matching claims was not found`）。原因是使用者那時還沒有 PyPI 帳號，pending publisher 不存在。PyPI 怎麼比對（warehouse 的 `GitHubPublisher.lookup_by_claims`）：owner、owner id、repo 名與 workflow 檔名都是逐字比、分大小寫；environment 轉小寫後比，publisher 沒填 environment 也算符合；不看 `sub`，所以這個 repo 用的 immutable subject 不影響。使用者註冊、驗證 email、開 2FA、加了 pending publisher 之後，第三次（`gh run rerun 48228260210 --failed`）通過。失敗的兩次什麼都沒上傳，版本號沒有被用掉。
+- PyPI 上（UTC 2026-12-09 07:08）：`mlverify-1.0.0rc1-py3-none-any.whl`（638,938 bytes）與 `mlverify-1.0.0rc1.tar.gz`（565,682 bytes），sha256 與這個 run 的 `dist` artifact 相同，兩個檔都有 PEP 740 attestation。頁面有 pre-release 標示；README 的六張 SVG 都顯示（從 `main` 的 `raw.githubusercontent.com` 讀），說明裡沒有相對連結。這是第 7 步裡「PyPI 頁面上的 SVG」那一項，W5 的待辦因此結案。
+- 照 README 的三行在乾淨環境跑（`pip install mlverify`、下載 tag 上的 `examples/quickstart.py`、`python quickstart.py`）：
+  - Linux（WSL，Ubuntu 26.04、Python 3.14.4，新的 venv、`--no-cache-dir`）：裝到 `mlverify-1.0.0rc1` 與 `pillow-13.0.0`；`mlverify version` 是 `VERDICT cmd=version status=OK version=1.0.0rc1`；quickstart exit 0，第 11 步的判決 PASS。
+  - Windows 11（Python 3.11.16，`uv venv --seed` 建的新 venv、`--no-cache-dir`，下載用 `curl.exe`）：同樣裝到 `mlverify-1.0.0rc1` 與 `pillow-13.0.0`；`mlverify version` OK；quickstart exit 0，第 11 步的判決 PASS。
+  - 兩邊的 `build=` 都是 `1.0.0rc1`：從 wheel 裝的沒有 git，所以 build string 不帶 commit。
+- 使用者說「Release 與 PR 都做」：GitHub Release「mlverify 1.0.0rc1」用 `gh release create v1.0.0rc1 --verify-tag --prerelease` 建立（UTC 2026-12-09 16:49），標成 pre-release，所以 Latest 仍是 `v0.18.0`。內文是 tag 上 `CHANGELOG.md` 的 `[1.0.0rc1]` 條目，逐字相同（19,901 字）；tag 指向 `c39825b`。
+- 還沒做的：第 8 步（About、topics、social preview）；W10 的投稿；第 9 步（這台機器的 data root、訓練 venv、plugin）。
+
+裁決：
+
+24. **上傳失敗時重跑失敗的 job，不重打 tag、不改版本號。** 兩次失敗都沒有上傳任何檔，`1.0.0rc1` 在 PyPI 上還是空的；重跑用的是 build job 已經檢查過的同一份 `dist`，所以上傳的檔就是檢查過的那份。代價：GitHub 只讓 run 在建立後 30 天內重跑，過了就要重推 tag（刪掉再推同名 tag，或發 `rc2`）。
 
 ### 開放待辦
 

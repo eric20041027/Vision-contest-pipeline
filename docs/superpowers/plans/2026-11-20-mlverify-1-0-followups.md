@@ -1056,7 +1056,7 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 
 - PyPI 的 pending publisher：Repository name 填 `mlverify`。先前若照舊名字建過，刪掉重建。
 - GitHub 的 `pypi` environment：寫這一段時還不存在（2026-12-08 查 `environments`，改名前後都是 0 個）。同一天稍後使用者說「幫我建」，用 API 建了：必要核准者 `eric20041027`、只允許 `v*` tag。推任何 `v*` tag 之前再查一次（`gh api repos/eric20041027/mlverify/environments/pypi`）：沒有它就推 tag，GitHub 會在 job 第一次用到時自動建一個沒有保護的，上傳不會等人核准。
-- About 的 homepage 還是舊網址（會轉址）。About、topics 與 social preview 照第 8 步。
+- About 的 homepage 還是舊網址（會轉址）。About、topics 與 social preview 照第 8 步。2026-12-09 About 與 topics 換好了（W9 一節「合併、tag 與上傳」），social preview 還沒。
 - 這台機器上其他 clone 的 `origin` 還是舊網址，靠轉址能用。
 
 上面那次 Linux 全套（`39ddba4`）後來的結果：4455 passed、124 skipped、0 failed，覆蓋率 96.41%。
@@ -1130,7 +1130,13 @@ GitHub 自己的功能（2026-12-08 用 API 查）：secret scanning 與 push pr
   - Windows 11（Python 3.11.16，`uv venv --seed` 建的新 venv、`--no-cache-dir`，下載用 `curl.exe`）：同樣裝到 `mlverify-1.0.0rc1` 與 `pillow-13.0.0`；`mlverify version` OK；quickstart exit 0，第 11 步的判決 PASS。
   - 兩邊的 `build=` 都是 `1.0.0rc1`：從 wheel 裝的沒有 git，所以 build string 不帶 commit。
 - 使用者說「Release 與 PR 都做」：GitHub Release「mlverify 1.0.0rc1」用 `gh release create v1.0.0rc1 --verify-tag --prerelease` 建立（UTC 2026-12-09 16:49），標成 pre-release，所以 Latest 仍是 `v0.18.0`。內文是 tag 上 `CHANGELOG.md` 的 `[1.0.0rc1]` 條目，逐字相同（19,901 字）；tag 指向 `c39825b`。
-- 還沒做的：第 8 步（About、topics、social preview）；W10 的投稿；第 9 步（這台機器的 data root、訓練 venv、plugin）。
+- 發版紀錄的 PR #88 綠了合併（`7ea78a8`）。
+- 使用者說「設 About 與 topics」（UTC 2026-12-09 17:40 前後，第 8 步的前兩項）：
+  - description 換成 `pyproject.toml` 的 description，與 PyPI 上的一致：「Your agent trains. MLverify decides which score counts: leak checks, sealed holdouts and pre-registered claims for image-recognition contests.」；
+  - homepage 從舊的 `Vision-contest-pipeline#readme`（轉址）換成 PyPI 頁 `https://pypi.org/project/mlverify/`；repo 本身就在同一頁，連回自己沒有用；
+  - topics 保留原有的 14 個，加 `ai-agents`、`claude-code`、`claude-code-plugin`、`model-evaluation`，共 18 個（上限 20）；
+  - 三項都用 API 設定後讀回確認。
+- 還沒做的：第 8 步的 social preview（`.github/social-preview.png` 還是舊名字，要重畫；上傳只能在網頁上做）；W10 的投稿；第 9 步（這台機器的 data root、訓練 venv、plugin）。
 
 裁決：
 

@@ -615,11 +615,11 @@ RULES = Rules(
         rb"C:/vcp-data/services/postgresql-17\.11-vcp",  # the database's directory there
         rb"C:/vcp-data/bench",  # the benchmark supervisor and its outputs there
         "本機 `C:/vcp-data`".encode(),  # "on this machine": where its real data is today
-        # the READMEs, rewritten by hand after the rename: their sentences about the old name
-        rb"(?m)^- \*\*Coming from vcp\.\*\*[^\n]*",
-        r"(?m)^- \*\*從 vcp 升上來。\*\*[^\n]*".encode(),
-        rb"MLverify, then called vcp,",
-        "MLverify 當時還叫 vcp".encode(),
+        # the READMEs, rewritten by hand after the rename: their passages about the old name
+        rb"(?ms)^### Migrating from vcp\n.*?(?=^### )",
+        r"(?ms)^### 從 vcp 遷移\n.*?(?=^### )".encode(),
+        rb"MLverify, then named vcp,",
+        "MLverify 當時名為 vcp".encode(),
     ),
     untouched=(
         # records: what was written stays as it was written

@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="260" viewBox="0 0 1200 260" role="img" aria-labelledby="title">
-  <title id="title">MLverify：你的 agent 負責訓練，哪個分數算數由 MLverify 決定</title>
-  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif" font-weight="700">
-    <text x="-4" y="100" font-size="112" font-weight="800" fill="#E6EDF3">MLverify</text>
-    <text x="0" y="190" font-size="40" fill="#E6EDF3">你的 agent 負責訓練。</text>
-    <text x="0" y="242" font-size="40" fill="#6EA8FE">哪個分數算數，由 MLverify 決定。</text>
-  </g>
-</svg>

@@ -1,7 +1,7 @@
 [project]
 name = "mlverify"
 dynamic = ["version", "readme"]
-description = "Your agent trains. MLverify decides which score counts: leak checks, sealed holdouts and pre-registered claims for image-recognition contests."
+description = "Auditable model evaluation for image-recognition competitions: leakage audits, write-once splits, a sealed holdout, pre-registered model comparisons and a submission ledger."
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]

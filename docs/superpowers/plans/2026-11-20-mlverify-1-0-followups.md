@@ -863,7 +863,7 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 3. **PyPI 的說明頁只留 `<img>`。** `pyproject.toml` 多一條替換規則，刪掉 `<picture>`、`</picture>` 與 `<source>` 那幾行。PyPI 的頁面是白底（查過，沒找到它有深色主題的說明）；不刪的話，`srcset` 的相對路徑會留在說明裡（`check_dist.py` 會擋），系統是深色的讀者也可能在白底頁面上拿到暗色檔。
 4. **徽章改成文字**（CI、PyPI、Python 3.11+、測試數、授權），取代上面第 5 點的「PyPI 動態 badge」。代價：CI 的狀態與 PyPI 的版本要點進去才看得到；測試數與授權原本就是靜態的字。這一項獨立一個 commit（`4dec4c8`），要改回來只要 revert 它。
 5. **mermaid 流程圖留著**：它表達順序與兩條回頭的分支，方框是直角的。
-6. **`.github/social-preview.png` 沒動**：它還有左側色條與一排標籤，但它不在 README 裡。要不要照同樣的規則重畫，問過使用者再做。
+6. **`.github/social-preview.png` 沒動**：它還有左側色條與一排標籤，但它不在 README 裡。要不要照同樣的規則重畫，問過使用者再做。（2026-12-09 使用者說「重畫 social preview」，重畫了，見 W9 一節「合併、tag 與上傳」。那時的圖其實已經沒有左側色條、標籤也是一行字，不合規則的是終端機那個圓角白框。）
 7. **產生圖的腳本沒進 repo**：十二張圖共用兩個版型，這次用草稿區的腳本產生；之後手改也行，測試會看住亮暗兩份一致。
 
 **驗證**
@@ -1056,7 +1056,7 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 
 - PyPI 的 pending publisher：Repository name 填 `mlverify`。先前若照舊名字建過，刪掉重建。
 - GitHub 的 `pypi` environment：寫這一段時還不存在（2026-12-08 查 `environments`，改名前後都是 0 個）。同一天稍後使用者說「幫我建」，用 API 建了：必要核准者 `eric20041027`、只允許 `v*` tag。推任何 `v*` tag 之前再查一次（`gh api repos/eric20041027/mlverify/environments/pypi`）：沒有它就推 tag，GitHub 會在 job 第一次用到時自動建一個沒有保護的，上傳不會等人核准。
-- About 的 homepage 還是舊網址（會轉址）。About、topics 與 social preview 照第 8 步。
+- About 的 homepage 還是舊網址（會轉址）。About、topics 與 social preview 照第 8 步。2026-12-09 About 與 topics 換好了、social preview 重畫了（W9 一節「合併、tag 與上傳」）；新圖要使用者在網頁上傳。
 - 這台機器上其他 clone 的 `origin` 還是舊網址，靠轉址能用。
 
 上面那次 Linux 全套（`39ddba4`）後來的結果：4455 passed、124 skipped、0 failed，覆蓋率 96.41%。
@@ -1130,7 +1130,34 @@ GitHub 自己的功能（2026-12-08 用 API 查）：secret scanning 與 push pr
   - Windows 11（Python 3.11.16，`uv venv --seed` 建的新 venv、`--no-cache-dir`，下載用 `curl.exe`）：同樣裝到 `mlverify-1.0.0rc1` 與 `pillow-13.0.0`；`mlverify version` OK；quickstart exit 0，第 11 步的判決 PASS。
   - 兩邊的 `build=` 都是 `1.0.0rc1`：從 wheel 裝的沒有 git，所以 build string 不帶 commit。
 - 使用者說「Release 與 PR 都做」：GitHub Release「mlverify 1.0.0rc1」用 `gh release create v1.0.0rc1 --verify-tag --prerelease` 建立（UTC 2026-12-09 16:49），標成 pre-release，所以 Latest 仍是 `v0.18.0`。內文是 tag 上 `CHANGELOG.md` 的 `[1.0.0rc1]` 條目，逐字相同（19,901 字）；tag 指向 `c39825b`。
-- 還沒做的：第 8 步（About、topics、social preview）；W10 的投稿；第 9 步（這台機器的 data root、訓練 venv、plugin）。
+- 發版紀錄的 PR #88 綠了合併（`7ea78a8`）。
+- 使用者說「設 About 與 topics」（UTC 2026-12-09 17:40 前後，第 8 步的前兩項）：
+  - description 換成 `pyproject.toml` 的 description，與 PyPI 上的一致：「Your agent trains. MLverify decides which score counts: leak checks, sealed holdouts and pre-registered claims for image-recognition contests.」；
+  - homepage 從舊的 `Vision-contest-pipeline#readme`（轉址）換成 PyPI 頁 `https://pypi.org/project/mlverify/`；repo 本身就在同一頁，連回自己沒有用；
+  - topics 保留原有的 14 個，加 `ai-agents`、`claude-code`、`claude-code-plugin`、`model-evaluation`，共 18 個（上限 20）；
+  - 三項都用 API 設定後讀回確認。
+- 使用者說「重畫 social preview」：`.github/social-preview.png` 照 12/8 的兩條版面規則重畫（1280×640，Pillow，Segoe UI 與 Consolas）。原本的圖已經是新名字，不合規則的是終端機那個圓角白框；新圖只有字與一條細線，排法與顏色跟 hero 的亮色版相同：大標題旁邊是適用範圍，下面是主句的兩行，細線之下是 hero 的例子（agent 說兩個子集都贏、`eval judge` 的兩個分數、`verdict=FAIL`）。底色是白的，不是原本的淺灰。VERDICT 那行照 hero 寫成 `VERDICT … verdict=FAIL`：舊圖那行是 #84 改格式以前的樣子，現在中間多了 `dataset=` `prereg=`，結尾多了 `provenance=`。內容全在 1.91:1 裁切（Facebook、LinkedIn）留下的範圍裡；縮到 360 寬時大標題與主句仍讀得出來，例子只剩紋理。腳本照舊不進 repo。換上 GitHub 是使用者在 Settings → General → Social preview 上傳（沒有 API）。
+- 使用者看 README 時問：「t = 多少」這類小數字真的有必要放嗎？答：讀者要看懂的是「分數變高了，判決還是 FAIL」，不知道 t 是什麼的人從 `t=0.60` 得不到東西。使用者說「圖與程式都改」：
+  - 圖：hero（中英、亮暗共四個檔）的例子拿掉 `t=0.60`、`t=1.46`，分數留著；底下那行從 `t < 2.0 on both: not admitted` / 「兩個 t 都沒到 2.0：不准通過」改成 `could be noise: not admitted` / 「差距可能只是雜訊：不准通過」；`<desc>` 跟著改。第一節的標題圖（四個檔）右邊只留 `verdict=FAIL`，README 的 alt 跟著改。social preview 同樣拿掉 t。
+  - 程式：`eval judge` 與 `eval report` 給人看的分數行改成四位有效數字，另一條分支 `fix/judge-readable-scores`，記在本檔最後一節「rc 期間的修正」。quickstart 的輸出區塊與解釋 t 的那句話跟著那條分支改，這條分支不動它們。
+- 使用者接著說：「可以把小字盡量都拿掉嗎，我喜歡簡潔的設計，並且我只需要呈現必要的內容」。圖只留大字（取代上面兩條對圖的描述）：
+  - hero（四個檔）：只剩 MLverify 與主句兩行（主句從 32 放大到 40），高度 380 → 260。拿掉的有：上方的 `CLI · IMAGE-RECOGNITION CONTESTS`、適用範圍那一行、右邊整欄例子（含兩條細線）、底下的流程線。`<desc>` 也拿掉，只留 `<title>`。
+  - 五張分節圖（二十個檔）：只剩上方細線與大標題，高度 112 → 80。拿掉 `01 · SEE IT RUN` 這類小標與右邊的提示。
+  - social preview：只剩 MLverify（156）與主句兩行（54），垂直置中，上下留白各 165。
+  - README：hero 的 alt 只寫名字與主句，分節圖的 alt 只寫大標題；hero 正下方那行粗體主句刪掉（hero 已經是同一句）。適用範圍與例子在正文第一段與「Try it in two minutes」都有，沒有因此少掉資訊。
+  - 產生這些 SVG 的腳本照舊不進 repo；`tests/unit/test_readme_assets.py` 照舊看住亮暗一致、只有字與線。
+- 使用者看了 hero 與分節圖後說：「不喜歡這種標語，幫我維持專業，整篇 README 都使用專業語氣，並且參考其他知名開源專案將它重寫」。README 整份重寫（取代上面三條對圖的描述）：
+  - 參考 uv、ruff、pytest、DVC、MLflow、Great Expectations 的 README：純文字的 `# MLverify` 標題、一行連結、兩段事實性的說明、Highlights（粗體開頭的條列）、Installation、Quick start、其餘細節。中英兩份同結構，中文用書面語（「競賽」「採用」「預先登記」）。
+  - 拿掉的：hero 與五張分節圖、hero 下方的粗體主句、「Your agent trains. MLverify decides which score counts.」這類標語、修辭句（「A model that only looks better does not get in. That is the idea MLverify is built around.」、「Left alone, an agent can…」）、連結列的測試數（會隨每次改動漂移）。
+  - 移位或改寫的：原本第二段的拒絕清單變成「How it works → Enforcement」；「Why MLverify exists」拆成「Failure modes addressed」（表格，第一欄改成中性的失敗模式名稱）與「Background」（起源與兩場競賽）；「What MLverify does not do」改名「Scope」；狀態一節拆成 Stability / Migrating from vcp / Roadmap 三個小節；安裝獨立成一節。內容與事實沒有刪，數字、命令、輸出都照舊（輸出是 `fix/judge-readable-scores` 合併進來之後的四位有效數字版）。
+  - `t` 的說明改成「分數差除以標準誤（重抽子集估計），主張要求兩個子集都 t ≥ 2.0」，比上一版的「雜訊」更準確。
+  - 圖：README 不再放圖。`docs/assets/readme/` 裡 1.0.0rc1 在 PyPI 上的說明頁會從 main 讀的六個檔留著（PyPI 的替換把相對路徑改寫成 `raw.githubusercontent.com/.../main/`，刪掉就會讓已發布的頁面破圖）：`hero.svg` 只剩 MLverify 字標，五張分節圖只剩一條細線。暗色版與中文版十八個檔刪掉。`tests/unit/test_readme_assets.py` 改成看住這六個檔存在、只有字與線；1.0.0 上了 PyPI 之後就可以刪。
+  - social preview：MLverify（156）加一行描述「Auditable model evaluation / for image-recognition competitions」（50，灰色 `#52607A`），上下留白 173 / 172。
+  - `pyproject.toml` 的 `description` 也是同一句標語，改成「Auditable model evaluation for image-recognition competitions: leakage audits, write-once splits, a sealed holdout, pre-registered model comparisons and a submission ledger.」。PyPI 要到下一次發版才會換；GitHub 的 About 是另一個對外動作，等使用者說要才改。
+- PR #89 第一次 CI：三個 Windows 測試 job 都只壞一項 `test_a_renamed_checkout_holds_no_old_name_the_rules_do_not_explain`。Windows runner 以 CRLF 取出檔案，新寫的 README 遮罩在標題後面要求裸的 `
+`，在那裡對不上；改成 `?
+`，並加 `test_the_readme_masks_hold_with_either_line_ending`（LF 與 CRLF 各跑一次）。本機與 WSL 都是 LF，所以沒有先看到。
+- 還沒做的：上傳新的 social preview（使用者）；GitHub About 換成新的描述（等使用者同意）；W10 的投稿；第 9 步（這台機器的 data root、訓練 venv、plugin）。
 
 裁決：
 
@@ -1489,3 +1516,25 @@ spec 第 5 節：草稿不進 repo。草稿放在開發機桌面的 `mlverify-la
 
 - 重審沒有跑：對名字是裝置名的既有 run 做 `train run --resume`（只讀了 `train/run.py`：新檢查只在 id 還沒有紀錄的分支）、PostgreSQL 後端（I-6 只在 SQLite 上證明，圖的程式兩者共用）、POSIX（全部在 Windows 上跑，Linux 與 macOS 等推上去後的 CI）。0.17 形狀的紀錄也沒有用實驗讀過，只有單元測試裡 0.18 形狀的列。
 - 審查者的建議：凍結之後，在 CI 裡保留一個由上一個發版寫的 data root，用候選版去讀它。這次兩個相容性的退步（I-5、I-6）都是這樣找到的，從新程式寫的單元測試看不到。
+
+## rc 期間的修正（2026-12-09 起）
+
+rc 期間只修回報的問題（W9 第 11 步）。每一件在這裡記一條；發 `1.0.0rc2` 或 `1.0.0` 時，CHANGELOG 的條目從這一節整理。
+
+### 1. 給人看的分數行不印浮點雜訊（`fix/judge-readable-scores`）
+
+使用者看 README 時問：「t = 多少」這類小數字真的有必要放嗎？README 的 quickstart 輸出引用了 `mlverify eval judge` 的原樣輸出，`baseline=0.6833333333333333`、`delta=0.19999999999999996` 這種長小數來自程式用 `repr` 印分數。
+
+- `eval judge` 每個子集的那一行，與 `eval report` 的 last-vs-last 那一行，分數改成四位有效數字（`_score`，`f"{value:.4g}"`）：`valA  baseline=0.6833 candidate=0.7333 delta=0.05 t=0.60`。`t` 原本就是兩位小數，不變。
+- 只改給人看的行。VERDICT 行、`--json` 的 `result`、readings、judgements 都還是完整的值。
+- 兩份 README 的兩段 quickstart 輸出換成重跑 quickstart（0.93 與 0.80 兩個版本，Windows）得到的新行；「再讓它失敗一次」那段補一句白話：`t` 是分數差除以它的雜訊（重抽子集估出來的），主張要求 t ≥ 2.0，也就是差距至少是雜訊的兩倍。
+- 測試：`tests/unit/test_cli_eval.py::test_judge_and_status_lines_show_scores_without_float_noise`（先寫、先失敗）。
+
+裁決：
+
+1. **四位有效數字，不是固定小數位。** 固定三位小數會把很小的指標或差距印成 `0.000`；有效數字對大小都適用（`812.25 → 812.2`、`0.00012345678 → 0.0001235`）。四位而不是三位：Kaggle 的榜單常到小數第四、五位，`0.98765` 與 `0.98712` 在三位時只差最後一位。代價：一萬以上的值會印成科學記號（`1.235e+04`），影像比賽的指標很少到這個量級；要看完整值用 `--json` 或台帳。
+2. **算 PATCH。** 版本規則承諾的是 VERDICT 欄位與 `--json` 的 `cmd`、`status`、`fields`；這兩種行都不是 VERDICT 行，也不進 `fields`。有人用文字解析這兩行的話會看到不同的字，所以 CHANGELOG 要寫明。
+3. **`submit status` 的 `public=` `delta=` 沒改。** 平台給的分數照平台的位數印才對；`delta` 也許有同樣的雜訊，沒人回報，留著。
+4. **讀數照舊印完整的值**：`eval measure`、`eval anchor`、`eval sigma` 的行，與 `eval report` 上半的讀數行。讀數是量到的值本身，人會拿它跟錨點或另一台機器逐位比對；會四捨五入的只有比較（判決的分數行、report 的 last-vs-last）。代價：`eval report` 一份輸出裡上半完整、下半四位，`report` 的說明與程式註解寫明了。
+
+審查（2026-12-09，獨立代理讀程式與 diff）：沒有 HIGH 以上。採納兩點：原本把第二種行寫成 `eval status` 的，實際是 `eval report`，紀錄與 commit 訊息已改；`report` 一份輸出兩種精度，加了註解與說明。沒採納：一萬以上改用別的格式（裁決 1 已寫明代價）、nan / inf 的測試（`.4g` 印成 `nan`、`inf`，不會丟例外）。

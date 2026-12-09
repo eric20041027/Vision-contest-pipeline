@@ -51,11 +51,27 @@ def test_the_upload_action_is_pinned_to_a_commit() -> None:
     assert "with" not in upload
 
 
-def test_every_publish_action_is_pinned_to_a_commit() -> None:
-    for job in _workflow(PUBLISH)["jobs"].values():
-        for step in job["steps"]:
+def _steps(path: Path) -> list[dict]:
+    return [step for job in _workflow(path)["jobs"].values() for step in job["steps"]]
+
+
+def test_every_workflow_action_is_pinned_to_a_commit() -> None:
+    for workflow in sorted(WORKFLOWS.glob("*.yml")):
+        for step in _steps(workflow):
             if "uses" in step:
-                assert re.search(r"@[0-9a-f]{40}$", step["uses"]), step["uses"]
+                assert re.search(r"@[0-9a-f]{40}$", step["uses"]), (workflow.name, step["uses"])
+
+
+def test_no_checkout_leaves_its_token_in_the_workspace() -> None:
+    for workflow in sorted(WORKFLOWS.glob("*.yml")):
+        checkouts = [
+            step
+            for step in _steps(workflow)
+            if step.get("uses", "").startswith("actions/checkout@")
+        ]
+        assert checkouts, workflow.name
+        for step in checkouts:
+            assert step.get("with", {}).get("persist-credentials") is False, workflow.name
 
 
 def test_publish_build_disables_the_uv_cache() -> None:

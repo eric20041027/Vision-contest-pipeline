@@ -896,7 +896,7 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 
 - 每次發版要改：兩份 README 的 quickstart 下載網址（`v1.0.0rc1`）、「Use it in a real contest」的 `pip install "mlverify==1.0.0rc1"`、「Status and roadmap」的版本、測試數 badge。
 - rc1 上傳後，在乾淨環境照 README 的三行指令實際跑一次（目前驗的是本地 wheel）。只有 rc 時 `pip install mlverify` 會裝到 rc。
-- **repo 改名**（對外動作，使用者決定）時要手改的 `Vision-contest-pipeline`：兩份 README 各 5 處、`pyproject.toml` 8 處（`[project.urls]` 與兩條 README 替換規則）、`.claude-plugin/marketplace.json` 1 處、`.claude/.claude-plugin/plugin.json` 2 處、`SECURITY.md`、`CONTRIBUTING.md`、`.github/ISSUE_TEMPLATE/config.yml`、`docs/guides/AGENT_SKILLS.md`、`docs/handover/HANDOVER.md`、三個 skill（`mlverify-contest-onboarding`、`mlverify-release-and-environments`、`mlverify-running-contests/operator-guide.md`）。skill 與文件裡 `../Vision-contest-pipeline-v<XYZ>-<contest>` 這類本機 worktree 目錄名是命名慣例，不一定要跟著改。改完 clone 後的目錄名也會變（README 的 `cd Vision-contest-pipeline`）。
+- **repo 改名**（對外動作，使用者決定）時要手改的 `Vision-contest-pipeline`：兩份 README 各 5 處、`pyproject.toml` 8 處（`[project.urls]` 與兩條 README 替換規則）、`.claude-plugin/marketplace.json` 1 處、`.claude/.claude-plugin/plugin.json` 2 處、`SECURITY.md`、`CONTRIBUTING.md`、`.github/ISSUE_TEMPLATE/config.yml`、`docs/guides/AGENT_SKILLS.md`、`docs/handover/HANDOVER.md`、三個 skill（`mlverify-contest-onboarding`、`mlverify-release-and-environments`、`mlverify-running-contests/operator-guide.md`）。skill 與文件裡 `../Vision-contest-pipeline-v<XYZ>-<contest>` 這類本機 worktree 目錄名是命名慣例，不一定要跟著改。改完 clone 後的目錄名也會變（README 的 `cd Vision-contest-pipeline`）。 2026-12-08 改了，連同這份清單沒列到的幾處，見 W9 一節「repo 改名」。
 - 對外動作（使用者自己做或明確同意）：GitHub 的 About 與 topics、上傳新的 social preview。
 - CHANGELOG 的 1.0.0 條目：README「Coming from vcp」說「完整清單在 changelog 的 1.0.0 條目」，那份清單在 W6 一節「給 W9 的事」。
 
@@ -983,7 +983,7 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 7. **上傳之後**：在乾淨環境照 README 的三行指令跑一次（`pip install mlverify` 在只有 rc 時會裝到 rc）；看一次 PyPI 頁面上的 SVG 有沒有顯示（W5 待辦）；`gh release create v1.0.0rc1 --verify-tag --prerelease --title "mlverify 1.0.0rc1" --notes-file <條目>`。
 8. **GitHub 頁面**（使用者）：上傳新的 `.github/social-preview.png`，About 與 topics 照新定位。W10 的外掛清單投稿在 rc1 上傳之後。
 9. **這台機器**（使用者自己的環境）：`C:/vcp-data` 要搬成 `C:/mlverify-data` 或設 `MLVERIFY_DATA_ROOT`（其他 RSNA worktree 仍用舊版，共用同一個目錄時用環境變數）；訓練 venv 重裝 `mlverify`；Claude Code plugin 換成 `mlverify@mlverify`（W7 一節）。
-10. **repo 要不要改名**：使用者決定；改了之後要手改的清單在 W7 一節。
+10. **repo 要不要改名**：使用者決定；改了之後要手改的清單在 W7 一節。2026-12-08 提前到第 6 步之前做了，改成 `eric20041027/mlverify`，見下面「repo 改名」一小節；第 4 步的「屆時的 repo 名」就是 `mlverify`。
 11. **`1.0.0`**（rc 期間結束、2027-01-10 前）：`__version__`、`plugin.json`、`EXPECTED_CANDIDATE_VERSION` 改成 `1.0.0`；CHANGELOG 加 `## [1.0.0]` 條目（指向 rc1 的條目，加 rc 期間的修正）；README 的 `pip install "mlverify==…"`、quickstart 下載網址的 tag、「Status and roadmap」、「1.0.0rc1 條目」的說法；HANDOVER 的現況；同樣的 tag 與上傳步驟，GitHub Release 不加 `--prerelease`。發版當天的 Hacker News / Reddit 貼文屬於 W10。
 
 ### 發版 commit（2026-12-08）
@@ -1017,6 +1017,47 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 - 七個測試 job 在 #85 的 head 上的數字：四個 Linux job（3.11 到 3.14）都是 4459 passed、120 skipped；三個 Windows job（3.11、3.12、3.14）都是 4481 passed、98 skipped。覆蓋率 96.41% 到 96.47%。README 的 4,459 是每個 job 都通過的數目。
 - Linux 全套（WSL，Ubuntu 26.04、系統的 Python 3.14.4），在這條分支搬動前的 head 上：4455 passed、124 skipped、0 failed，覆蓋率 96.41%。
 - 日期仍是 2026-12-08，沒有改。
+
+### repo 改名（2026-12-08）
+
+#86 開著時，使用者問 PyPI pending publisher 的 Repository name 該填哪個名字，並選了「先改名再發 rc1」。上面「12/7 之後的發版步驟」的第 10 步因此提前到第 6 步（打 tag）之前。
+
+為什麼先改：
+
+- PyPI 的 trusted publisher 比對的是推 tag 當下的 repo 名。PyPI 的文件（`docs.pypi.org/trusted-publishers/troubleshooting/`）寫明：repo 改名後設定還留著舊名字，上傳會被拒絕（`invalid-publisher`）。先改名，pending publisher 只要設一次。
+- rc1 在 PyPI 頁面上的連結與圖片網址在上傳時就固定，之後改不了。
+
+做了什麼：
+
+- `gh repo rename mlverify`：`eric20041027/Vision-contest-pipeline` 改成 `eric20041027/mlverify`。本機的 `origin` 換成新網址（同一個 `.git` 底下的 worktree 共用這份設定）。
+- `chore: point the project's URLs at the renamed repository`（`39ddba4`，加在 #86 的分支上），21 個檔。W7 一節「給 W9 的事」的清單之外，還有清單沒列到的 `.claude/README.md`、`CODE_OF_CONDUCT.md`、`docs/reference/cli.md`、`tests/unit/test_check_dist.py`、兩份 README 第 149 行的本機路徑範例，與 CHANGELOG 升級說明第 6 點的 marketplace 來源。CHANGELOG「從 0.18 升上來」加了第 15 點（repo 的名字、舊網址會轉址、`git remote set-url`）。
+- 先改測試（`test_pypi_substitutions_use_raw_images_and_blob_links` 對舊的 `pyproject.toml` 失敗），再改 `pyproject.toml`。
+
+留著舊拼法的：舊的 marketplace 名 `vision-contest-pipeline`（CHANGELOG 升級說明、`AGENT_SKILLS.md`、改名腳本的規則）、CHANGELOG 的舊條目、`HANDOVER.md` 裡現有 worktree 的目錄名 `Vision-contest-pipeline-v081-rsna`，以及 `CLAUDE.md` 列的歷史資料夾。
+
+裁決：
+
+17. **網址的修改加在 #86，不另開 PR。** 兩邊都改兩份 README 的第 10 行（CI 連結與測試數在同一行），分開做會衝突；`main` 的保護是 strict，分開也多一輪 CI。commit 仍然是分開的。代價：發版的 PR 不再只有發版 commit。
+18. **skill 裡的 worktree 命名範例改成 `../mlverify-v<XYZ>-<contest>`，main checkout 寫成 `mlverify/`。** 新使用者 clone 下來的目錄是這個名字。這台機器上既有的目錄（`Vision-contest-pipeline/` 與各個 `Vision-contest-pipeline-v<XYZ>-<contest>`）沒有改名，也不需要改。
+19. **日期仍是 2026-12-08。** 改名與這個 commit 都在同一天。這台機器的時區是 UTC−5，GitHub 上的時戳是 UTC，那邊已經是 12/9。
+
+改名之後查到的（2026-12-08）：
+
+- 舊網址 `github.com/eric20041027/Vision-contest-pipeline` 回 301，轉到新名字。tag `v0.18.0` 的頁面與 `exp/e5-rerun-prereg` 分支上的檔案連結（課程繳交的文件用的）都轉得過去。舊的 git 網址能 `ls-remote`。
+- `raw.githubusercontent.com` 用舊名字也回 200（直接給內容，沒有轉址）；新名字回 200、`image/svg+xml`。
+- `main` 的保護（strict、8 個必要檢查）、PR #86、分支 `exp/e5-rerun-prereg` 與 tag `v0.18.0` 都跟著 repo 過來。
+- 打包後的 metadata（`uv build`）：`Project-URL` 與說明裡的連結都是新名字，舊名字 0 處。`check_dist.py`（3.11 與 3.14 的 smoke）與 `twine check --strict` 通過。
+- 本機：`ruff check`、`ruff format --check`、改名腳本的 `--check`、`CLAUDE.md` 與 `AGENTS.md` 相同、兩份 skill 目錄相同、`claude plugin validate`（plugin 與 marketplace）、README 的稽核腳本都過。Windows 3.12 上讀這些檔的六個測試檔：98 passed。
+- Linux 全套（WSL，Ubuntu 26.04、系統的 Python 3.14.4），在 `39ddba4` 上：寫這一段時還在跑。這個 commit 推上去之後，CI 的四個 Linux job 跑的是同一套測試。
+
+之後不能做的事：這個帳號底下不要再建一個叫 `Vision-contest-pipeline` 的 repo。GitHub 的文件寫明，那樣舊網址就不再轉址，課程文件裡的連結會斷。
+
+還沒做的（使用者的）：
+
+- PyPI 的 pending publisher：Repository name 填 `mlverify`。先前若照舊名字建過，刪掉重建。
+- GitHub 的 `pypi` environment 還不存在（2026-12-08 查 `environments`，改名前後都是 0 個）。沒有它就推 tag，GitHub 會在 job 第一次用到時自動建一個沒有保護的，上傳不會等人核准。
+- About 的 homepage 還是舊網址（會轉址）。About、topics 與 social preview 照第 8 步。
+- 這台機器上其他 clone 的 `origin` 還是舊網址，靠轉址能用。
 
 ### 開放待辦
 

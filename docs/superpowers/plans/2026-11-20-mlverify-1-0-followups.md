@@ -863,7 +863,7 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 3. **PyPI 的說明頁只留 `<img>`。** `pyproject.toml` 多一條替換規則，刪掉 `<picture>`、`</picture>` 與 `<source>` 那幾行。PyPI 的頁面是白底（查過，沒找到它有深色主題的說明）；不刪的話，`srcset` 的相對路徑會留在說明裡（`check_dist.py` 會擋），系統是深色的讀者也可能在白底頁面上拿到暗色檔。
 4. **徽章改成文字**（CI、PyPI、Python 3.11+、測試數、授權），取代上面第 5 點的「PyPI 動態 badge」。代價：CI 的狀態與 PyPI 的版本要點進去才看得到；測試數與授權原本就是靜態的字。這一項獨立一個 commit（`4dec4c8`），要改回來只要 revert 它。
 5. **mermaid 流程圖留著**：它表達順序與兩條回頭的分支，方框是直角的。
-6. **`.github/social-preview.png` 沒動**：它還有左側色條與一排標籤，但它不在 README 裡。要不要照同樣的規則重畫，問過使用者再做。
+6. **`.github/social-preview.png` 沒動**：它還有左側色條與一排標籤，但它不在 README 裡。要不要照同樣的規則重畫，問過使用者再做。（2026-12-09 使用者說「重畫 social preview」，重畫了，見 W9 一節「合併、tag 與上傳」。那時的圖其實已經沒有左側色條、標籤也是一行字，不合規則的是終端機那個圓角白框。）
 7. **產生圖的腳本沒進 repo**：十二張圖共用兩個版型，這次用草稿區的腳本產生；之後手改也行，測試會看住亮暗兩份一致。
 
 **驗證**
@@ -1056,7 +1056,7 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 
 - PyPI 的 pending publisher：Repository name 填 `mlverify`。先前若照舊名字建過，刪掉重建。
 - GitHub 的 `pypi` environment：寫這一段時還不存在（2026-12-08 查 `environments`，改名前後都是 0 個）。同一天稍後使用者說「幫我建」，用 API 建了：必要核准者 `eric20041027`、只允許 `v*` tag。推任何 `v*` tag 之前再查一次（`gh api repos/eric20041027/mlverify/environments/pypi`）：沒有它就推 tag，GitHub 會在 job 第一次用到時自動建一個沒有保護的，上傳不會等人核准。
-- About 的 homepage 還是舊網址（會轉址）。About、topics 與 social preview 照第 8 步。2026-12-09 About 與 topics 換好了（W9 一節「合併、tag 與上傳」），social preview 還沒。
+- About 的 homepage 還是舊網址（會轉址）。About、topics 與 social preview 照第 8 步。2026-12-09 About 與 topics 換好了、social preview 重畫了（W9 一節「合併、tag 與上傳」）；新圖要使用者在網頁上傳。
 - 這台機器上其他 clone 的 `origin` 還是舊網址，靠轉址能用。
 
 上面那次 Linux 全套（`39ddba4`）後來的結果：4455 passed、124 skipped、0 failed，覆蓋率 96.41%。
@@ -1136,7 +1136,8 @@ GitHub 自己的功能（2026-12-08 用 API 查）：secret scanning 與 push pr
   - homepage 從舊的 `Vision-contest-pipeline#readme`（轉址）換成 PyPI 頁 `https://pypi.org/project/mlverify/`；repo 本身就在同一頁，連回自己沒有用；
   - topics 保留原有的 14 個，加 `ai-agents`、`claude-code`、`claude-code-plugin`、`model-evaluation`，共 18 個（上限 20）；
   - 三項都用 API 設定後讀回確認。
-- 還沒做的：第 8 步的 social preview（`.github/social-preview.png` 還是舊名字，要重畫；上傳只能在網頁上做）；W10 的投稿；第 9 步（這台機器的 data root、訓練 venv、plugin）。
+- 使用者說「重畫 social preview」：`.github/social-preview.png` 照 12/8 的兩條版面規則重畫（1280×640，Pillow，Segoe UI 與 Consolas）。原本的圖已經是新名字，不合規則的是終端機那個圓角白框；新圖只有字與一條細線，排法與顏色跟 hero 的亮色版相同：大標題旁邊是適用範圍，下面是主句的兩行，細線之下是 hero 的例子（agent 說兩個子集都贏、`eval judge` 的兩個 t 值、`verdict=FAIL`）。底色是白的，不是原本的淺灰。VERDICT 那行照 hero 寫成 `VERDICT … verdict=FAIL`：舊圖那行是 #84 改格式以前的樣子，現在中間多了 `dataset=` `prereg=`，結尾多了 `provenance=`。內容全在 1.91:1 裁切（Facebook、LinkedIn）留下的範圍裡；縮到 360 寬時大標題與主句仍讀得出來，例子只剩紋理。腳本照舊不進 repo。換上 GitHub 是使用者在 Settings → General → Social preview 上傳（沒有 API）。
+- 還沒做的：上傳新的 social preview（使用者）；W10 的投稿；第 9 步（這台機器的 data root、訓練 venv、plugin）。
 
 裁決：
 

@@ -16,7 +16,7 @@ from helpers import (
     write_images,
 )
 from mlverify.cli import app
-from mlverify.cli_eval import load_plugins
+from mlverify.cli_eval import _delta_line, _judge_lines, load_plugins
 from mlverify.code.scan import scan_root
 from mlverify.code.snapshot import write_snapshot
 from mlverify.core import atomic
@@ -33,7 +33,7 @@ from mlverify.measure.ingest import IngestSpec, ingest
 from mlverify.measure.ledger import ReadingsLedger
 from mlverify.measure.predictions import write_predictions
 from mlverify.measure.runs import FUSE_FRAMEWORK, load_run, save_run
-from mlverify.measure.schema import RunCard, RunSource
+from mlverify.measure.schema import RunCard, RunSource, SubsetJudgement
 
 runner = CliRunner()
 
@@ -1141,6 +1141,29 @@ def test_eval_preregister_and_judge_cli(roots, tmp_path):
     assert judgement["verdict"] == "PASS" and judgement["higher_is_better"] is True
     assert set(judgement["per_subset"]) == {"valA", "valB"}
     assert "VERDICT" not in r.stdout and "VERDICT cmd=eval.judge" in r.stderr
+
+
+def test_judge_and_status_lines_show_scores_without_float_noise():
+    """The lines for a person round scores to four significant digits; the readings,
+    judgements and --json keep the full values."""
+    s = SubsetJudgement(
+        baseline=0.6833333333333333,
+        candidate=0.7333333333333333,
+        delta=0.04999999999999993,
+        se=0.083,
+        t=0.6,
+        n=60,
+    )
+    assert _judge_lines({"valA": s}) == [
+        "      valA  baseline=0.6833 candidate=0.7333 delta=0.05 t=0.60"
+    ]
+    row = {"prereg_id": "p1", "subset": "valA", "delta": 0.19999999999999996, "t": 2.98}
+    assert _delta_line({**row, "verdict": "PASS"}).endswith("valA delta=0.2 t=2.98 PASS")
+    # below 10,000 a metric keeps its integer part, and a tiny difference keeps its digits
+    big = SubsetJudgement(baseline=812.25, candidate=811.0, delta=-1.25, se=0.5, t=-2.5, n=9)
+    assert "baseline=812.2 candidate=811 delta=-1.25" in _judge_lines({"valB": big})[0]
+    tiny = {**row, "delta": 0.00012345678, "verdict": "FAIL"}
+    assert "delta=0.0001235 " in _delta_line(tiny)
 
 
 def test_eval_judge_refuses_another_seed_for_a_judged_claim_cli(roots, tmp_path):

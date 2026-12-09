@@ -35,7 +35,12 @@ from mlverify.measure.plugins import load_plugins
 from mlverify.measure.prereg import create_prereg, load_prereg
 from mlverify.measure.report import last_vs_last, report_rows
 from mlverify.measure.report import status as status_view  # `status` is a local name in 4 commands
-from mlverify.measure.schema import COMPONENT_CLASSES, Anchor, PreRegistration
+from mlverify.measure.schema import (
+    COMPONENT_CLASSES,
+    Anchor,
+    PreRegistration,
+    SubsetJudgement,
+)
 from mlverify.measure.sigma import SigmaSpec, estimate_sigma_result
 
 eval_app = typer.Typer(no_args_is_help=True, help="measurement commands")
@@ -67,13 +72,29 @@ def _read_only_paths(
     return paths
 
 
+def _score(value: float) -> str:
+    """A score on a line meant for a person: four significant digits, so float noise
+    (``0.19999999999999996``) reads as ``0.2``. Readings, judgements and ``--json`` keep the
+    full value; only these human lines round."""
+    return f"{value:.4g}"
+
+
+def _judge_lines(per_subset: dict[str, SubsetJudgement]) -> list[str]:
+    """One line per subset under ``eval judge``'s VERDICT."""
+    return [
+        f"{name:>10}  baseline={_score(s.baseline)} candidate={_score(s.candidate)} "
+        f"delta={_score(s.delta)} t={s.t:.2f}"
+        for name, s in per_subset.items()
+    ]
+
+
 def _delta_line(row: dict) -> str:
     """One last-vs-last row. A judgement that produced no per-subset result at all (3-11:
     blocked by ``missing_readings``) has no numbers to print, only the verdict that says so."""
     if row["subset"] is None:
         return f"{row['prereg_id']:<12} {'(no readings)':>15} {row['verdict']}"
     return (
-        f"{row['prereg_id']:<12} {row['subset']:>8} delta={row['delta']!r} "
+        f"{row['prereg_id']:<12} {row['subset']:>8} delta={_score(row['delta'])} "
         f"t={row['t']:.2f} {row['verdict']}"
     )
 
@@ -584,11 +605,7 @@ def judge_cmd(
         }
         if j.sigma_p is not None:
             fields["sigma_p"] = j.sigma_p.value
-        human = [
-            f"{name:>10}  baseline={s.baseline!r} candidate={s.candidate!r} "
-            f"delta={s.delta!r} t={s.t:.2f}"
-            for name, s in j.per_subset.items()
-        ]
+        human = _judge_lines(j.per_subset)
         human += [f"reason: {r}" for r in j.reasons]
         # The verdict is the answer, not a tool failure: only --strict turns it into one.
         status: Status = "FAIL" if strict and j.verdict != "PASS" else "OK"
@@ -673,7 +690,8 @@ def report_cmd(
     data_root: DataRootOpt = None,
     configs_root: ConfigsRootOpt = None,
 ) -> None:
-    """Every run x subset reading at full precision, plus last-vs-last deltas per judgement."""
+    """Every run x subset reading at full precision, plus last-vs-last deltas per judgement
+    (rounded like `eval judge`'s lines)."""
 
     def fn() -> CmdResult:
         paths = _read_only_paths(dataset, data_root, configs_root)
@@ -681,6 +699,9 @@ def report_cmd(
         # Both halves answer about the same question, so both take the same filters: a report
         # narrowed to one metric that still listed every judgement would be two reports.
         lvl = last_vs_last(paths, plan_id=plan, metric=metric)
+        # Readings stay exact: they are the measured values themselves, which a person compares
+        # with an anchor or another machine digit for digit. The delta lines are comparisons and
+        # round like `eval judge`'s (`_score`).
         human = [
             f"{r['run_id']:<20} {r['subset']:>8} {r['metric']:<12} {r['value']!r}"
             f"  {r['provenance']}"

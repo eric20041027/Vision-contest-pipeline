@@ -1011,6 +1011,13 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 
 推之前要做的：#85 合併後把這條分支換到 main 的合併 commit 上；對一次其餘五個 job 的數字；跑 Linux 全套；照裁決 14 對日期。
 
+同一天做完，使用者說「看 CI，接著推」：
+
+- #85 合併（main `111261e`），這條分支的兩個 commit 換到它上面。兩棵樹相同，`git range-diff` 兩個 commit 都沒變。
+- 七個測試 job 在 #85 的 head 上的數字：四個 Linux job（3.11 到 3.14）都是 4459 passed、120 skipped；三個 Windows job（3.11、3.12、3.14）都是 4481 passed、98 skipped。覆蓋率 96.41% 到 96.47%。README 的 4,459 是每個 job 都通過的數目。
+- Linux 全套（WSL，Ubuntu 26.04、系統的 Python 3.14.4），在這條分支搬動前的 head 上：4455 passed、124 skipped、0 failed，覆蓋率 96.41%。
+- 日期仍是 2026-12-08，沒有改。
+
 ### 開放待辦
 
 - 公開 Python API 的清單在 rc 期間若要增減（例如 notebook 用的 API、`register_generated`），在 1.0.0 之前決定；1.0.0 之後拿掉清單上的名稱就是 MAJOR。

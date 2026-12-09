@@ -1055,9 +1055,66 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 還沒做的（使用者的）：
 
 - PyPI 的 pending publisher：Repository name 填 `mlverify`。先前若照舊名字建過，刪掉重建。
-- GitHub 的 `pypi` environment 還不存在（2026-12-08 查 `environments`，改名前後都是 0 個）。沒有它就推 tag，GitHub 會在 job 第一次用到時自動建一個沒有保護的，上傳不會等人核准。
+- GitHub 的 `pypi` environment：寫這一段時還不存在（2026-12-08 查 `environments`，改名前後都是 0 個）。同一天稍後使用者說「幫我建」，用 API 建了：必要核准者 `eric20041027`、只允許 `v*` tag。推任何 `v*` tag 之前再查一次（`gh api repos/eric20041027/mlverify/environments/pypi`）：沒有它就推 tag，GitHub 會在 job 第一次用到時自動建一個沒有保護的，上傳不會等人核准。
 - About 的 homepage 還是舊網址（會轉址）。About、topics 與 social preview 照第 8 步。
 - 這台機器上其他 clone 的 `origin` 還是舊網址，靠轉址能用。
+
+上面那次 Linux 全套（`39ddba4`）後來的結果：4455 passed、124 skipped、0 failed，覆蓋率 96.41%。
+
+### 發版前的資安掃描（2026-12-08）
+
+使用者要求：推 tag 之前，用 GitHub 上的資安掃描專案把這個 repo 掃一次，掃過才發。掃的是 `bce570d`（#86 的 head）。修正在分支 `fix/pre-release-security`，疊在它上面。
+
+用了什麼。版本都釘住；gitleaks 是 GitHub Release 的執行檔（下載後對過發行頁的 sha256），其餘從 PyPI 用 `uvx` 跑在各自的暫時環境，沒有裝進專案。沒有任何工具拿到 GitHub 的 token。
+
+| 工具 | 版本 | 掃什麼 | 找到 |
+|---|---|---|---|
+| `pypa/pip-audit` | 2.10.1 | `uv.lock` 匯出的相依（含 extras 與 dev，38 個套件）與 `pyproject.toml` 重新解出來的（31 個），各對 PyPI 與 OSV 兩個資料庫 | lock 裡的 Pillow 12.3.0：PyPI 42 筆、OSV 62 筆。重新解出來的：0 |
+| `PyCQA/bandit` | 1.9.4 | `src`、`scripts`、`examples`（41,343 行）與 `projects` | 109 筆：高 0、中 54、低 55 |
+| `semgrep/semgrep` | 1.187.0 | 整個 tree（445 檔），規則 `p/python`、`p/security-audit`、`p/secrets`、`p/github-actions`，`--metrics=off`，跑在 WSL 的 `39ddba4`（與 `bce570d` 只差本後記） | 10 筆，其中 8 筆是沒釘的 action |
+| `zizmorcore/zizmor` | 1.33.1 | 三個 workflow，`--offline --persona auditor` | 18 筆：沒釘的 action 8、checkout 把 token 留在 `.git/config` 5、其餘 5 筆是寫法 |
+| `gitleaks/gitleaks` | 8.30.1 | 所有 ref 的 git 歷史（它回報掃了 1,521 個 commit；合併 commit 的差異用 `-m` 也掃），另掃工作目錄 | 歷史 0。工作目錄 6 筆，都在 `.venv` 裡 numpy 自己的測試檔 |
+| `cisco-ai-defense/skill-scanner` | 2.3.2 | `.claude/skills` 的十個 skill，只跑不連網的規則分析（沒有 LLM、沒有雲端服務） | 十個都判 safe；10 筆 INFO，內容是 skill 沒寫 license 欄位 |
+
+GitHub 自己的功能（2026-12-08 用 API 查）：secret scanning 與 push protection 開著，0 筆警示；Dependabot alerts 關著；private vulnerability reporting 關著；沒有 code scanning；Actions 的預設 token 是唯讀。
+
+修了兩件：
+
+- `chore(deps): lock Pillow 13.0.0`（`876a23a`）。漏洞清單裡有 JPEG、TIFF、FlashPix 解碼的堆積溢位、解壓縮炸彈檢查被繞過，與 `Image.open()` 就碰得到的 XBM 表頭 ReDoS，13.0.0 全部修掉。mlverify 的匯入器、稽核與 materialize 會用 `Image.open()` 打開資料集裡的每張圖，所以碰得到這些程式碼。從 PyPI 新裝本來就解到 13.0.0（`pillow>=10.0`）；受影響的是照 lock 裝的環境，也就是這個 repo 的 `uv sync` 與 CI。換句話說，CI 一直在測的 Pillow 比使用者新裝拿到的舊一個大版本，升 lock 之後兩邊一致。lock 裡其他套件沒有動。
+- `ci: pin every workflow action to a commit and drop the persisted checkout token`（`523af67`）。`ci.yml` 與 `postgres-provenance.yml` 原本用 `actions/checkout@v4` 與 `astral-sh/setup-uv@v6`，現在釘在 `publish.yml` 已經釘的那兩個 commit（v4.4.0、v6.8.0）；三個 workflow 的 checkout 都加 `persist-credentials: false`。先改測試：`test_release_workflows.py` 原本只檢查 `publish.yml`，現在檢查三個檔，改之前兩個測試都失敗。
+
+沒修的，與理由：
+
+- bandit 的 B608（53 筆，SQL 用 f-string 組）：插進去的只有模組常數（`SCHEMA_NAME`、固定 tuple 與 dict 裡的表名與欄位名、依個數產生的 `?` / `%s`），值都走參數。
+- bandit 的 B102 與 semgrep 的 `exec-detected`（`code/roots.py:242`）：`exec` 的是模組裡的常數原始碼，就是送進訓練 venv 跑的那一份探測程式，沒有外來輸入。
+- bandit 的 B603、B607、B404（30 筆，呼叫外部程式）：都是參數清單、沒有 `shell=True`。`git`、`rclone`、`kaggle`、`nvidia-smi` 用 `shutil.which` 從 PATH 找，`taskkill` 直接寫名字。Windows 找不帶路徑的程式名時也會找目前資料夾；能在你跑 mlverify 的資料夾放執行檔的人，本來就能改你要跑的訓練程式。列進開放待辦，rc1 不改。
+- bandit 的 B101（18 筆）是內部不變式的 `assert`，用來收窄型別，不是在驗外來輸入；B110（5 筆）是程式結束時沒有地方可以回報的 `except`；B311（2 筆）是範例與 `projects/` 裡帶 seed 的抽樣。
+- semgrep 的 `unsafe-add-mask-workflow-command`：PostgreSQL 測試容器的密碼，每次 job 現產，容器跟著 job 結束。
+- zizmor 剩下 4 筆（`auditor` 模式才報）：三個 job 沒寫 `name:`、PostgreSQL workflow 沒有 job 層級的 concurrency。
+- `projects/rsna-knee/requirements-training.txt`：那場比賽訓練 venv 的凍結紀錄，41 個釘住的套件。pip-audit（OSV）列出 4 個有已知漏洞：`pillow==12.3.0`（62 筆）、`filelock==3.32.3`（39 筆）、`setuptools==78.1.0`（5 筆）、`torch==2.11.0+cu128`（1 筆）。這個檔記的是當時真的跑過的環境，`projects/` 不動；`pip install mlverify` 不會裝它。要重跑那場比賽的人自己決定要不要升。
+- 另外用 grep 查過，`src` 裡沒有 `yaml.load(`、`pickle`、`allow_pickle=True`、`shell=True`、`eval(`、解壓縮（`tarfile` / `zipfile`）、`os.system`、`verify=False`、md5 或 sha1。
+
+沒跑的：OpenSSF Scorecard（要把 GitHub token 交給下載來的執行檔）；Trivy 與 OSV-Scanner（查的資料與 pip-audit 加 OSV 相同）；TruffleHog。這一次是工具掃描加上逐筆判讀，不是人工把程式碼審一遍。
+
+裁決：
+
+20. **修正另開分支，不加進 #86。** 發版與資安修正是兩件事；#86 的 CI 綠了照常合併，不必等這邊。這條分支也改 CHANGELOG 與本後記，#86 同樣改這兩個檔，所以從 #86 的 head 開，不從 `main` 開。代價：多一輪 CI；tag 打在這條分支的合併 commit 上，不是 #86 的。
+21. **`pillow>=10.0` 的下限不動。** 下限說的是「跟哪些版本能一起用」。訓練 venv 是把 mlverify 以 editable 裝進框架的環境，下限提到 13，框架若把 Pillow 上限設在 13 以下，mlverify 就裝不進去。查了十個常見套件的最新版（ultralytics、torchvision、albumentations、scikit-image、matplotlib、gradio、streamlit、timm、monai、open-clip-torch），都容得下 13（gradio 與 streamlit 的上限是 `<14`）；舊版不一定。代價：已經裝著舊 Pillow 的環境裝 mlverify 時不會被升級，CHANGELOG 寫了要自己升。
+22. **CI 的 action 釘在與 `publish.yml` 相同的 commit。** `@v4` 與 `@v6` 今天指的就是這兩個 commit（用 API 對過），所以 CI 跑的 action 版本沒有變，而且從此發版前的 CI 跑的就是發版會用的那一份。代價：action 出新版要手動改。
+23. **掃描沒有加進 CI。** 使用者要的是發版前掃一次。要持續掃，成本最低的是 GitHub 的 Dependabot alerts 與 CodeQL 預設設定，兩者都是 repo 的設定，由使用者決定。
+
+修正之後再跑的：
+
+- pip-audit 對新的 lock：PyPI 與 OSV 都是 0。
+- zizmor：預設模式 0 筆；`auditor` 模式剩上面那 4 筆。
+- Windows 3.12，Pillow 13.0.0，碰到影像的 34 個測試檔（`-W error::DeprecationWarning:PIL`）：全過。三個讀 workflow 的測試檔：26 passed、5 skipped。
+- Linux 全套（WSL，Ubuntu 26.04、系統的 Python 3.14.4）：4456 passed、124 skipped、0 failed，覆蓋率 96.41%（在 `876a23a` 上；之後只多本節與 CHANGELOG 的文字）。比 `39ddba4` 多 1 個測試：workflow 的一個測試換成兩個。
+
+要使用者決定的（都是 GitHub 的設定）：
+
+- **private vulnerability reporting**：`SECURITY.md`、`CODE_OF_CONDUCT.md` 與 issue 範本的 `config.yml` 都叫回報的人去 `…/security/advisories/new`，這個頁面在功能關著時不能用。發版前應該打開。
+- **Dependabot alerts**：開了之後 GitHub 會照 `uv.lock` 對已知漏洞發警示。這次的 Pillow 它會先抓到。
+- CodeQL 預設設定（選用）。
 
 ### 開放待辦
 
@@ -1066,6 +1123,7 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 - 建置相依沒有釘版本（裁決 4，W5 的待辦）。
 - 測試數 badge 現在是 Windows 3.12 的 4333；發版 commit 換成 CI 的數字。2026-12-08 換了，見上一小節的裁決 15。
 - `HANDOVER.md` 與 `CODEX_PROMPT.md` 只改了版本那幾行（裁決 6）。
+- 資安掃描留下的（2026-12-08）：Windows 上不帶路徑的程式名（`taskkill`，與 `shutil.which` 找到的 `git`、`rclone`、`kaggle`、`nvidia-smi`）會先在目前資料夾找；要不要改成只認系統路徑，1.0.0 前決定。掃描沒有進 CI（裁決 23）；action 釘在 commit 之後要有人更新（Dependabot 的 `github-actions` 更新可以代勞，還沒設）。
 - 從前面的工作流帶過來、1.0 之前要決定的：`--plugin` 無法從目前資料夾匯入（W7）；訓練腳本讀舊的 `VCP_SEED` 拿到空值（W6 開放待辦第 1 項，現在寫在升級說明裡）。2026-12-05：`--plugin` 已修（「rc1 前補的兩項」一節）；`VCP_SEED` 維持現況（`projects/` 與 `examples/` 都不讀它，使用者選「照建議做」，沒有要求改）。
 
 ## W10 曝光的文案

@@ -304,6 +304,12 @@ VERDICT 的值：
   的 key 或 value 含 `,`、`=`、`|` 或換行時 FAIL，`reason=` 字是既有的 `invalid:`（`ValidationFailed`）。
   讀數的 id 由 `k=v` 以 `,` 串起來、再與其他欄位以 `|` 串成，這樣的參數讓兩組不同的參數得到同一個 id。
   內建指標的參數不含這些字元，只有 `--plugin` 登記的指標與手寫的值會碰到；已經寫進台帳的讀數不受影響。
+- `uv.lock` 的 Pillow 從 12.3.0 升到 13.0.0。12.3.0 有已知漏洞（影像解碼的記憶體錯誤、解壓縮炸彈檢查被繞過、
+  開檔時的 ReDoS），13.0.0 修掉。`pyproject.toml` 的 `pillow>=10.0` 沒有變，從 PyPI 新裝本來就拿到 13.0.0；
+  照 lock 裝的環境（這個 repo 的 `uv sync`）重新 sync 一次。mlverify 用 `Image.open()` 打開資料集裡的每張圖，
+  已經裝著舊 Pillow 的環境（包括訓練 venv）請自己升到 13.0.0 以上，裝 mlverify 不會替你升。
+- CI 與 PostgreSQL 的 workflow 把 action 釘在 commit（與 `publish.yml` 相同的兩個），checkout 不把 token 留在
+  工作目錄。
 
 ### 讀舊紀錄
 

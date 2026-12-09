@@ -616,8 +616,8 @@ RULES = Rules(
         rb"C:/vcp-data/bench",  # the benchmark supervisor and its outputs there
         "本機 `C:/vcp-data`".encode(),  # "on this machine": where its real data is today
         # the READMEs, rewritten by hand after the rename: their passages about the old name
-        rb"(?ms)^### Migrating from vcp\n.*?(?=^### )",
-        r"(?ms)^### 從 vcp 遷移\n.*?(?=^### )".encode(),
+        rb"(?ms)^### Migrating from vcp\r?\n.*?(?=^### )",  # \r: a CRLF checkout on Windows
+        r"(?ms)^### 從 vcp 遷移\r?\n.*?(?=^### )".encode(),
         rb"MLverify, then named vcp,",
         "MLverify 當時名為 vcp".encode(),
     ),

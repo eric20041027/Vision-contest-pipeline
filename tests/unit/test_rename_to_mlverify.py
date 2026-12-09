@@ -391,6 +391,16 @@ def test_a_renamed_checkout_holds_no_old_name_the_rules_do_not_explain():
     assert report.errors == [] and report.leftovers == []
 
 
+@pytest.mark.parametrize("newline", [b"\n", b"\r\n"], ids=["lf", "crlf"])
+@pytest.mark.parametrize("readme", ["README.md", "README.zh-TW.md"])
+def test_the_readme_masks_hold_with_either_line_ending(readme, newline):
+    """A Windows checkout with ``core.autocrlf`` (CI's Windows runners) has CRLF line endings:
+    the masks for the READMEs' passages about the old name must hold there as well as on LF."""
+    data = (ROOT / readme).read_bytes().replace(b"\r\n", b"\n").replace(b"\n", newline)
+
+    assert script.substitute(data, script.RULES) == data
+
+
 def test_a_failed_tool_step_is_run_again_by_the_next_run(tmp_path):
     """The tools are not a consequence of "something changed": a run that failed in them left
     the tree renamed, and the next run must still regenerate the lock file and format."""

@@ -1136,7 +1136,10 @@ GitHub 自己的功能（2026-12-08 用 API 查）：secret scanning 與 push pr
   - homepage 從舊的 `Vision-contest-pipeline#readme`（轉址）換成 PyPI 頁 `https://pypi.org/project/mlverify/`；repo 本身就在同一頁，連回自己沒有用；
   - topics 保留原有的 14 個，加 `ai-agents`、`claude-code`、`claude-code-plugin`、`model-evaluation`，共 18 個（上限 20）；
   - 三項都用 API 設定後讀回確認。
-- 使用者說「重畫 social preview」：`.github/social-preview.png` 照 12/8 的兩條版面規則重畫（1280×640，Pillow，Segoe UI 與 Consolas）。原本的圖已經是新名字，不合規則的是終端機那個圓角白框；新圖只有字與一條細線，排法與顏色跟 hero 的亮色版相同：大標題旁邊是適用範圍，下面是主句的兩行，細線之下是 hero 的例子（agent 說兩個子集都贏、`eval judge` 的兩個 t 值、`verdict=FAIL`）。底色是白的，不是原本的淺灰。VERDICT 那行照 hero 寫成 `VERDICT … verdict=FAIL`：舊圖那行是 #84 改格式以前的樣子，現在中間多了 `dataset=` `prereg=`，結尾多了 `provenance=`。內容全在 1.91:1 裁切（Facebook、LinkedIn）留下的範圍裡；縮到 360 寬時大標題與主句仍讀得出來，例子只剩紋理。腳本照舊不進 repo。換上 GitHub 是使用者在 Settings → General → Social preview 上傳（沒有 API）。
+- 使用者說「重畫 social preview」：`.github/social-preview.png` 照 12/8 的兩條版面規則重畫（1280×640，Pillow，Segoe UI 與 Consolas）。原本的圖已經是新名字，不合規則的是終端機那個圓角白框；新圖只有字與一條細線，排法與顏色跟 hero 的亮色版相同：大標題旁邊是適用範圍，下面是主句的兩行，細線之下是 hero 的例子（agent 說兩個子集都贏、`eval judge` 的兩個分數、`verdict=FAIL`）。底色是白的，不是原本的淺灰。VERDICT 那行照 hero 寫成 `VERDICT … verdict=FAIL`：舊圖那行是 #84 改格式以前的樣子，現在中間多了 `dataset=` `prereg=`，結尾多了 `provenance=`。內容全在 1.91:1 裁切（Facebook、LinkedIn）留下的範圍裡；縮到 360 寬時大標題與主句仍讀得出來，例子只剩紋理。腳本照舊不進 repo。換上 GitHub 是使用者在 Settings → General → Social preview 上傳（沒有 API）。
+- 使用者看 README 時問：「t = 多少」這類小數字真的有必要放嗎？答：讀者要看懂的是「分數變高了，判決還是 FAIL」，不知道 t 是什麼的人從 `t=0.60` 得不到東西。使用者說「圖與程式都改」：
+  - 圖：hero（中英、亮暗共四個檔）的例子拿掉 `t=0.60`、`t=1.46`，分數留著；底下那行從 `t < 2.0 on both: not admitted` / 「兩個 t 都沒到 2.0：不准通過」改成 `could be noise: not admitted` / 「差距可能只是雜訊：不准通過」；`<desc>` 跟著改。第一節的標題圖（四個檔）右邊只留 `verdict=FAIL`，README 的 alt 跟著改。social preview 同樣拿掉 t。
+  - 程式：`eval judge` 與 `eval status` 給人看的分數行改成四位有效數字，另一條分支 `fix/judge-readable-scores`，記在本檔最後一節「rc 期間的修正」。quickstart 的輸出區塊與解釋 t 的那句話跟著那條分支改，這條分支不動它們。
 - 還沒做的：上傳新的 social preview（使用者）；W10 的投稿；第 9 步（這台機器的 data root、訓練 venv、plugin）。
 
 裁決：

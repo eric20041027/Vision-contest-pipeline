@@ -46,7 +46,7 @@ MLverify 目前處理的是影像資料。表格和文字資料排在 2.0，見[
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/zh-TW/section-01-see-it-dark.svg">
-    <img src="docs/assets/readme/zh-TW/section-01-see-it.svg" width="100%" alt="01 實際跑一次。看起來比較好，還不夠：t=1.46 低於 2.0，判決是 FAIL。">
+    <img src="docs/assets/readme/zh-TW/section-01-see-it.svg" width="100%" alt="01 實際跑一次。看起來比較好，還不夠：候選的分數比較高，判決仍然是 FAIL。">
   </picture>
 </p>
 

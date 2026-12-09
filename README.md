@@ -46,7 +46,7 @@ MLverify works on image data today. Tabular and text data are planned for 2.0; s
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/section-01-see-it-dark.svg">
-    <img src="docs/assets/readme/section-01-see-it.svg" width="100%" alt="01 See it run. Looking better is not enough: t=1.46 is below 2.0, so the verdict is FAIL.">
+    <img src="docs/assets/readme/section-01-see-it.svg" width="100%" alt="01 See it run. Looking better is not enough: the candidate scores higher and the verdict is still FAIL.">
   </picture>
 </p>
 

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="380" viewBox="0 0 1200 380" role="img" aria-labelledby="title desc">
   <title id="title">MLverify: your agent trains, MLverify decides which score counts</title>
-  <desc id="desc">MLverify, a command-line tool for image-recognition contests that works with or without a coding agent. In the example an agent reports that its candidate wins on both validation subsets; mlverify eval judge shows the scores rising from 0.683 to 0.733 and 0.800 with t=0.60 and t=1.46, and returns verdict=FAIL because neither clears the pre-registered t of 2.0.</desc>
+  <desc id="desc">MLverify, a command-line tool for image-recognition contests that works with or without a coding agent. In the example an agent reports that its candidate wins on both validation subsets; mlverify eval judge shows the scores rising from 0.683 to 0.733 and 0.800, and returns verdict=FAIL because neither gain is clearly larger than its noise, as the pre-registered claim requires.</desc>
   <g id="title-block" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif">
     <text x="0" y="28" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Microsoft JhengHei', monospace" font-size="18" fill="#9AA4B2" letter-spacing="1.6">CLI · IMAGE-RECOGNITION CONTESTS</text>
     <text x="-4" y="140" font-size="104" font-weight="800" fill="#E6EDF3">MLverify</text>
@@ -13,11 +13,11 @@
     <path d="M772 46H1200" stroke="#30363D" stroke-width="2"/>
     <text x="772" y="88"><tspan fill="#E6EDF3" font-weight="700">agent</tspan><tspan fill="#E6EDF3"> candidate wins on valA, valB</tspan></text>
     <text x="772" y="130"><tspan fill="#9AA4B2">$ </tspan><tspan fill="#E6EDF3">mlverify eval judge --prereg p1</tspan></text>
-    <text x="772" y="160" fill="#9AA4B2">valA 0.683 → 0.733 t=0.60</text>
-    <text x="772" y="190" fill="#9AA4B2">valB 0.683 → 0.800 t=1.46</text>
+    <text x="772" y="160" fill="#9AA4B2">valA 0.683 → 0.733</text>
+    <text x="772" y="190" fill="#9AA4B2">valB 0.683 → 0.800</text>
     <text x="772" y="220"><tspan fill="#E6EDF3">VERDICT … </tspan><tspan fill="#E6EDF3" font-weight="700">verdict=FAIL</tspan></text>
     <path d="M772 246H1200" stroke="#30363D" stroke-width="2"/>
-    <text x="772" y="288" fill="#9AA4B2">t &lt; 2.0 on both: not admitted</text>
+    <text x="772" y="288" fill="#9AA4B2">could be noise: not admitted</text>
   </g>
   <path d="M0 322H1200" stroke="#30363D" stroke-width="2"/>
   <g id="process" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Microsoft JhengHei', monospace" font-size="20">

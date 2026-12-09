@@ -7,6 +7,6 @@
     <text x="0" y="92" font-size="40" font-weight="750" fill="#E6EDF3">看起來比較好，還不夠</text>
   </g>
   <g id="project-cue" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Microsoft JhengHei', monospace" font-size="20">
-    <text x="1200" y="92" text-anchor="end"><tspan fill="#E6EDF3">t=1.46 &lt; 2.0 → </tspan><tspan fill="#E6EDF3" font-weight="700">verdict=FAIL</tspan></text>
+    <text x="1200" y="92" text-anchor="end" fill="#E6EDF3" font-weight="700">verdict=FAIL</text>
   </g>
 </svg>

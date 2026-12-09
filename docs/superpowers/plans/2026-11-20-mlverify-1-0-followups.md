@@ -876,7 +876,18 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 - 全套測試（Linux，Ubuntu 26.04、系統 Python 3.14.4）：4441 passed、122 skipped、7 failed。7 個都是 trace 的測試（`tests/unit/train/test_run_code.py` 六個、`tests/unit/backup/test_evidence_code.py` 一個），在基底 `68ced22` 上同一個環境裡同樣是這 7 個失敗：那是 W1 一節「push 之後 CI 找到的」Ubuntu 系統 Python 的問題，修正（`61cbec8`、`80863db`、`baed2bd`）已經在 main，這一疊本機分支還沒有，搬到 main 上時會帶進來。Windows 只跑了讀 README 與 `pyproject.toml` 的六個測試檔（105 passed）。
 - 交給一個獨立代理審查這兩個 commit（替換規則會不會刪到別的行、測試會不會空過、二十四張圖的結構與顏色、兩份 README 是否同步、私人資訊）：五項都沒有發現。
 
-**給 W9 的事**：上面「每次發版要改」說的測試數 badge，現在是兩份 README 開頭那一行的「4,333 tests」與「4,333 個測試」。
+**接到 main 上（2026-12-08）**
+
+- `fix/pre-1.0-format` 先以 #84 合併（main `94e16cc`），這條分支再接上去。沒有衝突，`git range-diff` 三個 commit 都沒變。上面寫的 `9b107f0`、`4dec4c8` 是搬動前的本機 hash，沒推過；推上去的是 `cd7e2ea` 與 `28d7373`。
+- 裁決 4 使用者看過了：同一天被問「頂端那一行用文字連結還是徽章」，答「用文字連結」。
+- 在搬動後的 head 上重跑的檢查：
+  - Linux 全套（Ubuntu 26.04、系統 Python 3.14.4）：4455 passed、124 skipped、0 failed，覆蓋率 96.41%。比 #84 的 head 多 5 個，是這條分支加的測試（`test_readme_assets.py` 四個、`test_check_dist.py` 一個）。上面那 7 個 trace 的失敗不見了，修正已經在基底裡。
+  - Windows 3.12：`test_readme_assets`、`test_check_dist`、`test_quickstart_example`、`test_rename_to_mlverify`、`test_public_api`、`test_package` 六個檔 95 passed。
+  - `ruff check`、`ruff format --check`、改名腳本的 `--check`、`uv build`、`check_dist.py` 加四個版本的 smoke（3.11 到 3.14）、`twine check --strict`、`claude plugin validate`、`audit_readme.py` 都過；wheel 的說明裡六張圖只剩 `<img>`。`examples/quickstart.py` exit 0，17 行 VERDICT 的命令與 status 跟 #84 的 head 相同。
+- 沒重做的：瀏覽器預覽與獨立審查（patch 沒變）。Windows 全套交給 CI；macOS 沒有任何地方跑過。
+- 推上去之後要看的：裁決 2 說的，GitHub 在亮、暗主題各拿到哪一個檔。
+
+**給 W9 的事**：上面「每次發版要改」說的測試數 badge，現在是兩份 README 開頭那一行的「4,333 tests」與「4,333 個測試」。這條分支沒改這個數字，它在 main 上已經過時（Linux 現在是 4455）。
 
 ### 給 W9 的事
 

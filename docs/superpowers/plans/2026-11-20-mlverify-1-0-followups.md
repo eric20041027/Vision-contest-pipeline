@@ -986,12 +986,37 @@ push 之後要問使用者的：branch protection 的必要檢查（job 名稱�
 10. **repo 要不要改名**：使用者決定；改了之後要手改的清單在 W7 一節。
 11. **`1.0.0`**（rc 期間結束、2027-01-10 前）：`__version__`、`plugin.json`、`EXPECTED_CANDIDATE_VERSION` 改成 `1.0.0`；CHANGELOG 加 `## [1.0.0]` 條目（指向 rc1 的條目，加 rc 期間的修正）；README 的 `pip install "mlverify==…"`、quickstart 下載網址的 tag、「Status and roadmap」、「1.0.0rc1 條目」的說法；HANDOVER 的現況；同樣的 tag 與上傳步驟，GitHub Release 不加 `--prerelease`。發版當天的 Hacker News / Reddit 貼文屬於 W10。
 
+### 發版 commit（2026-12-08）
+
+#73 到 #84 都合併了，最後一條 #85 開著，CI 還在跑。使用者說「準備發版 commit」，先只在本機：分支 `chore/release-v1.0.0rc1`，疊在 #85 的 head（`5a5dcb1`）上，沒有 push。上面的步驟裡，第 1 到 3 步做完了，第 4 步（PyPI 的 pending publisher 與 GitHub 的 `pypi` environment）是使用者的，這是第 5 步。
+
+`chore(release): v1.0.0rc1` 改了五個檔：
+
+- `CHANGELOG.md`：條目標題填日期；補上 W1 一節留給這個 commit 的三行。三行放在 Changed 底下既有的分組裡，條目沒有 Fixed 一節：
+  - 「新增的拒絕（用既有的字）」：`provenance graph --out` 打錯的長路徑前綴在每個 Python 版本都是 `out_not_absolute:`。
+  - 「寫下或推導出的資料」：import 追蹤把 stdlib 目錄裡檔名是連結的檔算成 `stdlib`；同一毫秒寫下的兩列提交結果，後寫的算數。
+- 兩份 README 開頭那一行的測試數：4,333 改成 4,459。
+- `HANDOVER.md` 的「版本」與「測試」兩條、`CODEX_PROMPT.md` 第 4 條：原本寫發版 commit 還在本地分支，改成發版後的現況。
+- 沒有動 `__version__`、`plugin.json` 與 `EXPECTED_CANDIDATE_VERSION`：#82 已經改成 `1.0.0rc1`。
+
+裁決：
+
+14. **日期填 commit 當天（2026-12-08）。** tag 要等使用者做完第 4 步。推這個 commit 的那天如果不是 12/8，先把 CHANGELOG 標題、`HANDOVER.md` 與 `CODEX_PROMPT.md` 的日期改成當天再推；commit 還在本機，改它不影響任何人。
+15. **測試數取 CI 的 Linux job 通過的數目。** #85 的 head 上，`Tests (ubuntu-latest, py3.13)` 與 `py3.14` 都是 4459 passed、120 skipped（覆蓋率 96.42% 與 96.41%）；寫這一段時另外兩個 Linux job 與三個 Windows job 還在跑。本機 WSL 是 4455 passed、124 skipped：同一批測試，CI 少 skip 四個。Windows 的 skip 數不同，所以各 job 通過的數目不會全部相同；README 寫的是 Linux 的。這個 commit 沒有加測試，數字與 #85 的 head 相同。
+16. **`HANDOVER.md` 寫「tag `v1.0.0rc1`」**，照以前每個版本的寫法（發版 commit 先寫，tag 打在它的合併 commit 上）。tag 還沒打。
+
+驗證（Windows，3.12）：`ruff check` 與 `ruff format --check` 乾淨；改名腳本的 `--check` exit 0；`CLAUDE.md` 與 `AGENTS.md` 相同，兩個 skills 目錄相同；讀 CHANGELOG、README、plugin 與打包的七個測試檔 99 passed；`uv build`、`check_dist.py` 加四個版本的 smoke（3.11 到 3.14）與 `twine check --strict` 通過。Linux 的全套留到推之前跑，那時分支要先換到 #85 的合併 commit 上。
+
+三行對過程式碼：`src/mlverify/code/trace.py` 的 `_stdlib_holds`、`src/mlverify/provenance/render_mermaid.py` 的 `_drive_inside`、`src/mlverify/submit/ledger.py` 的 `assign_scores`。沒有另外送審。
+
+推之前要做的：#85 合併後把這條分支換到 main 的合併 commit 上；對一次其餘五個 job 的數字；跑 Linux 全套；照裁決 14 對日期。
+
 ### 開放待辦
 
 - 公開 Python API 的清單在 rc 期間若要增減（例如 notebook 用的 API、`register_generated`），在 1.0.0 之前決定；1.0.0 之後拿掉清單上的名稱就是 MAJOR。
-- CHANGELOG 條目的日期要在發版 commit 填（裁決 1）。
+- CHANGELOG 條目的日期要在發版 commit 填（裁決 1）。2026-12-08 填了，見上一小節的裁決 14。
 - 建置相依沒有釘版本（裁決 4，W5 的待辦）。
-- 測試數 badge 現在是 Windows 3.12 的 4333；發版 commit 換成 CI 的數字。
+- 測試數 badge 現在是 Windows 3.12 的 4333；發版 commit 換成 CI 的數字。2026-12-08 換了，見上一小節的裁決 15。
 - `HANDOVER.md` 與 `CODEX_PROMPT.md` 只改了版本那幾行（裁決 6）。
 - 從前面的工作流帶過來、1.0 之前要決定的：`--plugin` 無法從目前資料夾匯入（W7）；訓練腳本讀舊的 `VCP_SEED` 拿到空值（W6 開放待辦第 1 項，現在寫在升級說明裡）。2026-12-05：`--plugin` 已修（「rc1 前補的兩項」一節）；`VCP_SEED` 維持現況（`projects/` 與 `examples/` 都不讀它，使用者選「照建議做」，沒有要求改）。
 

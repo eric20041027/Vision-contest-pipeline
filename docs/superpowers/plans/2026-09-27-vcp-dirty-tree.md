@@ -47,7 +47,7 @@
   - `uv run ruff check . && uv run ruff format --check .` before each commit. `uv run ruff format <file.py>` is fine; never run it on markdown.
 - **Environment.**
   - Shell is Git Bash on Windows 11. Bare `python` is not on PATH; use `uv run python`.
-  - Work only in `C:/Users/smallfire123123/Desktop/Vision-contest-pipeline/.claude/worktrees/vcp-040` (branch `feat/vcp-041-dirty-tree`). Do not push. Do not open PRs.
+  - Work only in `~/Desktop/Vision-contest-pipeline/.claude/worktrees/vcp-040` (branch `feat/vcp-041-dirty-tree`). Do not push. Do not open PRs.
 
 ## File Structure
 

@@ -312,7 +312,7 @@ bytes，兩者物理口徑不同。
 ### 執行事實
 
 - 命令：`uv run --frozen python tests/performance/provenance/real_validation.py --data-root
-  C:/Users/smallfire123123/Desktop/RSNA_Knee_Abnormality_Detection/vcp-data --configs-root …/configs --six-method
+  ~/Desktop/RSNA_Knee_Abnormality_Detection/vcp-data --configs-root …/configs --six-method
   --policy-from docs/benchmarks/postgres-provenance-calibration-v2.json --output
   docs/benchmarks/postgres-provenance-real-rsna-v1.json`，經 `bench_launch.py`；19 分鐘，最低可用 RAM 15.37 GiB。
 - 模式：`metadata-only temporary copy; source roots opened read-only`——四個資料集的 `dataset.yaml` / splits 與

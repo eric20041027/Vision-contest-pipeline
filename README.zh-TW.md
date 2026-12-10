@@ -58,7 +58,7 @@ pip install "mlverify[eval,dicom]"
 快速開始腳本會在暫存目錄中建立一個 240 張影像的合成資料集，並執行一場競賽的前半段：從原始影像到候選模型通過採用。腳本不會下載其他任何東西，執行約需一到兩分鐘。
 
 ```bash
-curl -LO https://raw.githubusercontent.com/eric20041027/mlverify/v1.0.0rc1/examples/quickstart.py
+curl -LO https://raw.githubusercontent.com/eric20041027/mlverify/v1.0.0rc2/examples/quickstart.py
 python quickstart.py
 ```
 
@@ -272,7 +272,7 @@ MLverify 不負責：
 
 ## 在競賽中使用 MLverify
 
-1. **只安裝一個版本。** 在執行命令的環境安裝一個發行版，例如 `pip install "mlverify==1.0.0rc1"`。訓練環境只有在訓練腳本經由 MLverify 的存取器或 `Session` 讀取資料時才需要 MLverify，此時必須是相同的 MINOR 版本；版本不同時，`mlverify train run` 會拒絕啟動該訓練環境。
+1. **只安裝一個版本。** 在執行命令的環境安裝一個發行版，例如 `pip install "mlverify==1.0.0rc2"`。訓練環境只有在訓練腳本經由 MLverify 的存取器或 `Session` 讀取資料時才需要 MLverify，此時必須是相同的 MINOR 版本；版本不同時，`mlverify train run` 會拒絕啟動該訓練環境。
 2. **為競賽建立獨立的資料夾。** 典型的資料夾包含 `prepare.py`（將主辦單位的格式轉換為 `samples.jsonl`）、`train.py` 與 `predict.py`、MLverify 未內建官方計分器時的 `metrics.py`，以及記錄每個實際 id、命令與判決（包含失敗）的 `RUNBOOK.md`。若資料夾包含 plugin，其名稱必須是合法的 Python 模組名稱，例如 `my_contest`。
 3. **依照上述流程進行**，每執行一個命令先讀取判決再進行下一步，或由 `mlverify next` 指出下一個命令。[`projects/rsna-knee/`](projects/rsna-knee/) 是一個實際競賽的資料夾，其 [RUNBOOK](projects/rsna-knee/RUNBOOK.md) 展示了這類紀錄的內容。它的程式碼以套件的舊名稱 import，只能搭配該競賽當時釘住的版本執行。
 
@@ -300,7 +300,7 @@ MLverify 已用於兩場競賽：
 
 ## 專案狀態
 
-MLverify 目前為 `1.0.0rc1`，即 1.0.0 的候選版本。各版本的變更請見 [CHANGELOG.md](CHANGELOG.md)。
+MLverify 目前為 `1.0.0rc2`，即 1.0.0 的第二個候選版本。各版本的變更請見 [CHANGELOG.md](CHANGELOG.md)。
 
 ### 穩定性
 

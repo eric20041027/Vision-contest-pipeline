@@ -26,6 +26,44 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
   在 PyPI 建 pending publisher，project 填 `mlverify`，owner、repo 填屆時的 GitHub 擁有者與 repo 名，workflow 填 `publish.yml`，environment 填 `pypi`。在 GitHub 先建 `pypi` environment、設必要的核准者，並把部署限制在符合 `v*` 的 tag。若等到 job 第一次引用它，GitHub 會直接建立一個沒有保護規則的 environment。
 - 產物不可改寫（專案鐵則）：舊版本寫下的版本欄位（1.0 之前是 `vcp_version`）永遠留著，本檔是它們的解析路徑。
 
+## [1.0.0rc2] - 2026-12-10
+
+1.0.0 的第二個候選版，只有 1.0.0rc1 之後的修正。承諾的契約與 1.0.0rc1 的條目相同（見下一條的「1.0 承諾的契約」）；
+從 1.0.0rc1 升上來不必做任何事，紀錄的格式沒有變。1.0.0 預定 2027-01-05，程式與最後一個 rc 相同，只改版本號與條目。
+
+### Fixed
+
+- **Windows 不再到目前資料夾找外部程式**（`core/proc.py`）。Python 3.12 起的 `shutil.which` 與 Windows 的
+  `CreateProcess` 都先找目前資料夾，所以能在跑 mlverify 的資料夾放 `git.exe` 或 `rclone.exe` 的人，就能讓 mlverify
+  執行它。現在 `git`、`rclone`、`kaggle`、`nvidia-smi` 只從 `PATH` 裡的絕對路徑找，`taskkill` 用
+  `%SystemRoot%\System32\taskkill.exe` 的完整路徑。帶路徑的值（例如 `submit.yaml` 的 `kaggle_command`）照原樣用。
+  找不到時的 `reason=` 字與 status 不變。
+  - `PATH` 裡的相對路徑與空的項目指回目前資料夾，在每個平台都略過。POSIX 的 `shutil.which` 本來就不找目前資料夾，
+    在 POSIX 上不同的只有這一點。
+  - Windows 上不帶路徑的名字只找 `<名字>.exe`，與 `CreateProcess` 相同，不會找到 `.cmd` 或 `.bat` 包裝檔（cmd.exe 會
+    重新解析它的每個參數）。只有 `kaggle.cmd` 這類包裝檔的人，要在 `kaggle_command` 寫它的完整路徑；1.0.0rc1 在這種
+    情況下同樣啟動不了它。
+- **`eval judge` 與 `eval report` 給人看的分數行改成四位有效數字**（`cli_eval.py`）：`baseline=0.6833` 取代
+  `baseline=0.6833333333333333`，`t` 照舊是兩位小數。VERDICT 行、`--json`、readings 與 judgements 照舊是完整的值；
+  `eval measure`、`eval anchor`、`eval sigma` 的讀數行與 `eval report` 上半的讀數行也不變。用文字解析這兩種行的人會
+  看到不同的字。
+
+### Changed
+
+- PyPI 的套件描述換成 `pyproject.toml` 的新句子：「Auditable model evaluation for image-recognition competitions:
+  leakage audits, write-once splits, a sealed holdout, pre-registered model comparisons and a submission ledger.」
+- 兩份 README 改寫成平鋪直敘的說明，不再放圖。`docs/assets/readme/` 留下六張圖，因為 1.0.0rc1 在 PyPI 上的說明從
+  `main` 載入它們；1.0.0 上了 PyPI 之後刪掉（`tests/unit/test_readme_assets.py` 在那之前守著它們）。
+
+### Repository（只在 repo 裡，不在發行檔）
+
+- `.github/dependabot.yml`：Dependabot 每月提一次 workflow 裡 action 釘點的更新 PR，新版發出滿 7 天才提；Python
+  相依照舊由 `uv.lock` 管。
+- `scripts/rename_to_mlverify.py`：README 的遮罩也對得上 CRLF 的 checkout（Windows runner 以 CRLF 取出檔案）。
+- `nextspec.toml`：終端機 dashboard nextspec 的設定，列出它出現之前就做完的計畫。
+- 發版前的資安掃描（2026-12-10）：與 1.0.0rc1 之前那次相同的六個工具與範圍，沒有要修的。逐筆判讀在
+  `docs/superpowers/plans/2026-11-20-mlverify-1-0-followups.md` 的 W9 一節。
+
 ## [1.0.0rc1] - 2026-12-08
 
 1.0.0 的候選版。專案改名為 MLverify：指令、import、PyPI 發行名、環境變數、Claude Code plugin 與十個 skill

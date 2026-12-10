@@ -58,7 +58,7 @@ If only the command is needed, `uv tool install mlverify` also works.
 The quick-start script builds a 240-image synthetic dataset in a temporary directory and runs the first half of a competition, from raw images to an admitted candidate. It downloads nothing else and takes one to two minutes.
 
 ```bash
-curl -LO https://raw.githubusercontent.com/eric20041027/mlverify/v1.0.0rc1/examples/quickstart.py
+curl -LO https://raw.githubusercontent.com/eric20041027/mlverify/v1.0.0rc2/examples/quickstart.py
 python quickstart.py
 ```
 
@@ -272,7 +272,7 @@ MLverify does not:
 
 ## Using MLverify in a competition
 
-1. **Install a single version.** Install a release in the environment that runs the commands, for example `pip install "mlverify==1.0.0rc1"`. A training environment needs MLverify only when the training script reads data through its accessor or `Session`; it then needs the same minor version, and `mlverify train run` refuses to start a training environment with a different one.
+1. **Install a single version.** Install a release in the environment that runs the commands, for example `pip install "mlverify==1.0.0rc2"`. A training environment needs MLverify only when the training script reads data through its accessor or `Session`; it then needs the same minor version, and `mlverify train run` refuses to start a training environment with a different one.
 2. **Give the competition its own folder.** A typical folder holds `prepare.py` (converts the organiser's format to `samples.jsonl`), `train.py` and `predict.py`, a `metrics.py` with the official scorer when MLverify does not include it, and a `RUNBOOK.md` that records every real id, command and verdict, including failures. If the folder contains plugins, its name must be a valid Python module name such as `my_contest`.
 3. **Follow the workflow above**, reading each verdict before the next command, or let `mlverify next` name the next command. [`projects/rsna-knee/`](projects/rsna-knee/) is a real competition folder, and its [RUNBOOK](projects/rsna-knee/RUNBOOK.md) shows such a record. Its code imports the package under its former name and runs only with the release that competition was pinned to.
 
@@ -300,7 +300,7 @@ MLverify has been used in two competitions:
 
 ## Project status
 
-MLverify is at `1.0.0rc1`, the release candidate for 1.0.0. [CHANGELOG.md](CHANGELOG.md) describes the changes in each release.
+MLverify is at `1.0.0rc2`, the second release candidate for 1.0.0. [CHANGELOG.md](CHANGELOG.md) describes the changes in each release.
 
 ### Stability
 

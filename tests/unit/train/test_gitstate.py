@@ -116,7 +116,7 @@ def test_outside_a_repository_or_without_git(tmp_path, monkeypatch):
     assert "(fatal: not a git repository" in str(caught.value)  # M1: git's own first line
     assert caught.value.fields == {"commit": "none"}
     repo = git_repo(tmp_path / "repo")
-    monkeypatch.setattr(gitstate.shutil, "which", lambda name, *a, **k: None)
+    monkeypatch.setattr(gitstate, "resolve_program", lambda name, *a, **k: None)
     assert record(repo) is None
     with pytest.raises(ValidationFailed, match="not_found: git repository") as caught:
         require_clean(repo)
@@ -139,7 +139,7 @@ def test_changed_since_looks_at_head_and_the_tracked_diff_only(tmp_path):
 def test_changed_since_without_git(tmp_path, monkeypatch):
     repo = git_repo(tmp_path / "repo")
     start = record(repo)
-    monkeypatch.setattr(gitstate.shutil, "which", lambda name, *a, **k: None)
+    monkeypatch.setattr(gitstate, "resolve_program", lambda name, *a, **k: None)
     assert changed_since(repo, start).changed == ("unavailable",)
 
 

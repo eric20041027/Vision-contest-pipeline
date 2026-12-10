@@ -13,7 +13,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import shutil
 import stat
 import subprocess
 from collections.abc import Iterable, Sequence
@@ -25,7 +24,7 @@ from mlverify.code import rules
 from mlverify.code.schema import RootKind
 from mlverify.core.hashing import sha256_file
 from mlverify.core.paths import is_junction, is_under, key_within, path_key
-from mlverify.core.proc import git_environment
+from mlverify.core.proc import git_environment, resolve_program
 
 __all__ = [
     "IndexEntry",
@@ -179,7 +178,7 @@ def _failed(root: Path, kind: RootKind, reason: ScanReason) -> RootScan:
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess[bytes] | None:
     """``git -C root <args>`` in the git environment; None when there is no git to run."""
-    exe = shutil.which("git")
+    exe = resolve_program("git")
     if exe is None:
         return None
     return subprocess.run([exe, "-C", str(root), *args], capture_output=True, env=git_environment())

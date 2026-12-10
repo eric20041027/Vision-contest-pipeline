@@ -22,7 +22,6 @@ from __future__ import annotations
 import json
 import logging
 import re
-import shutil
 import subprocess
 import time
 from datetime import UTC, datetime, timedelta
@@ -31,7 +30,7 @@ from typing import Any
 
 from mlverify.core.errors import MLverifyError, PlatformError, PlatformTimeout, ValidationFailed
 from mlverify.core.hashing import sha256_text
-from mlverify.core.proc import last_line, timed_runner
+from mlverify.core.proc import last_line, resolve_program, run_as, timed_runner
 from mlverify.core.time import parse_stamp, stamp, utc_now
 from mlverify.submit.ledger import check_platform_ref
 from mlverify.submit.matching import leads
@@ -80,12 +79,13 @@ def _command(
     injected runner keeps its own time)."""
     if runner is None:
         exe = profile.kaggle_command[0]
-        if shutil.which(exe) is None:
+        program = resolve_program(exe)
+        if program is None:
             raise MLverifyError(
                 f"kaggle_not_found: {exe!r} is not on PATH; set kaggle_command in submit.yaml",
                 fields={"command": exe},
             )
-        runner = default_runner if timeout is None else timed_runner(timeout)
+        runner = run_as(program, default_runner if timeout is None else timed_runner(timeout))
     return list(profile.kaggle_command), runner
 
 

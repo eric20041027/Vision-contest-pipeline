@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import subprocess
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -34,7 +33,7 @@ from mlverify.code.schema import DirectUrl, Distribution, EnvIdentity, RootSourc
 from mlverify.core.hashing import sha256_text
 from mlverify.core.legacy import ROOT_LABEL_TWINS
 from mlverify.core.paths import is_under, key_within, path_key
-from mlverify.core.proc import git_environment, redact
+from mlverify.core.proc import git_environment, redact, resolve_program
 
 __all__ = [
     "Editable",
@@ -268,7 +267,7 @@ def identity_of(raw: Sequence[Mapping[str, Any]], python: str, gpus: Sequence[st
 
 def _git_line(path: Path, *args: str) -> str | None:
     """The first line ``git -C path <args>`` prints; None when git is missing, refuses or fails."""
-    exe = shutil.which("git")
+    exe = resolve_program("git")
     if exe is None:
         return None
     try:

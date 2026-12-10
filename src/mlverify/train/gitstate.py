@@ -11,14 +11,13 @@ from __future__ import annotations
 
 import hashlib
 import os
-import shutil
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from mlverify.core.errors import ValidationFailed
-from mlverify.core.proc import GIT_LOCAL_ENV, git_environment
+from mlverify.core.proc import GIT_LOCAL_ENV, git_environment, resolve_program
 from mlverify.train.schema import GitInfo
 
 PATH_LIMIT = 50  # paths kept per list; the counts stay exact
@@ -101,7 +100,7 @@ def _environment() -> dict[str, str]:
 
 def _command(cwd: Path, args: Sequence[str]) -> list[str] | None:
     """``git -C <cwd> <args>`` with the git on PATH; None when there is none."""
-    exe = shutil.which("git")
+    exe = resolve_program("git")
     return None if exe is None else [exe, "-C", str(cwd), *args]
 
 

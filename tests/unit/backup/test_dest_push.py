@@ -278,3 +278,17 @@ def test_hashsum_failures_and_unsupported_hashes_are_errors(tmp_path):
         d.hashes("data", ["x/a.txt"])
     assert ei.value.fields == {"dest": "fake:vault"}
     assert SECRET not in str(ei.value) and "<redacted>" in str(ei.value)
+
+
+def test_rclone_runs_the_program_found_on_path(monkeypatch):
+    """The real runner gets the resolved path: a bare name would let Windows run an rclone.exe
+    from the current folder. An injected runner still sees the plain name."""
+    calls = []
+    monkeypatch.setattr(destmod, "resolve_program", lambda name: "/opt/bin/rclone")
+    monkeypatch.setattr(
+        destmod,
+        "default_runner",
+        lambda args: calls.append(args) or subprocess.CompletedProcess(args, 1, "", ""),
+    )
+    assert rclone_conf_state() == "unknown"
+    assert calls == [["/opt/bin/rclone", "config", "file"]]

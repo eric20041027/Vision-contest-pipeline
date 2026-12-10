@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -69,7 +70,11 @@ def _kill_tree(proc: subprocess.Popen[str]) -> None:
     caller waiting for that child."""
     if sys.platform == "win32":
         # /T the whole tree, /F forcibly. No check: a tree that already ended is fine.
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+        # Never the current folder: an empty SystemRoot would make the path relative to it.
+        system = os.environ.get("SystemRoot") or "C:/Windows"
+        taskkill = os.path.join(system, "System32", "taskkill.exe")
+        with contextlib.suppress(OSError):  # no taskkill there: the kill below still runs
+            subprocess.run([taskkill, "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
     else:
         with contextlib.suppress(ProcessLookupError):  # the group is gone already
             os.killpg(proc.pid, signal.SIGKILL)
@@ -115,3 +120,52 @@ def last_line(text: str) -> str:
     """The last non-empty line of a CLI's output, redacted: what an error message may quote."""
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     return redact(lines[-1]) if lines else ""
+
+
+# The extensions that make a name runnable on Windows when PATHEXT is unset.
+_DEFAULT_PATHEXT = ".COM;.EXE;.BAT;.CMD"
+
+
+def _with_extensions(path: str) -> list[str]:
+    """The files ``path`` can name. On POSIX, and on Windows when ``path`` already ends in a
+    PATHEXT extension (``kaggle.exe``, a ``kaggle.cmd`` named in full), ``path`` itself.
+    Otherwise, on Windows, ``path`` with ``.exe`` -- what ``CreateProcess`` adds: a ``.cmd`` or
+    ``.bat`` wrapper found for a bare name would re-parse every argument through cmd.exe, and
+    ``python3.11`` ends in ``.11``, which is no extension."""
+    if sys.platform != "win32":
+        return [path]
+    pathext = os.environ.get("PATHEXT") or _DEFAULT_PATHEXT
+    extensions = {ext.lower() for ext in pathext.split(os.pathsep) if ext}
+    if os.path.splitext(path)[1].lower() in extensions:
+        return [path]
+    return [path + ".exe"]
+
+
+def resolve_program(name: str) -> str | None:
+    """The full path of the program ``name`` names, None when there is none.
+
+    A name with a directory part is looked up there only. A bare name is looked up in the
+    absolute directories of PATH and never in the current folder: on Windows ``shutil.which`` and
+    ``CreateProcess`` both look there first, so a ``git.exe`` left in the folder mlverify runs
+    from would run in place of the real one. Relative and empty PATH entries would bring that
+    folder back, so they are skipped too, on every platform. Every candidate is checked with
+    ``shutil.which`` given a full path, which looks in that one directory only."""
+    if os.path.dirname(name):
+        bases = [name]
+    else:
+        entries = (
+            entry.strip('"') for entry in os.environ.get("PATH", os.defpath).split(os.pathsep)
+        )
+        bases = [os.path.join(entry, name) for entry in entries if entry and os.path.isabs(entry)]
+    for base in bases:
+        for candidate in _with_extensions(base):
+            found = shutil.which(candidate)
+            if found is not None:
+                return found
+    return None
+
+
+def run_as(program: str, runner: Runner) -> Runner:
+    """``runner`` with the first argument replaced by ``program``, the path ``resolve_program``
+    found: the command keeps the name it was written with, the process starts from that path."""
+    return lambda args: runner([program, *args[1:]])

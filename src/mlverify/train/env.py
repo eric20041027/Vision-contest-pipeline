@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -26,6 +25,7 @@ from mlverify.code.schema import CodeSection, Distribution, EnvIdentity
 from mlverify.core.build import build_string
 from mlverify.core.errors import MLverifyError
 from mlverify.core.legacy import DISTRIBUTION_RENAMED, LEGACY_DISTRIBUTION_MAJOR_BELOW
+from mlverify.core.proc import resolve_program
 from mlverify.core.time import stamp
 from mlverify.train.gitstate import record as git_record
 from mlverify.train.schema import DiskCheck, EnvSnapshot, GitInfo
@@ -101,7 +101,7 @@ def _probe(python: Path) -> dict:
 
 def gpus() -> tuple[list[str], str | None]:
     """GPU names and the driver version from nvidia-smi; empty when the tool is absent or fails."""
-    exe = shutil.which("nvidia-smi")
+    exe = resolve_program("nvidia-smi")
     if not exe:
         return [], None
     proc = subprocess.run(

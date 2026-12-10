@@ -17,7 +17,7 @@ from typing import Any, Literal
 from mlverify.backup.schema import FileEntry, RemoteCopy
 from mlverify.core.errors import MLverifyError, PlatformError
 from mlverify.core.hashing import sha256_file
-from mlverify.core.proc import Runner, default_runner, last_line, redact
+from mlverify.core.proc import Runner, default_runner, last_line, redact, resolve_program, run_as
 
 # The rclone command prefix; the end-to-end test points it at a stand-in script.
 RCLONE: list[str] = ["rclone"]
@@ -174,12 +174,13 @@ Destination = LocalDest | RcloneDest
 def _rclone_runner(runner: Runner | None, dest: str) -> Runner:
     if runner is not None:
         return runner
-    if shutil.which(RCLONE[0]) is None:
+    program = resolve_program(RCLONE[0])
+    if program is None:
         raise MLverifyError(
             f"rclone_not_found: {RCLONE[0]!r} is not on PATH; install it or use a local directory",
             fields={"dest": dest},
         )
-    return default_runner
+    return run_as(program, default_runner)
 
 
 def open_dest(dest: str, runner: Runner | None = None) -> Destination:
@@ -193,9 +194,10 @@ def rclone_conf_state(runner: Runner | None = None) -> ConfState:
     """Whether an rclone config file exists here -- judged by the path ``rclone config file``
     prints, never by reading the file (spec 9). ``unknown`` when rclone is not installed."""
     if runner is None:
-        if shutil.which(RCLONE[0]) is None:
+        program = resolve_program(RCLONE[0])
+        if program is None:
             return "unknown"
-        runner = default_runner
+        runner = run_as(program, default_runner)
     proc = runner([*RCLONE, "config", "file"])
     lines = [line.strip() for line in (proc.stdout or "").splitlines() if line.strip()]
     if proc.returncode != 0 or not lines:

@@ -2,7 +2,6 @@ import json
 import os
 import platform
 import re
-import shutil
 import subprocess
 import sys
 import sysconfig
@@ -70,10 +69,10 @@ def test_probe_prints_json_for_this_interpreter():
 
 
 def test_snapshot_uses_current_interpreter_and_repo_git(monkeypatch):
-    real_which = shutil.which  # captured before patching: the module object is shared
+    real_which = envmod.resolve_program  # captured before patching
     monkeypatch.setattr(
-        envmod.shutil,
-        "which",
+        envmod,
+        "resolve_program",
         lambda name, *a, **k: None if name == "nvidia-smi" else real_which(name),
     )
     snap = snapshot(None, REPO)
@@ -95,7 +94,7 @@ def test_git_info_outside_a_repo(tmp_path):
 
 
 def test_gpus_parses_nvidia_smi_csv(monkeypatch):
-    monkeypatch.setattr(envmod.shutil, "which", lambda name, *a, **k: "C:/fake/nvidia-smi.exe")
+    monkeypatch.setattr(envmod, "resolve_program", lambda name, *a, **k: "C:/fake/nvidia-smi.exe")
 
     def fake_run(args, **kw):
         assert args[0] == "C:/fake/nvidia-smi.exe" and "--query-gpu=name,driver_version" in args
@@ -111,7 +110,7 @@ def test_gpus_without_a_driver_version(monkeypatch):
     """5-9 / spec 14-9: the driver is the row's SECOND column. A row that has the column but
     leaves it empty still names a GPU, so the name is kept; a row with no second column at all
     is not a GPU line and is skipped."""
-    monkeypatch.setattr(envmod.shutil, "which", lambda name, *a, **k: "smi")
+    monkeypatch.setattr(envmod, "resolve_program", lambda name, *a, **k: "smi")
     monkeypatch.setattr(
         envmod.subprocess,
         "run",
@@ -127,9 +126,9 @@ def test_gpus_without_a_driver_version(monkeypatch):
 
 
 def test_gpus_when_tool_missing_or_failing(monkeypatch):
-    monkeypatch.setattr(envmod.shutil, "which", lambda name, *a, **k: None)
+    monkeypatch.setattr(envmod, "resolve_program", lambda name, *a, **k: None)
     assert gpus() == ([], None)
-    monkeypatch.setattr(envmod.shutil, "which", lambda name, *a, **k: "smi")
+    monkeypatch.setattr(envmod, "resolve_program", lambda name, *a, **k: "smi")
     monkeypatch.setattr(
         envmod.subprocess,
         "run",
@@ -166,10 +165,10 @@ def test_probe_failures_are_aborts(monkeypatch, tmp_path):
 
 
 def test_snapshot_writes_the_patch_it_was_given(tmp_path, monkeypatch, isolated_git):
-    real_which = shutil.which
+    real_which = envmod.resolve_program
     monkeypatch.setattr(
-        envmod.shutil,
-        "which",
+        envmod,
+        "resolve_program",
         lambda name, *a, **k: None if name == "nvidia-smi" else real_which(name),
     )
     repo = git_repo(tmp_path / "repo")

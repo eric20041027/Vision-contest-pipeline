@@ -419,7 +419,7 @@ def test_git_that_fails_or_speaks_non_utf8_marks_the_root_unreadable(tmp_path, m
 
     monkeypatch.setattr(scan.subprocess, "run", cannot_start)
     assert scan_root(r, kind="git").reason == "unreadable"
-    monkeypatch.setattr(scan.shutil, "which", lambda name: None)
+    monkeypatch.setattr(scan, "resolve_program", lambda name: None)
     assert scan_root(r, kind="git").reason == "unreadable"
 
 
@@ -455,7 +455,7 @@ def _git_unavailable(monkeypatch, how):
     """git is not on PATH, or it refuses the repository (dubious ownership on a WSL mount, a
     Docker bind mount, a volume that cannot hold git's lock files)."""
     if how == "missing":
-        monkeypatch.setattr(scan.shutil, "which", lambda name: None)
+        monkeypatch.setattr(scan, "resolve_program", lambda name: None)
         return
 
     def refuses(command, **kwargs):

@@ -15,14 +15,13 @@ reader must know that. Versioning rules and the release procedure live in ``CHAN
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
 import mlverify
-from mlverify.core.proc import git_environment
+from mlverify.core.proc import git_environment, resolve_program
 
 RELEASE_PATTERN = r"\d+\.\d+\.\d+(?:rc[1-9]\d*)?"
 RELEASE_VERSION: re.Pattern[str] = re.compile(rf"^{RELEASE_PATTERN}\Z")
@@ -41,7 +40,7 @@ class BuildInfo:
 
 
 def _git(*args: str, cwd: Path) -> subprocess.CompletedProcess[str] | None:
-    exe = shutil.which("git")
+    exe = resolve_program("git")
     if exe is None:
         return None
     return subprocess.run(

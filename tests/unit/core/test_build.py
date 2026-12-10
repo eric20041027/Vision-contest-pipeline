@@ -72,7 +72,7 @@ def test_probe_of_an_untracked_directory_is_the_bare_version(tmp_path, monkeypat
     (pkg / "__init__.py").write_text("", encoding="utf-8")
     assert probe_build(pkg) == BuildInfo(mlverify.__version__, None, None)
     assert build_string(probe_build(pkg)) == mlverify.__version__
-    monkeypatch.setattr(buildmod.shutil, "which", lambda *a, **k: None)  # and without git at all
+    monkeypatch.setattr(buildmod, "resolve_program", lambda *a, **k: None)  # and without git at all
     assert probe_build(pkg) == BuildInfo(mlverify.__version__, None, None)
 
 
@@ -108,7 +108,7 @@ def test_git_head_names_the_enclosing_repository(repo, monkeypatch):
     assert head == (_git(root, "rev-parse", "HEAD"), False)
     (root / "x").write_text("", encoding="utf-8")
     assert git_head(root / "src") == (head[0], True)
-    monkeypatch.setattr(buildmod.shutil, "which", lambda *a, **k: None)
+    monkeypatch.setattr(buildmod, "resolve_program", lambda *a, **k: None)
     assert git_head(root) is None
 
 

@@ -21,6 +21,7 @@ from mlverify.submit.platforms import (
     merge_warnings,
     with_cli_warnings,
 )
+from mlverify.submit.platforms import kaggle as kaggle_mod
 from mlverify.submit.platforms.base import redact
 from mlverify.submit.platforms.kaggle import parse_date, parse_score, parse_submissions
 from mlverify.submit.schema import Artifact, Gate, Pairing, PlatformProfile, Staged
@@ -935,3 +936,19 @@ def test_a_call_that_finishes_in_time_returns_what_default_runner_returns():
         plain.stdout,
         plain.stderr,
     )
+
+
+def test_kaggle_runs_the_program_found_on_path(monkeypatch):
+    """The real runner gets the resolved path; the command the platform layer records keeps the
+    configured name."""
+    calls = []
+    monkeypatch.setattr(kaggle_mod, "resolve_program", lambda name: "/opt/bin/kaggle")
+    monkeypatch.setattr(
+        kaggle_mod,
+        "default_runner",
+        lambda args: calls.append(args) or subprocess.CompletedProcess(args, 0, "", ""),
+    )
+    command, runner = kaggle_mod._command(_profile(kaggle_command=["kaggle"]), None)
+    runner([*command, "competitions", "list"])
+    assert command == ["kaggle"]
+    assert calls == [["/opt/bin/kaggle", "competitions", "list"]]

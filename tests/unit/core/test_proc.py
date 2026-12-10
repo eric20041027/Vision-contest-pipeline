@@ -137,6 +137,46 @@ def test_kill_tree_runs_taskkill_from_the_system_folder(monkeypatch):
     assert calls[0][1:] == ["/T", "/F", "/PID", "4321"]
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows extension lookup")
+def test_resolve_program_never_picks_a_batch_wrapper_for_a_bare_name(tmp_path, monkeypatch):
+    """A bare name runs as Windows would run it, ``<name>.exe``: a ``.cmd`` or ``.bat`` wrapper
+    would re-parse every argument through cmd.exe. A wrapper named in full is used as given."""
+    _executable(tmp_path / "kaggle.cmd")
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert resolve_program("kaggle") is None
+    exe = _executable(tmp_path / "kaggle.exe")
+    assert os.path.normcase(resolve_program("kaggle")) == os.path.normcase(str(exe))
+    assert resolve_program(str(tmp_path / "kaggle.cmd")) == str(tmp_path / "kaggle.cmd")
+
+
+def test_kill_tree_ignores_an_empty_system_root(monkeypatch):
+    """An empty SystemRoot would make taskkill a path relative to the current folder."""
+    calls = []
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setenv("SystemRoot", "")
+    monkeypatch.setattr(subprocess, "run", lambda args, **kw: calls.append(args))
+    _kill_tree(FakeProc(pid=4321))
+    assert Path(calls[0][0]) == Path("C:/Windows/System32/taskkill.exe")
+
+
+def test_kill_tree_still_kills_the_child_when_taskkill_cannot_start(monkeypatch):
+    killed = []
+
+    def missing(args, **kw):
+        raise FileNotFoundError(args[0])
+
+    class Proc:
+        pid = 4321
+
+        def kill(self) -> None:
+            killed.append(self.pid)
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(subprocess, "run", missing)
+    _kill_tree(Proc())
+    assert killed == [4321]
+
+
 def test_external_programs_are_found_through_resolve_program():
     """No call site outside core/proc.py and train/run.py looks a program up with shutil.which:
     on Windows it would look in the current folder first."""

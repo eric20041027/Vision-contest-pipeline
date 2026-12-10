@@ -1,0 +1,54 @@
+# nextspec 的設定。nextspec 是終端機 dashboard，把 docs/superpowers/plans 與 SDD ledger
+# 畫成每個 spec 的進度條；它只從主 worktree 的根目錄讀這個檔，只讀不寫。
+#
+# [progress] done 宣告 nextspec 出現之前就做完的 plan 與 spec。Superpowers 收尾時會刪掉
+# workspace，這些 plan 沒有 ledger，不列的話會顯示成「未開始」；有 ledger 的 plan 不用列。
+# 沒有 ledger 的 plan 做完時加一項，例如 1.0.0 發版之後加 W9（見檔尾）。
+#
+# 判斷依據：docs/superpowers/plans/ 裡的後記（*-followups.md）、CHANGELOG 的版本條目與 git tag；
+# 2026-12-09 起草時對照 origin/main（c39825b）與 fix/open-minors、docs/record-rc1-release 兩個分支。
+
+[progress]
+done = [
+  # 2026-09 與 2026-10：18 + 3 份 plan，每一份都有後記，也都已經發版（v0.2.0 到 v0.15.1）。
+  # 這兩個月不會再有新的 plan，所以用月份樣式。
+  # 2026-09-07-vcp-hygiene-c-submit.md 沒有 Task 標題，nextspec 本來就不顯示它，蓋到也沒有影響。
+  "docs/superpowers/plans/2026-09-*.md",
+  "docs/superpowers/plans/2026-10-*.md",
+
+  # 同兩個月裡沒有 plan 的三個 spec：
+  #   2026-09-13 Dataset Evolution（plan 11 沒寫 **Spec:**，所以沒連上；v0.7.0 發版）
+  #   2026-10-09 VCP-048 平台出錯的提交（沒寫計畫，後記列了 commit；v0.14.0 發版）
+  #   2026-10-23 E5 打平點實驗（2026-10-28 量完，結果在 docs/benchmarks/）
+  # 有 plan 的 spec 也會被這兩條蓋到，但列 spec 只對沒有 plan 的 spec 有作用。
+  "docs/superpowers/specs/2026-09-*.md",
+  "docs/superpowers/specs/2026-10-*.md",
+
+  # 2026-11 起逐份列，因為 MLverify 1.0 還有沒做完的。
+  "docs/superpowers/plans/2026-11-01-vcp-0170-selection-gaps-and-gc.md",           # v0.17.0
+  "docs/superpowers/plans/2026-11-03-vcp-wave1c-code-snapshot-and-authorization.md",  # v0.18.0
+  "docs/superpowers/specs/2026-11-15-vcp-e5-rerun-design.md",  # 沒有 plan；結果 v2 在 origin/main 的 docs/benchmarks/
+
+  # MLverify 1.0：W1–W6 已合併進 origin/main，隨 v1.0.0rc1（2026-12-08）發出。
+  "docs/superpowers/plans/2026-11-20-mlverify-1-0-w1-python-floor.md",
+  "docs/superpowers/plans/2026-11-24-mlverify-1-0-w2-contract-items.md",
+  "docs/superpowers/plans/2026-11-20-mlverify-1-0-w3-next-command.md",
+  "docs/superpowers/plans/2026-11-21-mlverify-1-0-w4-legacy-name-reading.md",
+  "docs/superpowers/plans/2026-11-21-mlverify-1-0-w5-pypi-release.md",
+  "docs/superpowers/plans/2026-11-27-mlverify-1-0-w6-rename.md",
+
+  # 1.0 凍結前的格式項：後記「凍結前的格式項（2026-12-06）」列了每一項的 commit 與修正波，內容進了 rc1。
+  # 這份 plan 與它的 spec（架構審查報告）沒進 git。
+  # 架構審查之後如果還有第二批要做，宣告它會讓那個 spec 顯示成完成並隱藏；那樣的話刪掉這一行。
+  "docs/superpowers/plans/2026-12-06-mlverify-1-0-pre-freeze-format.md",
+
+  # W8 靜態 HTML 報告（2026-12-10 加）：5 個 Task 都做完了（dfd9bb8、cf77585、0cac60d、e5b1718、35231e6），
+  # 審查之後的修正也在。加的時候在 fix/open-minors 上，還沒 push、沒合併（後記說合併前要先對過三件事）。
+  # nextspec 的「完成」是 Task 做完，不是合併；不列的話它沒有 ledger，會顯示成「0/5 未開始」。
+  "docs/superpowers/plans/2026-11-28-mlverify-1-0-w8-html-report.md",
+
+  # 刻意不列：
+  #   2026-11-27-mlverify-1-0-w9-release.md：rc1 發了，1.0.0 還沒（後記 W9 第 11 步，2027-01-10 前）。
+  #   這份 plan 沒有 Task 標題，nextspec 只能靠宣告；1.0.0 發版之後把它加進來。
+  # 所以「MLverify 1.0 設計」這個 spec 會顯示成 44/44 進行中，這是對的。
+]

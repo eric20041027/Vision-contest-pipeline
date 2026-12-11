@@ -1164,6 +1164,57 @@ GitHub 自己的功能（2026-12-08 用 API 查）：secret scanning 與 push pr
 
 24. **上傳失敗時重跑失敗的 job，不重打 tag、不改版本號。** 兩次失敗都沒有上傳任何檔，`1.0.0rc1` 在 PyPI 上還是空的；重跑用的是 build job 已經檢查過的同一份 `dist`，所以上傳的檔就是檢查過的那份。代價：GitHub 只讓 run 在建立後 30 天內重跑，過了就要重推 tag（刪掉再推同名 tag，或發 `rc2`）。
 
+### 第 9 步：這台機器（2026-12-10）
+
+照 `docs/superpowers/plans/2026-12-10-mlverify-1-0-0-release.md` 的 A 部分做，使用者選了計畫的建議。
+
+- 主 checkout 從 `3312f85` 快轉到 `90d11d1`（`--ff-only`），`uv sync --frozen` 把 venv 裡的 vcp 0.18.0 換成
+  mlverify；`mlverify version` 印 `1.0.0rc1`。
+- 資料根目錄：使用者設了使用者層級的環境變數 `MLVERIFY_DATA_ROOT=C:/vcp-data`，目錄不搬。在主 checkout 跑
+  `mlverify artifact status`：設了是 OK，沒設是 FAIL `renamed:`（照設計）。放時間戳之後，`C:/vcp-data` 底下只多了
+  `logs/mlverify-2026-12-10.jsonl`：每個命令（唯讀的也一樣）都把 VERDICT 寫進 `<data_root>/logs/` 的當日日誌，所以
+  計畫寫的「唯讀命令不改根目錄」不完全成立；紀錄、台帳與產物都沒有動。從這天起，RSNA 用舊版 vcp 的 worktree 不再寫
+  `C:/vcp-data`（它們用自己工作區裡的 `vcp-data`）：舊版讀到 1.0 寫的紀錄會 FAIL `newer_format`。
+- Claude Code plugin：使用者跑了 `claude plugin uninstall vcp@vision-contest-pipeline`、
+  `claude plugin marketplace remove vision-contest-pipeline`、`claude plugin marketplace add eric20041027/mlverify`、
+  `claude plugin install mlverify@mlverify`。`installed_plugins.json` 只剩 `mlverify@mlverify`（1.0.0rc1，`0e11b4e`），
+  重開 app 之後 session 的 skill 清單只有十個 `mlverify:`。這台不是乾淨的電腦（先移除了舊的 plugin 與 marketplace），
+  所以 W10 檢查表的「換一台乾淨的電腦照 README 的兩行裝 plugin」還不算成立。
+- RSNA 工作區的 venv（讀 dist-info，沒有執行）：`.venv` 與 `projects/rsna-knee/.venv` 是 vcp 0.14.0，從
+  `-v0140-rsna` worktree 以 editable 裝，不動，留著才能重現當時的紀錄。`projects/rsna-knee/.venv-sixslot` 是
+  vcp 0.1.0，從主 checkout 的 `src` 以 editable 裝；主 checkout 快轉之後 `src/vcp` 只剩被忽略的 `.pyc`，這個 venv 的
+  vcp 已經 import 不了。使用者決定照原樣留著（比賽 10/22 結束）；要再用時從 `-v0140-rsna` worktree 重裝。
+  `projects/rsna-knee/.venv-llm` 沒有裝 vcp。四個都是 Python 3.12。下次移動主 checkout 之前，先查有沒有 editable
+  安裝指著它。
+
+### 1.0.0rc2 前的資安掃描（2026-12-10）
+
+工具、版本與範圍同上面 2026-12-08 那一節。掃的是 #92 的 head `e1674c1`（C1 加上併進來的 `main`），也就是 #92 合併
+之後的 `main`。gitleaks 用 12/8 下載的同一個壓縮檔，對過 GitHub 發行頁的 sha256 後重新解開；其餘用 `uvx` 跑在暫時
+環境，沒有工具拿到 GitHub 的 token。
+
+| 工具 | 掃什麼 | 找到 | 與 12/8 比 |
+|---|---|---|---|
+| `pypa/pip-audit` 2.10.1 | `uv.lock` 匯出的 38 個套件與重新解出來的 31 個，各對 PyPI 與 OSV | 0 | 相同（12/8 修正之後也是 0） |
+| `PyCQA/bandit` 1.9.4 | `src`、`scripts`、`examples`（41,398 行） | 107：高 0、中 54、低 53 | 少一筆 B607（不帶路徑的 `taskkill`，C1 修掉）；其餘是同一批，只有行號移動 |
+| `semgrep/semgrep` 1.187.0 | 整個 tree（464 檔），同樣四組規則，`--metrics=off`，WSL | 3 | 8 筆沒釘的 action 已在 #87 修掉；`unsafe-add-mask-workflow-command` 與 `exec-detected` 照舊；新增 1 筆（見下） |
+| `zizmorcore/zizmor` 1.33.1 | 三個 workflow，`--offline` | 預設 0；`auditor` 4 | 相同 |
+| `gitleaks/gitleaks` 8.30.1 | 所有 ref 的歷史（1,394 個 commit；合併 commit 用 `-m` 時 1,550）與工作目錄 | 歷史 0；工作目錄 6，都在 `.venv` 裡 numpy 自己的測試檔 | 相同 |
+| `cisco-ai-defense/skill-scanner` 2.3.2 | `.claude/skills` 的十個 skill，不連網的規則分析 | 十個都 safe；10 筆 INFO（skill 沒寫 license 欄位） | 相同 |
+
+GitHub 的設定（用 API 讀）：secret scanning 與 push protection 開著，0 筆警示；Dependabot alerts 開著，86 筆，全部在
+`projects/rsna-knee/requirements-training.txt`（理由同 12/8：那是當時訓練 venv 的凍結紀錄，`projects/` 不動）；
+Dependabot security updates 關著；private vulnerability reporting 開著；沒有 code scanning；Actions 的預設 token 唯讀。
+`src` 的 grep 同 12/8，沒有找到。
+
+新的一筆沒修：semgrep 的 `dangerous-subprocess-use-tainted-env-args` 指 `core/proc.py` 的 taskkill，路徑由環境變數
+`SystemRoot` 組成。能替 mlverify 的程序設 `SystemRoot` 的人，也能設 `PATH` 或 `PYTHONPATH`，所以沒有多出可利用的
+地方。C1 略過 `PATH` 裡的相對項目，是因為結尾多一個 `;` 是常見的設定錯誤；相對的 `SystemRoot` 不是。代價：以相對
+`SystemRoot` 啟動的程序會從目前資料夾跑 taskkill。
+
+這次沒有要修的，所以沒有開 `fix/` 分支。新加的 `.github/dependabot.yml` 在 zizmor 的 `auditor` 模式下原本有一筆
+`dependabot-cooldown`（中），加了 7 天的 cooldown 之後是 0（計畫只寫了三個欄位，cooldown 是執行時加的）。
+
 ### 開放待辦
 
 - 公開 Python API 的清單在 rc 期間若要增減（例如 notebook 用的 API、`register_generated`），在 1.0.0 之前決定；1.0.0 之後拿掉清單上的名稱就是 MAJOR。
@@ -1171,7 +1222,7 @@ GitHub 自己的功能（2026-12-08 用 API 查）：secret scanning 與 push pr
 - 建置相依沒有釘版本（裁決 4，W5 的待辦）。
 - 測試數 badge 現在是 Windows 3.12 的 4333；發版 commit 換成 CI 的數字。2026-12-08 換了，見上一小節的裁決 15。
 - `HANDOVER.md` 與 `CODEX_PROMPT.md` 只改了版本那幾行（裁決 6）。
-- 資安掃描留下的（2026-12-08）：Windows 上不帶路徑的程式名（`taskkill`，與 `shutil.which` 找到的 `git`、`rclone`、`kaggle`、`nvidia-smi`）會先在目前資料夾找；要不要改成只認系統路徑，1.0.0 前決定。掃描沒有進 CI（裁決 23）；action 釘在 commit 之後要有人更新（Dependabot 的 `github-actions` 更新可以代勞，還沒設）。
+- 資安掃描留下的（2026-12-08）：Windows 上不帶路徑的程式名（`taskkill`，與 `shutil.which` 找到的 `git`、`rclone`、`kaggle`、`nvidia-smi`）會先在目前資料夾找；要不要改成只認系統路徑，1.0.0 前決定。掃描沒有進 CI（裁決 23）；action 釘在 commit 之後要有人更新（Dependabot 的 `github-actions` 更新可以代勞，還沒設）。2026-12-10：兩件都做了，隨 1.0.0rc2 發出（本檔最後一節「rc 期間的修正」第 2 條；`.github/dependabot.yml`）。
 - 從前面的工作流帶過來、1.0 之前要決定的：`--plugin` 無法從目前資料夾匯入（W7）；訓練腳本讀舊的 `VCP_SEED` 拿到空值（W6 開放待辦第 1 項，現在寫在升級說明裡）。2026-12-05：`--plugin` 已修（「rc1 前補的兩項」一節）；`VCP_SEED` 維持現況（`projects/` 與 `examples/` 都不讀它，使用者選「照建議做」，沒有要求改）。
 
 ## W10 曝光的文案
@@ -1539,3 +1590,37 @@ rc 期間只修回報的問題（W9 第 11 步）。每一件在這裡記一條�
 4. **讀數照舊印完整的值**：`eval measure`、`eval anchor`、`eval sigma` 的行，與 `eval report` 上半的讀數行。讀數是量到的值本身，人會拿它跟錨點或另一台機器逐位比對；會四捨五入的只有比較（判決的分數行、report 的 last-vs-last）。代價：`eval report` 一份輸出裡上半完整、下半四位，`report` 的說明與程式註解寫明了。
 
 審查（2026-12-09，獨立代理讀程式與 diff）：沒有 HIGH 以上。採納兩點：原本把第二種行寫成 `eval status` 的，實際是 `eval report`，紀錄與 commit 訊息已改；`report` 一份輸出兩種精度，加了註解與說明。沒採納：一萬以上改用別的格式（裁決 1 已寫明代價）、nan / inf 的測試（`.4g` 印成 `nan`、`inf`，不會丟例外）。
+
+### 2. Windows 找外部程式時不找目前資料夾（`fix/windows-program-lookup`，#92）
+
+12/8 的資安掃描留下的（W9 的開放待辦）：Windows 上 Python 3.12 起的 `shutil.which` 與 `CreateProcess` 都先找目前
+資料夾。使用者選了計畫的建議，在 rc2 修。
+
+- `core/proc.py` 新增 `resolve_program(name)`：帶路徑的值照原樣用；不帶路徑的名字只在 `PATH` 的絕對路徑項目裡找，
+  相對與空的項目在每個平台都略過。Windows 上名字不帶 `PATHEXT` 的副檔名時只找 `<名字>.exe`。`run_as(program, runner)`
+  讓啟動的是找到的完整路徑，記下的命令保留原本的名字。
+- `_kill_tree` 用 `%SystemRoot%\System32\taskkill.exe` 的完整路徑；`SystemRoot` 是空值時用 `C:/Windows`；taskkill
+  啟動不了時照樣 kill 子程序。
+- 呼叫端：`git`（`core/build.py`、`code/roots.py`、`code/scan.py`、`train/gitstate.py`）、`nvidia-smi`（`train/env.py`）、
+  `rclone`（`backup/dest.py`）、`kaggle`（`submit/platforms/kaggle.py`）。
+- 測試（先寫、先失敗）：`tests/unit/core/test_proc.py` 新增的十個、
+  `tests/unit/backup/test_dest_push.py::test_rclone_runs_the_program_found_on_path`、
+  `tests/unit/submit/test_platforms.py::test_kaggle_runs_the_program_found_on_path`。其中
+  `test_external_programs_are_found_through_resolve_program` 擋住之後在 `src` 裡直接呼叫 `shutil.which`
+  （`core/proc.py` 與 `train/run.py` 除外）。Windows 3.12 全套 4476 passed、119 skipped。
+
+裁決：
+
+1. **只改找程式的地方，算 PATCH。** `reason=` 字與 status 不變；只有程式只放在 `PATH` 的相對項目裡的人，會從找到變成
+   找不到。
+2. **Windows 上不帶路徑的名字只找 `.exe`。** `.cmd` 與 `.bat` 包裝檔的每個參數都會被 cmd.exe 重新解析，提交訊息裡的
+   `&`、`%` 可能被改掉或被執行。代價：只有 `kaggle.cmd` 的人會拿到 `kaggle_not_found:`，要在 `kaggle_command` 寫完整
+   路徑；1.0.0rc1 在這種情況下同樣啟動不了它。
+3. **`train/run.py` 找使用者的訓練命令時不改。** 那是使用者自己的命令，文件已經要求 Windows 上用 interpreter 的絕對
+   路徑。代價：不帶路徑的訓練命令仍可能跑到 `--cwd` 裡同名的 `.exe`。
+4. **`run_as` 只換真正的 runner 的 argv[0]**：測試注入的 runner 仍看到名字，既有測試的期望不必改。
+
+審查（2026-12-10，獨立代理讀 diff）：沒有 Critical 或 Important。採納兩點（裁決 2，與 `SystemRoot` 是空值、taskkill
+啟動不了的處理），各有先失敗的測試。沒採納、記著的：五個 backup 測試仍然 patch `shutil.which`，能過是因為模組共用；
+防護測試只抓字面上的 `shutil.which(`；`resolve_program` 找 kaggle 約 67 ms，`shutil.which` 約 5 ms；`cli_submit.py`
+用空白切 `kaggle_command`，路徑有空白就會壞（既有的，不是這次造成的）。

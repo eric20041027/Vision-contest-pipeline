@@ -26,7 +26,7 @@ mlverify 的每個 release 一條，最新在最上面。格式依 [Keep a Chang
   在 PyPI 建 pending publisher，project 填 `mlverify`，owner、repo 填屆時的 GitHub 擁有者與 repo 名，workflow 填 `publish.yml`，environment 填 `pypi`。在 GitHub 先建 `pypi` environment、設必要的核准者，並把部署限制在符合 `v*` 的 tag。若等到 job 第一次引用它，GitHub 會直接建立一個沒有保護規則的 environment。
 - 產物不可改寫（專案鐵則）：舊版本寫下的版本欄位（1.0 之前是 `vcp_version`）永遠留著，本檔是它們的解析路徑。
 
-## [1.0.0rc2] - 2026-12-10
+## [1.0.0rc2] - 2026-12-11
 
 1.0.0 的第二個候選版，只有 1.0.0rc1 之後的修正。承諾的契約與 1.0.0rc1 的條目相同（見下一條的「1.0 承諾的契約」）；
 從 1.0.0rc1 升上來不必做任何事，紀錄的格式沒有變。1.0.0 預定 2027-01-05，程式與最後一個 rc 相同，只改版本號與條目。

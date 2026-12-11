@@ -78,7 +78,7 @@
   - Before each commit: `uv run ruff format <changed .py files>`, `uv run ruff check --fix <changed .py files>`, then `uv run ruff check . && uv run ruff format --check .`. Never run `ruff format` on markdown.
 - **Environment.**
   - Shell is Git Bash on Windows 11. Bare `python` is not on PATH; use `uv run python`.
-  - Work only in `C:/Users/smallfire123123/Desktop/Vision-contest-pipeline/.claude/worktrees/vcp-040` (branch `feat/vcp-038-shared-ledger`). Do not push. Do not open PRs. Task 9 is the exception and runs only after the user approves.
+  - Work only in `~/Desktop/Vision-contest-pipeline/.claude/worktrees/vcp-040` (branch `feat/vcp-038-shared-ledger`). Do not push. Do not open PRs. Task 9 is the exception and runs only after the user approves.
 
 ## File Structure
 
